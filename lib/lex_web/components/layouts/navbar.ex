@@ -30,7 +30,7 @@ defmodule LexWeb.Layouts.Navbar do
 
       {live_render(@socket, PresencesLive,
         container: {:div, data: [testid: "presences-live"]},
-        id: "app-presences",
+        id: "app-presences-#{@scope.space.id}",
         session: %{"scope" => @scope},
         sticky: true
       )}
