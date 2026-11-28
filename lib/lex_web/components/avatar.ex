@@ -15,6 +15,25 @@ defmodule LexWeb.Components.Avatar do
     color =
       "oklch(var(--collaboration-color-lightness) var(--collaboration-color-chroma) #{hue}deg)"
 
+    assigns =
+      assigns
+      |> assign(initials: initials)
+      |> assign(color: color)
+
+    ~H"""
+    <.frame class={@class} size={@size} style={"background: #{@color}"}>
+      {@initials}
+    </.frame>
+    """
+  end
+
+  attr :class, :string, default: ""
+  attr :content_class, :string, default: ""
+  attr :size, :string, default: "md"
+  attr :style, :string, default: nil
+  slot :inner_block, required: true
+
+  def frame(assigns) do
     size_class =
       case assigns.size do
         "xl" -> "size-14"
@@ -22,11 +41,7 @@ defmodule LexWeb.Components.Avatar do
         "md" -> "size-6"
       end
 
-    assigns =
-      assigns
-      |> assign(color: color)
-      |> assign(initials: initials)
-      |> assign(size_class: size_class)
+    assigns = assign(assigns, :size_class, size_class)
 
     ~H"""
     <div class={[
@@ -39,11 +54,12 @@ defmodule LexWeb.Components.Avatar do
           @size_class,
           "rounded-full",
           "flex items-center justify-center",
-          "text-[0.7rem] font-bold small-caps text-white"
+          "text-[0.7rem] font-bold small-caps text-white",
+          @content_class
         ]}
-        style={"background: #{@color}"}
+        style={@style}
       >
-        {@initials}
+        {render_slot(@inner_block)}
       </div>
     </div>
     """

@@ -2,6 +2,7 @@ defmodule LexWeb.Router.Path do
   use LexWeb, :verified_routes
 
   alias Lex.Accounts.Membership
+  alias Lex.Accounts.Presence
   alias Lex.Accounts.Space
   alias Lex.Scope
   alias Lex.Topics.Topic
@@ -12,7 +13,11 @@ defmodule LexWeb.Router.Path do
   end
 
   def to(%Scope{} = scope, %Membership{} = membership) do
-    ~p"/#{scope.space.slug}/members/#{membership.slug}"
+    member(scope, membership.slug)
+  end
+
+  def to(%Scope{space: %{id: space_id}} = scope, %Presence{space_id: space_id} = presence) do
+    member(scope, presence.membership_slug)
   end
 
   def to(%Scope{} = scope, %Topic{} = topic) do
@@ -59,5 +64,9 @@ defmodule LexWeb.Router.Path do
 
   def wiki_home(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/wiki/home"
+  end
+
+  defp member(%Scope{} = scope, membership_slug) do
+    ~p"/#{scope.space.slug}/members/#{membership_slug}"
   end
 end

@@ -1,45 +1,28 @@
 defmodule LexWeb.PresencesLive do
   use LexWeb, :live_view
 
+  alias Lex.Accounts.Presence
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
-
-  @room_key "DEFAULT_TEMP_ROOM"
+  alias LexWeb.Router.Path
 
   @impl true
   def mount(_params, %{"scope" => scope}, socket) do
-    user = scope.user
+    presence = Presence.from_scope(scope)
+    room = "presences/space/#{presence.space_id}"
 
-    presence = %{
-      id: user.id,
-      display_name: user.display_name,
-      hue: user.hue
-    }
+    if connected?(socket) do
+      :ok = Group.monitor(:lex, room)
+      :ok = Group.join(:lex, room, presence)
+    end
 
-    socket =
-      socket
-      |> assign(presence: presence)
-      |> assign(presences: get_presences(user.id))
-      |> assign(scope: scope)
-
-    socket =
-      if connected?(socket) do
-        :ok = Group.monitor(:lex, @room_key)
-        :ok = Group.join(:lex, @room_key, presence)
-
-        assign(socket, :presences, get_presences(user.id))
-      else
-        socket
-      end
-
+    socket = socket |> assign(scope: scope, room: room) |> refresh_presences()
     {:ok, socket, layout: false}
   end
 
   @impl true
   def handle_info({:group, _events, _info}, socket) do
-    socket = socket |> assign(presences: get_presences(socket.assigns.scope.user.id))
-
-    {:noreply, socket}
+    {:noreply, refresh_presences(socket)}
   end
 
   @impl true
@@ -71,8 +54,13 @@ defmodule LexWeb.PresencesLive do
   end
 
   attr :presences, :list, required: true
+  attr :limit, :integer, default: 4
 
   defp avatar_stack(assigns) do
+    assigns =
+      assigns
+      |> assign(overflow: length(assigns.presences) - assigns.limit)
+
     ~H"""
     <ul
       id="presences-list"
@@ -80,11 +68,17 @@ defmodule LexWeb.PresencesLive do
       phx-hook="AutoAnimate"
     >
       <li
-        :for={presence <- Enum.take(@presences, 4)}
+        :for={presence <- Enum.take(@presences, @limit)}
         data-testid="presence"
-        id={"presence-#{presence.id}"}
+        id={"presence-#{presence.membership_id}"}
       >
         <Avatar.render user={presence} />
+      </li>
+
+      <li :if={@overflow > 0}>
+        <Avatar.frame content_class="bg-info">
+          <span class="font-bold">+{@overflow}</span>
+        </Avatar.frame>
       </li>
     </ul>
     """
@@ -101,20 +95,31 @@ defmodule LexWeb.PresencesLive do
       id="presences-details-list"
       phx-hook="AutoAnimate"
     >
-      <li :for={presence <- @presences} class="flex items-center gap-2">
-        <Avatar.render user={presence} />
-        <span class="min-w-0 wrap-break-word text-sm">{presence.display_name}</span>
+      <li :for={presence <- @presences} id={"presence-details-#{presence.membership_id}"}>
+        <.link
+          class="clickable flex items-center gap-2"
+          data-testid="presence-profile"
+          navigate={Path.to(@scope, presence)}
+        >
+          <Avatar.render user={presence} />
+          <span class="min-w-0 wrap-break-word text-sm">{presence.display_name}</span>
+        </.link>
       </li>
     </ul>
     """
   end
 
-  defp get_presences(excluded_user_id) do
-    :lex
-    |> Group.members(@room_key)
-    |> Enum.map(fn {_pid, presence} -> presence end)
-    |> Enum.reject(&(&1.id == excluded_user_id))
-    |> Enum.uniq_by(& &1.id)
-    |> Enum.sort_by(& &1.display_name)
+  defp refresh_presences(socket) do
+    %{room: room, scope: %{user: %{id: viewer_id}}} = socket.assigns
+
+    presences =
+      :lex
+      |> Group.members(room)
+      |> Enum.map(fn {_pid, presence} -> presence end)
+      |> Enum.reject(&(&1.user_id == viewer_id))
+      |> Enum.uniq_by(& &1.membership_id)
+      |> Enum.sort_by(& &1.display_name)
+
+    assign(socket, :presences, presences)
   end
 end
