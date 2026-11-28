@@ -53,6 +53,7 @@ defmodule LexWeb.Layouts do
         <Navbar.render
           drawer_open?={@ui.drawer_open?}
           scope={@scope}
+          socket={@socket}
         />
       </div>
 

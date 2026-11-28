@@ -9,28 +9,21 @@ defmodule LexWeb.PresencesLiveTest do
     {:ok, scope: create_scope("Test Space", current_user)}
   end
 
-  test "renders the authenticated user", %{conn: conn, current_user: current_user} do
+  test "excludes the authenticated user from the presence list", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/test-space")
 
-    assert has_element?(view, "[data-testid=presence]")
-    assert has_element?(view, "[data-testid=presence]", current_user.display_name)
-    assert has_element?(view, "[data-testid=presences-expanded-count]", "1")
-    assert has_element?(view, "[data-testid=presences-collapsed-count]", "1")
+    refute has_element?(view, "[data-testid=presence]")
   end
 
   test "renders as a sticky child LiveView", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/test-space")
 
+    assert [_presence_view] = live_children(view)
     assert has_element?(view, "[data-testid=presences-live][data-phx-sticky]")
   end
 
-  test "collapsed presence control delegates to the parent drawer toggle", %{conn: conn} do
+  test "the navbar drawer toggle opens the drawer", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/test-space")
-
-    assert has_element?(
-             view,
-             "[data-testid=presences-toggle][phx-click*='drawer-toggle']"
-           )
 
     assert has_element?(view, "[data-testid=drawer][data-drawer-open=false]")
 

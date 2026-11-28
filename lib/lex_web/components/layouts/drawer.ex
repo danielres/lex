@@ -2,7 +2,6 @@ defmodule LexWeb.Layouts.Drawer do
   use LexWeb, :html
 
   alias LexWeb.Components
-  alias LexWeb.PresencesLive
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -28,36 +27,8 @@ defmodule LexWeb.Layouts.Drawer do
             scope={@scope}
           />
         </div>
-
-        <.separator />
-
-        <.presences scope={@scope} socket={@socket} />
       </:aside>
     </Components.Drawer.render>
-    """
-  end
-
-  defp presences(assigns) do
-    ~H"""
-    {live_render(@socket, PresencesLive,
-      container: {:div, class: "stacked", data: [testid: "presences-live"]},
-      id: "app-presences",
-      session: %{"scope" => @scope},
-      sticky: true
-    )}
-    """
-  end
-
-  attr :visible?, :boolean, default: true
-
-  defp separator(assigns) do
-    ~H"""
-    <hr class={[
-      "border-base-content/15",
-      @visible? && "opacity-100",
-      !@visible? && "opacity-0",
-      "transition"
-    ]} />
     """
   end
 
