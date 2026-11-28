@@ -30,4 +30,24 @@ defmodule LexWeb.Components.Dropdown do
     </div>
     """
   end
+
+  slot :inner_block, required: true
+  attr :class, :string, default: ""
+
+  def wrapper(assigns) do
+    ~H"""
+    <div class={[
+      "bg-base-300",
+      "overflow-hidden",
+      "px-4 py-3 mr-4 mt-5",
+      "rounded-box",
+      "shadow-lg",
+      "border border-base-content/30",
+      "grid gap-2",
+      @class
+    ]}>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
 end
