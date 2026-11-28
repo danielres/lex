@@ -25,7 +25,7 @@ defmodule LexWeb.Router.Path do
 
   def to(%Scope{} = scope, %Page{} = page, revision_number)
       when is_integer(revision_number) or is_binary(revision_number) do
-    ~p"/#{scope.space.slug}/wiki/#{page.slug}/revisions/#{revision_number}"
+    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{revision_number}"
   end
 
   def spaces, do: ~p"/"
@@ -38,7 +38,7 @@ defmodule LexWeb.Router.Path do
   end
 
   def revisions(%Scope{} = scope, %Page{} = page) do
-    ~p"/#{scope.space.slug}/wiki/#{page.slug}/revisions"
+    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions"
   end
 
   def topics(%Scope{} = scope) do
