@@ -1,6 +1,8 @@
 defmodule LexWeb.PresencesLive do
   use LexWeb, :live_view
 
+  alias Ash.Notifier.Notification
+  alias Lex.Accounts.Membership
   alias Lex.Accounts.Presence
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
@@ -9,43 +11,126 @@ defmodule LexWeb.PresencesLive do
   @impl true
   def mount(_params, %{"scope" => scope}, socket) do
     presence = Presence.from_scope(scope)
-    room = "presences/space/#{presence.space_id}"
+    room = room_key(presence.space_id)
 
-    if connected?(socket) do
-      :ok = Group.monitor(:lex, room)
-      :ok = Group.join(:lex, room, presence)
-    end
+    socket =
+      socket
+      |> assign(:scope, scope)
+      |> assign(:room, room)
+      |> assign(:other_rooms, %{})
+      |> assign(:presences_by_room, %{})
 
-    socket = socket |> assign(scope: scope, room: room) |> refresh_presences()
-    {:ok, socket, layout: false}
+    socket =
+      if connected?(socket) do
+        :ok = Membership.subscribe_access(scope)
+        :ok = Group.monitor(:lex, room)
+        :ok = Group.join(:lex, room, presence)
+        refresh_access(socket)
+      else
+        socket
+      end
+
+    {:ok, refresh_rooms(socket, [room]), layout: false}
   end
 
   @impl true
-  def handle_info({:group, _events, _info}, socket) do
-    {:noreply, refresh_presences(socket)}
+  def handle_info({:group, events, _info}, socket) do
+    %{room: current_room, other_rooms: other_rooms} = socket.assigns
+
+    rooms =
+      events
+      |> Enum.map(& &1.key)
+      |> Enum.uniq()
+      |> Enum.filter(&(&1 == current_room || Map.has_key?(other_rooms, &1)))
+
+    {:noreply, refresh_rooms(socket, rooms)}
+  end
+
+  def handle_info(%Notification{resource: Membership, data: %{user_id: user_id}}, socket)
+      when user_id == socket.assigns.scope.user.id do
+    {:noreply, refresh_access(socket)}
   end
 
   @impl true
   def render(assigns) do
+    presences = Map.fetch!(assigns.presences_by_room, assigns.room)
+
+    other_spaces =
+      assigns.other_rooms
+      |> Enum.map(fn {room, space} -> {space, Map.fetch!(assigns.presences_by_room, room)} end)
+      |> Enum.reject(fn {_space, members} -> members == [] end)
+      |> Enum.sort_by(fn {space, _members} -> {String.downcase(space.name), space.id} end)
+
+    other_count =
+      other_spaces
+      |> Enum.flat_map(fn {_space, members} -> Enum.map(members, & &1.user_id) end)
+      |> Enum.uniq()
+      |> length()
+
+    visible? = presences != [] || other_count > 0
+
+    assigns =
+      assigns
+      |> assign(presences: presences)
+      |> assign(other_spaces: other_spaces)
+      |> assign(other_count: other_count)
+      |> assign(visible?: visible?)
+
     ~H"""
-    <div
-      inert={@presences == []}
-      class={[
-        "transition",
-        @presences == [] && "opacity-0",
-        @presences != [] && "opacity-100"
-      ]}
-    >
+    <div inert={!@visible?} class={["transition", !@visible? && "opacity-0"]}>
       <Dropdown.render id="navbar-presences-dropdown">
-        <span class="sr-only">Online now</span>
-        <div class="clickable">
-          <.avatar_stack presences={@presences} />
+        <span class="sr-only">
+          {if @presences == [], do: other_spaces_label(@other_count), else: "Online now"}
+        </span>
+
+        <div :if={@presences != []} class="clickable">
+          <.avatar_stack id="presences-list" presences={@presences} />
         </div>
+
+        <span
+          :if={@presences == [] && @other_count > 0}
+          class={[
+            "indicator",
+            "clickable",
+            "mr-2",
+            "size-6",
+            "flex items-center justify-center",
+            "hover:bg-base-100 rounded-full"
+          ]}
+          aria-hidden="true"
+        >
+          <%!-- <span class="indicator-item badge badge-xs badge-info">{@other_count}</span> --%>
+          <.icon name="hero-wifi-micro" />
+        </span>
 
         <:content>
           <Dropdown.wrapper class="max-w-[calc(100vw-2rem)] w-64">
-            <h3 class="small-caps">Online now</h3>
-            <.presence_list scope={@scope} presences={@presences} />
+            <div
+              class="-mb-2"
+              id="spaces-presences"
+              phx-hook="AutoAnimate"
+            >
+              <h3 class="font-bold small-caps mb-1">Online now</h3>
+
+              <div class="divide-y divide-base-content/20">
+                <section :if={@presences != []} class="pb-4">
+                  <.presence_list scope={@scope} presences={@presences} />
+                </section>
+
+                <section
+                  :for={{space, members} <- @other_spaces}
+                  class="space-y-1 py-2"
+                >
+                  <.link navigate={Path.to(space)} class="clickable" data-testid="other-space-presence">
+                    <span class="font-bold small-caps">{space.name}</span>
+
+                    <div class="-ml-1">
+                      <.avatar_stack id={"other-space-presences-#{space.id}"} presences={members} />
+                    </div>
+                  </.link>
+                </section>
+              </div>
+            </div>
           </Dropdown.wrapper>
         </:content>
       </Dropdown.render>
@@ -53,6 +138,10 @@ defmodule LexWeb.PresencesLive do
     """
   end
 
+  defp other_spaces_label(1), do: "1 person online in other spaces"
+  defp other_spaces_label(count), do: "#{count} people online in other spaces"
+
+  attr :id, :string, required: true
   attr :presences, :list, required: true
   attr :limit, :integer, default: 4
 
@@ -63,14 +152,14 @@ defmodule LexWeb.PresencesLive do
 
     ~H"""
     <ul
-      id="presences-list"
+      id={@id}
       class="avatar-group -space-x-3 relative"
       phx-hook="AutoAnimate"
     >
       <li
         :for={presence <- Enum.take(@presences, @limit)}
         data-testid="presence"
-        id={"presence-#{presence.membership_id}"}
+        id={"#{@id}-#{presence.membership_id}"}
       >
         <Avatar.render user={presence} />
       </li>
@@ -102,24 +191,60 @@ defmodule LexWeb.PresencesLive do
           navigate={Path.to(@scope, presence)}
         >
           <Avatar.render user={presence} />
-          <span class="min-w-0 wrap-break-word text-sm">{presence.display_name}</span>
+          <span class="min-w-0 wrap-break-word text-sm font-bold">
+            {presence.display_name}
+          </span>
         </.link>
       </li>
     </ul>
     """
   end
 
-  defp refresh_presences(socket) do
-    %{room: room, scope: %{user: %{id: viewer_id}}} = socket.assigns
+  defp refresh_access(socket) do
+    %{scope: scope, other_rooms: previous_rooms} = socket.assigns
+    other_rooms = authorized_rooms(scope)
+    removed = Map.keys(previous_rooms) -- Map.keys(other_rooms)
+    added = Map.keys(other_rooms) -- Map.keys(previous_rooms)
 
-    presences =
-      :lex
-      |> Group.members(room)
-      |> Enum.map(fn {_pid, presence} -> presence end)
-      |> Enum.reject(&(&1.user_id == viewer_id))
-      |> Enum.uniq_by(& &1.membership_id)
-      |> Enum.sort_by(& &1.display_name)
+    Enum.each(removed, &Group.demonitor(:lex, &1))
+    Enum.each(added, &Group.monitor(:lex, &1))
 
-    assign(socket, :presences, presences)
+    socket
+    |> assign(:other_rooms, other_rooms)
+    |> update(:presences_by_room, &Map.drop(&1, removed))
+    |> refresh_rooms(added)
   end
+
+  defp authorized_rooms(scope) do
+    case Membership.list(%{scope | space: nil, membership: nil}) do
+      {:ok, memberships} ->
+        memberships
+        |> Enum.filter(&(&1.status == :active && &1.space_id != scope.space.id))
+        |> Map.new(&{room_key(&1.space_id), &1.space})
+
+      {:error, _error} ->
+        %{}
+    end
+  end
+
+  defp refresh_rooms(socket, rooms) do
+    viewer_id = socket.assigns.scope.user.id
+
+    update(socket, :presences_by_room, fn presences_by_room ->
+      Enum.reduce(rooms, presences_by_room, fn room, presences ->
+        Map.put(presences, room, room_presences(room, viewer_id))
+      end)
+    end)
+  end
+
+  defp room_presences(room, viewer_id) do
+    :lex
+    |> Group.members(room)
+    |> Enum.map(fn {_pid, presence} -> presence end)
+    |> Enum.reject(&(&1.user_id == viewer_id))
+    |> Enum.uniq_by(& &1.membership_id)
+    |> Enum.sort_by(& &1.display_name)
+  end
+
+  defp room_key(space_id), do: "presences/space/#{space_id}"
 end

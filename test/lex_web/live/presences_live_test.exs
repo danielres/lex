@@ -4,6 +4,7 @@ defmodule LexWeb.PresencesLiveTest do
   import Phoenix.LiveViewTest
 
   alias Lex.Accounts.Membership
+  alias Lex.Accounts.Presence
 
   setup :authenticate
 
@@ -54,6 +55,43 @@ defmodule LexWeb.PresencesLiveTest do
     assert [_profile] = profiles
   end
 
+  test "tracks other rooms only while the viewer has access", %{conn: conn, scope: scope} do
+    online = create_user("Online Member")
+    allowed = create_scope("Allowed Space", online)
+    pending = create_scope("Pending Space", online)
+    private = create_scope("Private Space", online)
+
+    for other_scope <- [allowed, pending, private] do
+      :ok = Group.join(:lex, "presences/space/#{other_scope.space.id}", Presence.from_scope(other_scope))
+    end
+
+    activate_membership(allowed, scope.user)
+    {:ok, invitation} = Membership.invite(pending, scope.user.id)
+    invited = %{pending | user: scope.user, membership: invitation}
+
+    {:ok, view, _html} = live(conn, ~p"/test-space")
+    assert has_element?(view, "[data-testid=other-space-presence][href='/allowed-space']")
+    assert has_element?(view, "button[popovertarget='navbar-presences-dropdown']", "1 person online in other spaces")
+    refute has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
+    refute has_element?(view, "[data-testid=other-space-presence][href='/private-space']")
+    refute has_element?(view, "[data-testid=presence-profile]")
+
+    {:ok, active} = Membership.accept(invited, invitation, "Viewer")
+    assert_eventually(fn ->
+      has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
+    end)
+
+    assert has_element?(view, "button[popovertarget='navbar-presences-dropdown']", "1 person online in other spaces")
+
+    {:ok, _disabled} = Membership.disable(pending, active)
+    assert_eventually(fn ->
+      !has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
+    end)
+
+    :ok = Group.leave(:lex, "presences/space/#{allowed.space.id}")
+    assert_eventually(fn -> !has_element?(view, "[data-testid=other-space-presence]") end)
+  end
+
   test "the navbar drawer toggle opens the drawer", %{conn: conn} do
     {:ok, view, _html} = live(conn, ~p"/test-space")
 
@@ -88,4 +126,22 @@ defmodule LexWeb.PresencesLiveTest do
 
     assert has_element?(view, "[data-testid=drawer][data-drawer-open=false]")
   end
+
+  defp activate_membership(space_scope, user) do
+    {:ok, membership} = Membership.invite(space_scope, user.id)
+    member_scope = %{space_scope | user: user, membership: membership}
+    {:ok, _membership} = Membership.accept(member_scope, membership, "Viewer")
+  end
+
+  defp assert_eventually(condition, attempts \\ 20)
+
+  defp assert_eventually(condition, attempts) when attempts > 0 do
+    unless condition.() do
+      Process.sleep(25)
+      assert_eventually(condition, attempts - 1)
+    end
+  end
+
+  defp assert_eventually(_condition, 0), do: flunk("condition did not become true")
+
 end
