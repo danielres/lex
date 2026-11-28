@@ -31,17 +31,19 @@ defmodule LexWeb.Components.Avatar do
     ~H"""
     <div class={[
       "avatar",
+      "border-base-300",
       @class
     ]}>
       <div
         class={[
           @size_class,
           "rounded-full",
-          "flex items-center justify-center"
+          "flex items-center justify-center",
+          "text-[0.7rem] font-bold small-caps text-white"
         ]}
         style={"background: #{@color}"}
       >
-        <div class="avatar text-[0.7rem] font-bold small-caps text-white">{@initials}</div>
+        {@initials}
       </div>
     </div>
     """
