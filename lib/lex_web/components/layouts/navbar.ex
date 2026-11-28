@@ -4,11 +4,13 @@ defmodule LexWeb.Layouts.Navbar do
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
   alias LexWeb.Layouts.ThemeToggle
+  alias LexWeb.PresencesLive
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   attr :drawer_open?, :boolean, required: true
   attr :scope, :map, required: true
+  attr :socket, :map, required: true
 
   def render(assigns) do
     ~H"""
@@ -19,14 +21,19 @@ defmodule LexWeb.Layouts.Navbar do
       "border-b border-base-content/20"
     ]}>
       <.toggle_button {assigns} />
+
       <div class="grow">
-        <.link
-          navigate={Path.to(@scope.space)}
-          class="opacity-80 hover:opacity-100 transition cursor-pointer"
-        >
+        <.link navigate={Path.to(@scope.space)} class="clickable">
           {@scope.space.name}
         </.link>
       </div>
+
+      {live_render(@socket, PresencesLive,
+        container: {:div, data: [testid: "presences-live"]},
+        id: "app-presences-#{@scope.space.id}",
+        session: %{"scope" => @scope},
+        sticky: true
+      )}
 
       <Dropdown.render id="navbar-user-dropdown">
         <Avatar.render
@@ -35,30 +42,17 @@ defmodule LexWeb.Layouts.Navbar do
         />
 
         <:content>
-          <div class={[
-            "bg-base-300",
-            "px-4 py-3 mr-4 mt-5",
-            "min-w-36",
-            "rounded-box",
-            "shadow-lg",
-            "border border-base-content/30",
-            "grid gap-2"
-          ]}>
-            <div class={[
-              "text-sm"
-            ]}>
+          <Dropdown.wrapper class="w-36">
+            <h3 class="small-caps font-semibold">
               {@scope.user.display_name}
-            </div>
+            </h3>
 
             <.button_sign_out />
 
-            <hr class={[
-              "border-base-content/20",
-              "my-2"
-            ]} />
+            <hr class={["border-base-content/20", "my-2"]} />
 
             <ThemeToggle.render />
-          </div>
+          </Dropdown.wrapper>
         </:content>
       </Dropdown.render>
     </div>
