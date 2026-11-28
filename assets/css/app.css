@@ -142,6 +142,7 @@ html, body {
 
 
 .small-caps {
+  @apply tracking-wide;
   font-variant-caps: small-caps;
 }
 
