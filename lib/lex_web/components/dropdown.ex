@@ -3,6 +3,8 @@ defmodule LexWeb.Components.Dropdown do
 
   attr :class, :string, default: ""
   attr :id, :string, required: true
+  attr :open?, :boolean, default: false
+
   slot :inner_block, required: true
   slot :content, required: true
 
@@ -21,7 +23,10 @@ defmodule LexWeb.Components.Dropdown do
     </button>
 
     <div
-      class="dropdown"
+      class={[
+        "dropdown",
+        @open? && "dropdown-open"
+      ]}
       popover
       id={@id}
       style={"position-anchor:--anchor-#{@id}"}
