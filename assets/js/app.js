@@ -30,6 +30,7 @@ import { AutoAnimate } from "./hooks/AutoAnimate"
 import { CapitalizeFirstLetter } from "./hooks/CapitalizeFirstLetter"
 import { Combobox } from "./hooks/Combobox"
 import { ScrollToTop } from "./hooks/ScrollToTop.js"
+import { ShortcutComponent } from "./hooks/ShortcutComponent.js"
 import { createLexicalHooks } from "./lexical_adapter/hooks"
 import * as localSettings from "./localSettings"
 
@@ -53,6 +54,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     CapitalizeFirstLetter,
     Combobox,
     ScrollToTop,
+    ShortcutComponent,
     ...lexicalHooks,
   },
 })
