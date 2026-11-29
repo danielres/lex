@@ -141,7 +141,7 @@ defmodule LexWeb.Layouts do
         <div class={[
           "flex items-center gap-2"
         ]}>
-          <h2 class="grow text-lg sm:text-xl leading-none min-h-6">
+          <h2 class="grow text-lg sm:text-xl leading-none">
             {render_slot(@title)}
           </h2>
           <div class="flex">
