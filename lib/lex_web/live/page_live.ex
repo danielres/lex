@@ -5,6 +5,7 @@ defmodule LexWeb.PageLive do
   alias Ash.Notifier.Notification
   alias Lex.Wiki
   alias Lex.Wiki.Page
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Editing
@@ -62,13 +63,17 @@ defmodule LexWeb.PageLive do
           close_event={@live_action == :info && "close_dialog"}
         >
           <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
+
           <:title>
             {@page.name}
 
             <span class="ml-2">
-              <Rename.button_edit label="Edit page name" :if={
-                @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
-              } />
+              <Rename.button_edit
+                :if={
+                  @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
+                }
+                label="Edit page name"
+              />
             </span>
           </:title>
 
@@ -202,11 +207,13 @@ defmodule LexWeb.PageLive do
       scope={@scope}
     />
 
-    <Editing.button_toggle
-      :if={can?(@scope, :edit_pages)}
-      editing={@editing}
-      active?={@live_action == :editing}
-    />
+    <Shortcut.render key="e">
+      <Editing.button_toggle
+        :if={can?(@scope, :edit_pages)}
+        editing={@editing}
+        active?={@live_action == :editing}
+      />
+    </Shortcut.render>
     """
   end
 
