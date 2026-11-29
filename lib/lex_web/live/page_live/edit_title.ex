@@ -67,7 +67,11 @@ defmodule LexWeb.PageLive.EditTitle do
     end
   end
 
-  def handle_event("delete", _params, %{assigns: %{live_action: :edit_title, page: page, scope: scope}} = socket) do
+  def handle_event(
+        "delete",
+        _params,
+        %{assigns: %{live_action: :edit_title, page: page, scope: scope}} = socket
+      ) do
     case Ash.destroy(page, scope: scope) do
       :ok ->
         socket =

@@ -48,8 +48,9 @@ defmodule LexWeb.Live.Rename do
     end
   end
 
-  def handle_event(event, _params, socket) when event in ["open", "cancel", "change", "save", "delete"],
-    do: {:noreply, socket}
+  def handle_event(event, _params, socket)
+      when event in ["open", "cancel", "change", "save", "delete"],
+      do: {:noreply, socket}
 
   def apply_change(socket, previous, updated, label, path) do
     socket =
@@ -61,7 +62,11 @@ defmodule LexWeb.Live.Rename do
 
     socket =
       if previous.name != updated.name do
-        Toast.put_toast(socket, :info, ~s(#{label} "#{previous.name}" was renamed to "#{updated.name}"))
+        Toast.put_toast(
+          socket,
+          :info,
+          ~s(#{label} "#{previous.name}" was renamed to "#{updated.name}")
+        )
       else
         socket
       end
@@ -89,7 +94,13 @@ defmodule LexWeb.Live.Rename do
 
   def button_edit(assigns) do
     ~H"""
-    <button type="button" class="clickable" aria-label={@label} data-testid="rename-open" phx-click={delegate_event("open")}>
+    <button
+      type="button"
+      class="clickable"
+      aria-label={@label}
+      data-testid="rename-open"
+      phx-click={delegate_event("open")}
+    >
       <.icon name="hero-pencil-micro" />
     </button>
     """

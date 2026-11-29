@@ -103,8 +103,11 @@ defmodule LexWeb.TopicLive.Taggings do
       <Components.cards>
         <Components.card :for={group <- @taggings.members} id={"tagged_members-#{group.id}"}>
           <:title>
-            <.link class="clickable flex gap-3 items-center" navigate={Path.to(@scope, group.tagged_membership)}>
-              <Avatar.render  user={group.tagged_membership} />
+            <.link
+              class="clickable flex gap-3 items-center"
+              navigate={Path.to(@scope, group.tagged_membership)}
+            >
+              <Avatar.render user={group.tagged_membership} />
               {group.tagged_membership.display_name}
             </.link>
           </:title>

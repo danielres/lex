@@ -154,9 +154,10 @@ defmodule LexWeb.TopicLive do
             {@topic.name}
 
             <span class="ml-2">
-              <Rename.button_edit label="Edit topic name" :if={
-                @live_action == :info && Ash.can?({@topic, :rename}, @scope)
-              } />
+              <Rename.button_edit
+                :if={@live_action == :info && Ash.can?({@topic, :rename}, @scope)}
+                label="Edit topic name"
+              />
             </span>
           </:title>
           <:actions>

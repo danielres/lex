@@ -62,7 +62,12 @@ defmodule LexWeb.PresencesLiveTest do
     private = create_scope("Private Space", online)
 
     for other_scope <- [allowed, pending, private] do
-      :ok = Group.join(:lex, "presences/space/#{other_scope.space.id}", Presence.from_scope(other_scope))
+      :ok =
+        Group.join(
+          :lex,
+          "presences/space/#{other_scope.space.id}",
+          Presence.from_scope(other_scope)
+        )
     end
 
     activate_membership(allowed, scope.user)
@@ -71,19 +76,31 @@ defmodule LexWeb.PresencesLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/test-space")
     assert has_element?(view, "[data-testid=other-space-presence][href='/allowed-space']")
-    assert has_element?(view, "button[popovertarget='navbar-presences-dropdown']", "1 person online in other spaces")
+
+    assert has_element?(
+             view,
+             "button[popovertarget='navbar-presences-dropdown']",
+             "1 person online in other spaces"
+           )
+
     refute has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
     refute has_element?(view, "[data-testid=other-space-presence][href='/private-space']")
     refute has_element?(view, "[data-testid=presence-profile]")
 
     {:ok, active} = Membership.accept(invited, invitation, "Viewer")
+
     assert_eventually(fn ->
       has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
     end)
 
-    assert has_element?(view, "button[popovertarget='navbar-presences-dropdown']", "1 person online in other spaces")
+    assert has_element?(
+             view,
+             "button[popovertarget='navbar-presences-dropdown']",
+             "1 person online in other spaces"
+           )
 
     {:ok, _disabled} = Membership.disable(pending, active)
+
     assert_eventually(fn ->
       !has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
     end)
@@ -143,5 +160,4 @@ defmodule LexWeb.PresencesLiveTest do
   end
 
   defp assert_eventually(_condition, 0), do: flunk("condition did not become true")
-
 end

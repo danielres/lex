@@ -121,7 +121,11 @@ defmodule LexWeb.PresencesLive do
                   :for={{space, members} <- @other_spaces}
                   class="space-y-1 py-2"
                 >
-                  <.link navigate={Path.to(space)} class="clickable" data-testid="other-space-presence">
+                  <.link
+                    class="clickable"
+                    data-testid="other-space-presence"
+                    navigate={Path.to(space)}
+                  >
                     <span class="font-bold small-caps">{space.name}</span>
 
                     <div class="-ml-1">
