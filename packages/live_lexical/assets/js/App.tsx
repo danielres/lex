@@ -327,11 +327,17 @@ function EditableController({editable}: {editable: boolean}): null {
   return null;
 }
 
-function EditorShell({isShadowDOM}: {isShadowDOM: boolean}): JSX.Element {
+function EditorShell({
+  isShadowDOM,
+  toolbarTarget,
+}: {
+  isShadowDOM: boolean;
+  toolbarTarget?: HTMLElement | null;
+}): JSX.Element {
   const isEditable = useLexicalEditable();
   const editor = (
     <EditorSurface editable={isEditable}>
-      <Editor />
+      <Editor toolbarTarget={toolbarTarget} />
     </EditorSurface>
   );
 
@@ -341,9 +347,11 @@ function EditorShell({isShadowDOM}: {isShadowDOM: boolean}): JSX.Element {
 function App({
   editable,
   integration,
+  toolbarTarget,
 }: {
   editable: boolean;
   integration: EditorIntegration;
+  toolbarTarget?: HTMLElement | null;
 }): JSX.Element {
   const initialEditable = useRef(editable).current;
   const {
@@ -382,7 +390,7 @@ function App({
         <DocumentSnapshotPlugin documentKey="main" />
         <EditableController editable={editable} />
         <ToolbarContext>
-          <EditorShell isShadowDOM={isShadowDOM} />
+          <EditorShell isShadowDOM={isShadowDOM} toolbarTarget={toolbarTarget} />
           <Settings />
           {measureTypingPerf ? <TypingPerfPlugin /> : null}
         </ToolbarContext>
@@ -397,12 +405,14 @@ export default function PlaygroundApp({
   integration,
   providerFactory,
   snapshotRegistry,
+  toolbarTarget,
 }: {
   collaborator: Collaborator;
   editable: boolean;
   integration: EditorIntegration;
   providerFactory: ProviderFactory;
   snapshotRegistry: DocumentSnapshotRegistry;
+  toolbarTarget?: HTMLElement | null;
 }): JSX.Element {
   return (
     <CollaborativeEditorEnvironment
@@ -410,7 +420,7 @@ export default function PlaygroundApp({
       providerFactory={providerFactory}
       snapshotRegistry={snapshotRegistry}
     >
-      <App editable={editable} integration={integration} />
+      <App editable={editable} integration={integration} toolbarTarget={toolbarTarget} />
     </CollaborativeEditorEnvironment>
   );
 }

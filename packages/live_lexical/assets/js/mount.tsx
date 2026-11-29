@@ -36,11 +36,13 @@ export function mountEditor(
     initialEditable,
     integration,
     renderEnvironment,
+    toolbarTarget,
   }: {
     collaborator: Collaborator;
     collaboration: EditorCollaboration;
     initialEditable: boolean;
     integration: EditorIntegration;
+    toolbarTarget?: HTMLElement | null;
     renderEnvironment: (children: ReactNode) => ReactNode;
   },
 ): MountedEditor {
@@ -56,6 +58,7 @@ export function mountEditor(
         integration={integration}
         providerFactory={collaboration.providerFactory}
         snapshotRegistry={snapshotRegistry}
+        toolbarTarget={toolbarTarget}
       />
     );
 

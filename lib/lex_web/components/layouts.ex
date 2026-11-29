@@ -43,7 +43,7 @@ defmodule LexWeb.Layouts do
     ~H"""
     <div
       id="app-layout-outer-shell"
-      class="h-[min(100svh,var(--visual-viewport-height,100svh))] grid grid-rows-[auto_minmax(0,1fr)]"
+      class="h-[min(100svh,var(--visual-viewport-height,100svh))] grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]"
       phx-hook="VisualViewportHeight"
     >
       <div class={[
@@ -80,10 +80,12 @@ defmodule LexWeb.Layouts do
 
   attr :collapse?, :boolean, default: false
   attr :dialog?, :boolean, default: false
+  attr :toolbar?, :boolean, default: false
   attr :close_event, :string, required: false
 
   slot :actions, required: false
   slot :dialog, required: false
+  slot :toolbar, required: false
   slot :title, required: true
   slot :crumb, required: false
 
@@ -127,32 +129,46 @@ defmodule LexWeb.Layouts do
     </div>
 
     <div class={[
-      "z-20",
-      "border-b border-base-content/10 py-2",
-      !@dialog? && "bg-base-200",
-      @dialog? && "bg-base-300"
+      "z-20"
     ]}>
-      <div class="container">
-        <div class="flex items-center gap-2">
-          <h2 class="grow text-lg sm:text-xl leading-none">
-            {render_slot(@title)}
-          </h2>
-          <div class="flex">
-            <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
-            {render_slot(@actions)}
+      <div class={[
+        "border-b border-base-content/10 py-2",
+        !@dialog? && "bg-base-200",
+        @dialog? && "bg-base-300"
+      ]}>
+        <div class="container">
+          <div class="flex items-center gap-2">
+            <h2 class="grow text-lg sm:text-xl leading-none">
+              {render_slot(@title)}
+            </h2>
+            <div class="flex">
+              <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
+              {render_slot(@actions)}
+            </div>
+          </div>
+
+          <div
+            id="layout-dialog-wrapper"
+            phx-hook="AutoAnimate"
+            data-auto-animate-resize-only
+            class={[
+              "relative",
+              @dialog? && "pb-2"
+            ]}
+          >
+            {render_slot(@dialog)}
           </div>
         </div>
+      </div>
 
-        <div
-          id="layout-dialog-wrapper"
-          phx-hook="AutoAnimate"
-          data-auto-animate-resize-only
-          class={[
-            "relative",
-            @dialog? && "pb-2"
-          ]}
-        >
-          {render_slot(@dialog)}
+      <div class={[
+        "container",
+        @toolbar? && "pt-4 bg-base-200"
+      ]}>
+        <div class={[
+          "bg-base-300"
+        ]}>
+          {render_slot(@toolbar)}
         </div>
       </div>
     </div>

@@ -13,6 +13,7 @@ import { useLexicalEditable } from '@lexical/react/useLexicalEditable';
 import { useSignalValue } from '@lexical/react/useExtensionSignalValue';
 import { CAN_USE_DOM, registerEventListener } from 'lexical';
 import { type JSX, useCallback, useEffect, useMemo, useState } from 'react';
+import {createPortal} from 'react-dom';
 
 import { useSettings } from './context/SettingsContext';
 import { useEditorIntegration } from './context/EditorIntegrationContext';
@@ -39,7 +40,9 @@ import ToolbarPlugin from './plugins/ToolbarPlugin';
 import TreeViewPlugin from './plugins/TreeViewPlugin';
 import ContentEditable from './ui/ContentEditable';
 
-export default function Editor(): JSX.Element {
+export default function Editor({
+  toolbarTarget,
+}: {toolbarTarget?: HTMLElement | null}): JSX.Element {
   const {LinkEditorPlugin} = useEditorIntegration();
   const {
     settings: {
@@ -109,16 +112,20 @@ export default function Editor(): JSX.Element {
     return registerEventListener(window, 'resize', updateViewPortWidth);
   }, [isSmallWidthViewport]);
 
+  const toolbar = isRichText && isEditable ? (
+    <div className="lexical-toolbar-wrapper">
+      <ToolbarPlugin
+        editor={editor}
+        activeEditor={activeEditor}
+        setActiveEditor={setActiveEditor}
+        setIsLinkEditMode={setIsLinkEditMode}
+      />
+    </div>
+  ) : null;
+
   return (
     <>
-      {isRichText && isEditable && (
-        <ToolbarPlugin
-          editor={editor}
-          activeEditor={activeEditor}
-          setActiveEditor={setActiveEditor}
-          setIsLinkEditMode={setIsLinkEditMode}
-        />
-      )}
+      {toolbar && (toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar)}
       <div
         className={`lexical-editor-container ${showTreeView ? 'tree-view' : ''} ${
           !isRichText ? 'plain-text' : ''

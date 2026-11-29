@@ -23,6 +23,7 @@ export function mountLexicalEditor(
     initialEditable,
     initialPages,
     spaceId,
+    toolbarTarget,
     wikiPageRepository,
   }: {
     collaborator: Collaborator;
@@ -31,6 +32,7 @@ export function mountLexicalEditor(
     initialEditable: boolean;
     initialPages: WikiPageReference[];
     spaceId: string;
+    toolbarTarget?: HTMLElement | null;
     wikiPageRepository: WikiPageRepository;
   },
 ): MountedLexicalEditor {
@@ -47,6 +49,7 @@ export function mountLexicalEditor(
     collaborator,
     initialEditable,
     integration: wikiEditorIntegration,
+    toolbarTarget,
     renderEnvironment: (children) => (
       <WikiPagesProvider
         collaborator={collaborator}

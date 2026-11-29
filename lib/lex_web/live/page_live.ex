@@ -59,6 +59,7 @@ defmodule LexWeb.PageLive do
       <:page_head>
         <Layouts.page_head
           :if={@page}
+          toolbar?={@live_action == :editing}
           dialog?={dialog?(@live_action)}
           close_event={@live_action == :info && "close_dialog"}
           collapse?={@live_action == :editing}
@@ -99,6 +100,10 @@ defmodule LexWeb.PageLive do
             <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
             <Revisions.render_dialog :if={@live_action == :revisions} {assigns} />
           </:dialog>
+
+          <:toolbar>
+            <div id={toolbar_id(@page)} phx-update="ignore" />
+          </:toolbar>
         </Layouts.page_head>
       </:page_head>
 
@@ -184,6 +189,7 @@ defmodule LexWeb.PageLive do
       data-collaborator-display-name={@scope.user.display_name}
       data-collaborator-hue={@scope.user.hue}
       data-document-id={@page.id}
+      data-toolbar-target-id={toolbar_id(@page)}
       data-editable={@editable? |> to_string()}
       data-save-page-event={PageRepository.save_event()}
       data-ensure-page-event={PageRepository.ensure_event()}
@@ -201,6 +207,8 @@ defmodule LexWeb.PageLive do
     />
     """
   end
+
+  defp toolbar_id(page), do: "lexical-toolbar-#{page.id}"
 
   attr :editing, :map, required: true
   attr :live_action, :atom, required: true

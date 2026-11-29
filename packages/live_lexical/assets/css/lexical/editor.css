@@ -368,7 +368,7 @@
   width: 250px;
 }
 
-:where(.lexical-editor, .lexical-portal) {
+:where(.lexical-editor, .lexical-portal, .lexical-toolbar-wrapper) {
   i.bucket {
     -webkit-mask-image: url(/assets/lexical/images/icons/paint-bucket.svg);
     mask-image: url(/assets/lexical/images/icons/paint-bucket.svg);
