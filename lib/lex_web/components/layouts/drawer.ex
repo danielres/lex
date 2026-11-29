@@ -49,16 +49,16 @@ defmodule LexWeb.Layouts.Drawer do
         />
       </:aside_start>
 
-      <%!-- <:aside_end> --%>
-      <%!--   <.aside_link --%>
-      <%!--     active?={@active == "help"} --%>
-      <%!--     expand?={@open?} --%>
-      <%!--     icon="hero-question-mark-circle-mini" --%>
-      <%!--     key="h" --%>
-      <%!--     label="Help" --%>
-      <%!--     navigate={Path.wiki_home(@scope)} --%>
-      <%!--   /> --%>
-      <%!-- </:aside_end> --%>
+      <:aside_end>
+        <.aside_link
+          active?={@active == "help"}
+          expand?={@open?}
+          icon="hero-question-mark-circle-mini"
+          key="h"
+          label="Help"
+          navigate={Path.help(@scope)}
+        />
+      </:aside_end>
     </Components.Drawer.render>
     """
   end
