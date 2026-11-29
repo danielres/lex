@@ -7,15 +7,15 @@
   }
 
   .PlaygroundEditorTheme__h1 {
-    @apply text-2xl border-b pb-1;
+    @apply text-3xl border-b pb-1;
   }
 
   .PlaygroundEditorTheme__h2 {
-    @apply text-xl;
+    @apply text-2xl;
   }
 
   .PlaygroundEditorTheme__h3 {
-    @apply text-lg;
+    @apply text-xl;
   }
 
   .PlaygroundEditorTheme__ul {
