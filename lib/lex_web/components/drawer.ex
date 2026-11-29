@@ -11,12 +11,20 @@ defmodule LexWeb.Components.Drawer do
     ~H"""
     <div
       class={[
-        "flex flex-1 flex-col sm:grid sm:grid-cols-[auto_minmax(0,1fr)]"
+        "flex flex-1 flex-col",
+        "sm:grid sm:grid-cols-[auto_minmax(0,1fr)]",
+        "min-h-0 "
       ]}
       data-drawer-open={to_string(@open?)}
       data-testid="drawer"
     >
-      <div class="order-2 flex min-w-0 flex-col max-sm:flex-1">
+      <div class={[
+        "order-2",
+        "flex flex-col",
+        "max-sm:flex-1",
+        "min-w-0",
+        "min-h-0"
+      ]}>
         {render_slot(@inner_block)}
       </div>
 

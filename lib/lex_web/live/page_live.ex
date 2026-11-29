@@ -61,6 +61,7 @@ defmodule LexWeb.PageLive do
           :if={@page}
           dialog?={dialog?(@live_action)}
           close_event={@live_action == :info && "close_dialog"}
+          collapse?={@live_action == :editing}
         >
           <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
 
