@@ -103,13 +103,22 @@ defmodule LexWeb.PageLive do
 
       <Creation.render :if={@page == nil} creation={@creation} scope={@scope} />
 
-      <div :if={@page} class="stacked flex-1">
+      <div
+        :if={@page}
+        class={[
+          "stacked flex-1",
+          "max-sm:px-2",
+          @live_action != :editing && "sm:p-6 sm:bg-base-100/30 sm:rounded-box"
+        ]}
+      >
         <section
-          class={[
-            "flex min-w-0 flex-col",
-            @live_action == :revisions && "invisible",
-            @live_action != :editing && "max-sm:px-2 max-sm:py-4 sm:p-6 pb-0 bg-card rounded-box"
-          ]}
+          class={
+            [
+              "flex min-w-0 flex-col",
+              @live_action == :revisions && "invisible"
+              # @live_action != :editing && "max-sm:px-2 max-sm:py-4 sm:p-6 pb-0 bg-card rounded-box"
+            ]
+          }
           id="current-page-editor"
           inert={@live_action == :revisions}
         >
