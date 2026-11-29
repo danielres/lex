@@ -69,7 +69,7 @@ defmodule LexWeb.Layouts do
           "w-full min-w-0 max-w-[90ch] mx-auto",
           "flex flex-1 flex-col",
           "sm:px-8",
-          "sm:py-4"
+          "py-4"
         ]}>
           {render_slot(@inner_block)}
         </main>
