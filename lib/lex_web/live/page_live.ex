@@ -95,7 +95,7 @@ defmodule LexWeb.PageLive do
                 deletable?={Ash.can?({@page, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} page={@page} scope={@scope} />
+            <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
             <Revisions.render_dialog :if={@live_action == :revisions} {assigns} />
           </:dialog>
         </Layouts.page_head>

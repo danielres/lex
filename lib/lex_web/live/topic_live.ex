@@ -175,7 +175,7 @@ defmodule LexWeb.TopicLive do
                 deletable?={Ash.can?({@topic, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} />
+            <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
           </:dialog>
         </Layouts.page_head>
