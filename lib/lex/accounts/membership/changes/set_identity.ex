@@ -9,11 +9,11 @@ defmodule Lex.Accounts.Membership.Changes.SetIdentity do
     display_name = Ash.Changeset.get_argument(changeset, :display_name)
 
     cond do
-      membership.display_name != nil ->
-        changeset
-
       is_binary(display_name) ->
         changeset |> set_identity(display_name)
+
+      membership.display_name != nil ->
+        changeset
 
       true ->
         Ash.Changeset.add_error(changeset,
@@ -35,7 +35,7 @@ defmodule Lex.Accounts.Membership.Changes.SetIdentity do
     else
       changeset
       |> Ash.Changeset.force_change_attribute(:display_name, display_name)
-      |> Ash.Changeset.force_change_attribute(:slug, slug)
+      |> Ash.Changeset.force_change_attribute(:slug, changeset.data.slug || slug)
     end
   end
 end

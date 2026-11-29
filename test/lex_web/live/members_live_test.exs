@@ -21,6 +21,7 @@ defmodule LexWeb.MembersLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/members")
 
     assert has_element?(view, "[data-testid='membership']", "Member Profile")
+    refute has_element?(view, "[data-testid='membership']", "Directory Member")
     assert has_element?(view, "[data-testid='membership']", scope.membership.display_name)
     refute has_element?(view, "[data-testid='membership']", "Invited Person")
     refute has_element?(view, "[data-testid='membership-privilege']")

@@ -12,7 +12,7 @@ defmodule LexWeb.OnboardingLive do
       scope.membership
       |> AshPhoenix.Form.for_update(:accept,
         as: "membership",
-        params: %{"display_name" => scope.user.display_name},
+        params: %{"display_name" => scope.membership.display_name || scope.user.display_name},
         scope: scope
       )
       |> to_form()

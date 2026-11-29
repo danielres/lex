@@ -23,7 +23,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.privileges == [:edit_pages]
   end
 
-  test "accepting an invitation establishes an immutable normalized identity", %{scope: scope} do
+  test "reaccepting without a display name retains the normalized identity", %{scope: scope} do
     scope = scope |> activate_owner()
     member = create_user("Member")
     {:ok, membership} = scope |> Membership.invite(member.id)
@@ -44,6 +44,21 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.status == :active
     assert membership.display_name == "Téam Member"
     assert membership.slug == "téam-member"
+  end
+
+  test "reaccepting with a display name updates it and preserves the profile slug", %{scope: scope} do
+    scope = activate_owner(scope)
+    member = create_user("Member")
+    {:ok, invitation} = Membership.invite(scope, member.id)
+    member_scope = membership_scope(scope, member, invitation)
+    {:ok, membership} = Membership.accept(member_scope, invitation, "Original Name")
+    {:ok, disabled} = Membership.disable(scope, membership)
+    {:ok, reinvited} = Membership.reinvite(scope, disabled)
+
+    assert {:ok, membership} = Membership.accept(member_scope, reinvited, "  New   Name  ")
+    assert membership.status == :active
+    assert membership.display_name == "New Name"
+    assert membership.slug == "original-name"
   end
 
   test "stale acceptance cannot overwrite an established identity", %{scope: scope} do

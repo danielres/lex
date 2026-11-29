@@ -65,6 +65,9 @@ defmodule LexWeb.Components.Avatar do
     """
   end
 
-  defp appearance(%Membership{display_name: name, user: %User{hue: hue}}), do: {name, hue}
+  defp appearance(%Membership{display_name: name, user: %User{} = user}) do
+    {name || user.display_name, user.hue}
+  end
+
   defp appearance(%{display_name: name, hue: hue}), do: {name, hue}
 end

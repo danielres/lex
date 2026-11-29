@@ -34,20 +34,30 @@ defmodule LexWeb.Layouts.Navbar do
         session: %{"scope" => @scope},
         sticky: true
       )}
-
       <Dropdown.render id="navbar-user-dropdown">
         <Avatar.render
           class="clickable"
-          user={@scope.user}
+          user={%{@scope.membership | user: @scope.user}}
         />
 
         <:content>
           <Dropdown.wrapper class="w-36">
             <h3 class="small-caps font-semibold">
-              {@scope.user.display_name}
+              {@scope.membership.display_name}
             </h3>
 
-            <.button_sign_out />
+            <div class="grid gap-1">
+              <% list_item_class = "btn btn-sm justify-between btn-ghost hover:btn-info" %>
+
+              <.link
+                navigate={Path.to(@scope, @scope.membership)}
+                class={list_item_class}
+              >
+                Profile <.icon name="hero-user-micro" />
+              </.link>
+
+              <.button_sign_out class={list_item_class} />
+            </div>
 
             <hr class={["border-base-content/20", "my-2"]} />
 
@@ -59,10 +69,12 @@ defmodule LexWeb.Layouts.Navbar do
     """
   end
 
+  attr :class, :string, default: ""
+
   def button_sign_out(assigns) do
     ~H"""
     <.form for={%{}} action={Path.sign_out()} method="delete" class="contents">
-      <button type="submit" class="btn btn-sm">
+      <button type="submit" class={@class}>
         Sign out <.icon name="hero-chevron-right-micro" />
       </button>
     </.form>

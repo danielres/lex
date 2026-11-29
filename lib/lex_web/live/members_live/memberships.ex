@@ -139,12 +139,12 @@ defmodule LexWeb.MembersLive.Memberships do
                 navigate={Path.to(@scope, @membership)}
                 class="clickable"
               >
-                <Avatar.render size="lg" user={@membership.user} />
+                <Avatar.render size="lg" user={@membership} />
                 {membership_name(@membership)}
               </.link>
 
               <span :if={@membership.status != :active} class="opacity-50">
-                <Avatar.render user={@membership.user} />
+                <Avatar.render user={@membership} />
                 {membership_name(@membership)}
               </span>
             </h2>
@@ -179,15 +179,6 @@ defmodule LexWeb.MembersLive.Memberships do
               </span>
             </div>
           </div>
-          <p
-            :if={
-              @membership.display_name != nil &&
-                @membership.display_name != @membership.user.display_name
-            }
-            class="text-sm text-base-content/50"
-          >
-            {@membership.user.display_name}
-          </p>
         </div>
 
         <div :if={
