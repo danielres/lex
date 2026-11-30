@@ -74,8 +74,18 @@ defmodule LexWeb.MembersLive.Memberships do
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="mx-auto max-w-3xl space-y-4" data-testid="memberships">
-      <.membership :for={membership <- @memberships} membership={membership} scope={@scope} />
+    <div
+      class={[
+        "space-y-4",
+        "relative"
+      ]}
+      data-testid="memberships"
+      id="memberships-list"
+      phx-hook="AutoAnimate"
+    >
+      <div :for={membership <- @memberships} id={"memberships-list-#{membership.id}"}>
+        <.membership membership={membership} scope={@scope} />
+      </div>
     </div>
     """
   end
