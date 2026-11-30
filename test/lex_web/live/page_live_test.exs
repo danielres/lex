@@ -389,7 +389,12 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/shared-page")
     view |> element("[data-testid='page-info-toggle']") |> render_click()
 
-    assert has_element?(view, "[data-testid='page-author'] a[href='/test-space/members/space-author']", "Space Author")
+    assert has_element?(
+             view,
+             "[data-testid='page-author'] a[href='/test-space/members/space-author']",
+             "Space Author"
+           )
+
     refute has_element?(view, "[data-testid='page-author']", "Private Account Name")
   end
 
