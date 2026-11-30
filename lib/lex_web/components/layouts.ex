@@ -141,7 +141,7 @@ defmodule LexWeb.Layouts do
             <h2 class="grow text-lg sm:text-xl leading-none">
               {render_slot(@title)}
             </h2>
-            <div class="flex">
+            <div class="flex gap-2">
               <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
               {render_slot(@actions)}
             </div>
