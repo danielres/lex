@@ -5,6 +5,7 @@ defmodule LexWeb.AdminLive do
   alias LexWeb.Components.Shortcut
   alias LexWeb.AdminLive.Invites
   alias LexWeb.AdminLive.Memberships
+  alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:invites, Invites, info: false)
@@ -13,7 +14,15 @@ defmodule LexWeb.AdminLive do
 
   @impl true
   def mount(params, session, socket) do
-    socket = socket |> delegate_mount(params, session)
+    scope = socket.assigns.scope
+
+    socket =
+      if scope.user.id == scope.space.owner_id do
+        socket |> delegate_mount(params, session)
+      else
+        socket |> redirect(to: Path.members(scope))
+      end
+
     {:ok, socket}
   end
 

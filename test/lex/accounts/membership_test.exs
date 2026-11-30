@@ -232,12 +232,13 @@ defmodule Lex.Accounts.MembershipTest do
   end
 
   test "memberships are isolated by space", %{scope: scope} do
+    scope = scope |> activate_owner()
     other_scope = %Scope{user: scope.user}
     other_space = Space.create!(%{name: "Other Space"}, scope: other_scope)
-    other_scope = %{other_scope | space: other_space}
+    other_scope = %{other_scope | space: other_space} |> activate_owner()
 
-    assert {:ok, first_membership} = scope |> Membership.get()
-    assert {:ok, second_membership} = other_scope |> Membership.get()
+    assert {:ok, first_membership} = scope |> Membership.get(scope.membership.id)
+    assert {:ok, second_membership} = other_scope |> Membership.get(other_scope.membership.id)
 
     refute first_membership.id == second_membership.id
     assert first_membership.space_id == scope.space.id
@@ -335,7 +336,8 @@ defmodule Lex.Accounts.MembershipTest do
     assert Exception.message(error) =~
              "must contain at least one letter or number"
 
-    assert {:ok, reloaded} = Ash.get(Membership, membership.id, scope: scope)
+    assert {:ok, reloaded} = scope |> Membership.get()
+    assert reloaded.id == membership.id
     assert reloaded.status == :invited
   end
 

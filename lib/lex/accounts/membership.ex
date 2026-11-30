@@ -291,6 +291,13 @@ defmodule Lex.Accounts.Membership do
     list_query() |> Ash.read!(scope: scope)
   end
 
+  def list_active!(%Lex.Scope{space: %Space{}} = scope) do
+    __MODULE__
+    |> Ash.Query.filter(status == :active)
+    |> Ash.Query.load(:hue)
+    |> Ash.read!(scope: scope)
+  end
+
   def label(%{__struct__: __MODULE__, display_name: name}) when is_binary(name), do: name
   def label(%{__struct__: __MODULE__, invited_name: name}) when is_binary(name), do: name
   def label(%{__struct__: __MODULE__, user: %User{display_name: name}}), do: name
