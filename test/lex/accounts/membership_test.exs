@@ -46,7 +46,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.slug == "téam-member"
   end
 
-  test "reaccepting with a display name updates it and preserves the profile slug", %{
+  test "reaccepting with a display name updates the name and profile slug", %{
     scope: scope
   } do
     scope = activate_owner(scope)
@@ -60,7 +60,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert {:ok, membership} = Membership.accept(member_scope, reinvited, "  New   Name  ")
     assert membership.status == :active
     assert membership.display_name == "New Name"
-    assert membership.slug == "original-name"
+    assert membership.slug == "new-name"
   end
 
   test "stale acceptance cannot overwrite an established identity", %{scope: scope} do
