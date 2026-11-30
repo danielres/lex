@@ -284,6 +284,13 @@ defmodule Lex.Accounts.Membership do
     __MODULE__ |> Ash.get(membership_id, scope: scope)
   end
 
+  def find_active_by_user!(%Lex.Scope{} = scope, user_id) do
+    __MODULE__
+    |> Ash.Query.for_read(:active, %{}, scope: scope)
+    |> Ash.Query.filter(user_id == ^user_id and not is_nil(display_name) and not is_nil(slug))
+    |> Ash.read_one!(scope: scope)
+  end
+
   def list(%Lex.Scope{} = scope) do
     scope
     |> query()

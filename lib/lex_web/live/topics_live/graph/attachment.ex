@@ -20,7 +20,11 @@ defmodule LexWeb.TopicsLive.Graph.Attachment do
         mode = if source_parent_id, do: "move", else: "attach"
 
         {:noreply,
-         delegate_assign(socket, %{child_id: child_id, source_parent_id: source_parent_id, mode: mode})}
+         delegate_assign(socket, %{
+           child_id: child_id,
+           source_parent_id: source_parent_id,
+           mode: mode
+         })}
       end
     else
       {:noreply, Toast.put_toast(socket, :error, "Topic not found")}

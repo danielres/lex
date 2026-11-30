@@ -65,7 +65,9 @@ defmodule LexWeb.Components.ResourceRename do
           :if={@delete_event}
           type="button"
           class="btn btn-error"
-          data-confirm={~s(Are you sure you want to delete "#{Map.fetch!(@form.data, @field.field)}"?)}
+          data-confirm={
+            ~s(Are you sure you want to delete "#{Map.fetch!(@form.data, @field.field)}"?)
+          }
           phx-click={@delete_event}
           phx-disable-with="Deleting..."
         >

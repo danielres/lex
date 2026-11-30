@@ -2,6 +2,7 @@ defmodule LexWeb.Layouts.Drawer do
   use LexWeb, :html
 
   alias LexWeb.Components
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -19,78 +20,75 @@ defmodule LexWeb.Layouts.Drawer do
     >
       {render_slot(@inner_block)}
 
-      <:aside>
-        <div class="p-2 py-4">
-          <.main_links
-            active={@active}
-            open?={@open?}
-            scope={@scope}
-          />
-        </div>
-      </:aside>
+      <:aside_start>
+        <.aside_link
+          active?={@active == "wiki"}
+          expand?={@open?}
+          icon="hero-book-open-mini"
+          key="1"
+          label="Wiki"
+          navigate={Path.wiki_home(@scope)}
+        />
+
+        <.aside_link
+          active?={@active == "topics"}
+          expand?={@open?}
+          icon="hero-tag-mini"
+          key="2"
+          label="Topics"
+          navigate={Path.topics(@scope)}
+        />
+
+        <.aside_link
+          active?={@active == "members"}
+          expand?={@open?}
+          icon="hero-user-group-mini"
+          key="3"
+          label="Members"
+          navigate={Path.members(@scope)}
+        />
+      </:aside_start>
+
+      <:aside_end>
+        <.aside_link
+          active?={@active == "help"}
+          expand?={@open?}
+          icon="hero-question-mark-circle-mini"
+          key="h"
+          label="Help"
+          navigate={Path.help(@scope)}
+        />
+      </:aside_end>
     </Components.Drawer.render>
     """
   end
 
-  attr :active, :string, required: true
-  attr :open?, :boolean, required: true
-  attr :scope, :map, required: true
+  attr :active?, :boolean, default: false
+  attr :expand?, :boolean, default: false
+  attr :icon, :string, required: true
+  attr :key, :string, required: false
+  attr :label, :string, required: true
+  attr :rest, :global, include: ~w(navigate)
 
-  defp main_links(assigns) do
+  defp aside_link(assigns) do
     ~H"""
-    <ul class="grid gap-1.5">
-      <% link_class = [
-        !@open? && "aspect-square",
-        !@open? && "justify-center",
-        "px-2",
-        "font-semibold",
-        "flex items-center gap-2",
-        "h-8 rounded",
-        "text-sm",
-        "transition"
-      ] %>
-
-      <% non_active_class = "opacity-50 hover:opacity-100" %>
-
-      <li>
-        <.link
-          navigate={Path.wiki_home(@scope)}
-          class={[
-            link_class,
-            @active != "wiki" && non_active_class
-          ]}
-        >
-          <.icon name="hero-book-open-mini" />
-          <span :if={@open?}>Wiki</span>
-        </.link>
-      </li>
-
-      <li>
-        <.link
-          navigate={Path.topics(@scope)}
-          class={[
-            link_class,
-            @active != "topics" && non_active_class
-          ]}
-        >
-          <.icon name="hero-tag-mini" />
-          <span :if={@open?}>Topics</span>
-        </.link>
-      </li>
-
-      <li>
-        <.link
-          navigate={Path.members(@scope)}
-          class={[
-            link_class,
-            @active != "members" && non_active_class
-          ]}
-        >
-          <.icon name="hero-user-group-mini" />
-          <span :if={@open?}>Members</span>
-        </.link>
-      </li>
-    </ul>
+    <Shortcut.render key={@key}>
+      <.link
+        class={[
+          "h-8 rounded px-2",
+          "flex items-center gap-2",
+          "font-semibold text-sm",
+          "transition",
+          !@expand? && "aspect-square",
+          !@expand? && "justify-center",
+          !@active? && "opacity-50 hover:opacity-100"
+        ]}
+        {@rest}
+      >
+        <.icon name={@icon} />
+        <span :if={@expand?}>{@label}</span>
+      </.link>
+    </Shortcut.render>
     """
   end
 end

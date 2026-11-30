@@ -22,9 +22,7 @@ defmodule Lex.Wiki.PageTest do
     test "requires an actor when creating a page", %{scope: scope} do
       result =
         Page
-        |> Ash.Changeset.for_create(:create, %{name: "Summer Activities"},
-          tenant: scope.space.id
-        )
+        |> Ash.Changeset.for_create(:create, %{name: "Summer Activities"}, tenant: scope.space.id)
         |> Ash.create()
 
       assert {:error, error} = result

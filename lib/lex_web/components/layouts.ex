@@ -28,6 +28,7 @@ defmodule LexWeb.Layouts do
       </Layouts.app>
 
   """
+
   attr :flash, :map, required: true, doc: "the map of flash messages"
 
   attr :active, :string, default: ""
@@ -40,14 +41,12 @@ defmodule LexWeb.Layouts do
 
   def app(assigns) do
     ~H"""
-    <div class="flex min-h-dvh flex-col">
+    <div
+      id="app-layout-outer-shell"
+      class="h-[min(100svh,var(--visual-viewport-height,100svh))] grid grid-cols-1 grid-rows-[auto_minmax(0,1fr)]"
+      phx-hook="VisualViewportHeight"
+    >
       <div class={[
-        "max-sm:fixed",
-        "max-sm:top-0",
-        "max-sm:w-full",
-        "max-sm:z-40",
-        "max-sm:transition",
-        "shrink-0",
         @ui.drawer_open? && "max-sm:opacity-0"
       ]}>
         <Navbar.render
@@ -65,14 +64,13 @@ defmodule LexWeb.Layouts do
       >
         {render_slot(@page_head)}
 
-        <main class={[
-          "w-full min-w-0 max-w-[90ch] mx-auto",
-          "flex flex-1 flex-col",
-          "sm:px-8",
-          "sm:py-4"
+        <div class={[
+          "container",
+          "py-4",
+          "min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
         ]}>
           {render_slot(@inner_block)}
-        </main>
+        </div>
       </Drawer.render>
     </div>
 
@@ -80,11 +78,14 @@ defmodule LexWeb.Layouts do
     """
   end
 
+  attr :collapse?, :boolean, default: false
   attr :dialog?, :boolean, default: false
+  attr :toolbar?, :boolean, default: false
   attr :close_event, :string, required: false
 
   slot :actions, required: false
   slot :dialog, required: false
+  slot :toolbar, required: false
   slot :title, required: true
   slot :crumb, required: false
 
@@ -101,17 +102,18 @@ defmodule LexWeb.Layouts do
       type="button"
     />
 
-    <div class={
-      [
-        "max-sm:mt-10 pt-1",
-        # "border-b"
+    <div
+      class={[
         !@dialog? && "bg-base-200",
         @dialog? && "bg-base-300"
-      ]
-    }>
-      <div class={[
-        "min-w-0 max-w-[90ch] mx-auto px-2 sm:px-8"
-      ]}>
+      ]}
+      id="page_head_crumbs"
+      phx-hook="AutoAnimate"
+    >
+      <div
+        :if={!@collapse? && !@dialog?}
+        class="container"
+      >
         <div class="flex items-end gap-1 text-sm relative top-1.5 z-21">
           <%= for crumb <- @crumb do %>
             <span class="leading-none">{render_slot(crumb)}</span>
@@ -126,40 +128,54 @@ defmodule LexWeb.Layouts do
       </div>
     </div>
 
-    <div class={
-      [
-        "sticky top-0 max-sm:top-10 z-20",
-        "border-b border-base-content/10 py-2 ",
-        # "bg-base-200"
+    <div class={[
+      "z-20"
+    ]}>
+      <div class={[
+        "border-b border-base-content/10 py-2",
         !@dialog? && "bg-base-200",
         @dialog? && "bg-base-300"
-      ]
-    }>
-      <div class={[
-        "min-w-0 max-w-[90ch] mx-auto px-2 sm:px-8"
       ]}>
-        <div class={[
-          "flex items-center gap-2"
-        ]}>
-          <h2 class="grow text-lg sm:text-xl leading-none min-h-6">
-            {render_slot(@title)}
-          </h2>
-          <div class="flex">
-            <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
-            {render_slot(@actions)}
+        <div class="container">
+          <div class="flex items-center gap-2">
+            <h2 class="grow text-lg sm:text-xl leading-none">
+              {render_slot(@title)}
+            </h2>
+            <div class="flex gap-2">
+              <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
+              {render_slot(@actions)}
+            </div>
+          </div>
+
+          <div
+            id="layout-dialog-wrapper"
+            phx-hook="AutoAnimate"
+            data-auto-animate-resize-only
+            class={[
+              "relative",
+              @dialog? && "pb-2"
+            ]}
+          >
+            {render_slot(@dialog)}
           </div>
         </div>
+      </div>
 
-        <div
-          id="layout-dialog-wrapper"
-          phx-hook="AutoAnimate"
-          data-auto-animate-resize-only
-          class={[
-            "relative",
-            @dialog? && "pb-2"
-          ]}
-        >
-          {render_slot(@dialog)}
+      <div class={[
+        "toolbar-container",
+        "bg-base-200",
+        "overflow-clip",
+        "motion-safe:transition-[height,padding]",
+        "motion-safe:duration-200",
+        @toolbar? &&
+          "h-[calc(--spacing(4)_+_var(--lexical-toolbar-height))]",
+        @toolbar? && "sm:pt-4",
+        !@toolbar? && "h-0"
+      ]}>
+        <div class={[
+          "bg-base-300"
+        ]}>
+          {render_slot(@toolbar)}
         </div>
       </div>
     </div>

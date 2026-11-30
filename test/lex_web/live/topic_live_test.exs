@@ -63,7 +63,11 @@ defmodule LexWeb.TopicLiveTest do
     |> form("[data-testid='rename-form']", rename: %{name: "!!"})
     |> render_submit()
 
-    assert has_element?(view, "[data-testid='rename-form']", "must contain at least one letter or number")
+    assert has_element?(
+             view,
+             "[data-testid='rename-form']",
+             "must contain at least one letter or number"
+           )
 
     view
     |> element("[data-testid='rename-form']")

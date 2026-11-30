@@ -6,6 +6,7 @@ defmodule LexWeb.MemberLive.Taggings do
   alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.MemberLive.Taggings.Form
@@ -91,12 +92,14 @@ defmodule LexWeb.MemberLive.Taggings do
       title="Sort"
     />
 
-    <Layouts.action_button
-      active?={@mode == :add_tagging}
-      icon="hero-plus-micro"
-      phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
-      title="Add assessment"
-    />
+    <Shortcut.render key="a">
+      <Layouts.action_button
+        active?={@mode == :add_tagging}
+        icon="hero-plus-micro"
+        phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
+        title="Add assessment"
+      />
+    </Shortcut.render>
     """
   end
 

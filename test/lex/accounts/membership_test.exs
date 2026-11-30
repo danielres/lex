@@ -46,7 +46,9 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.slug == "téam-member"
   end
 
-  test "reaccepting with a display name updates it and preserves the profile slug", %{scope: scope} do
+  test "reaccepting with a display name updates it and preserves the profile slug", %{
+    scope: scope
+  } do
     scope = activate_owner(scope)
     member = create_user("Member")
     {:ok, invitation} = Membership.invite(scope, member.id)

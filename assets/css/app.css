@@ -31,7 +31,7 @@
 /* daisyUI Tailwind Plugin. */
 @plugin "daisyui/packages/bundle/daisyui" {
   themes: false;
-  exclude: toast, fieldset;
+  exclude: toast, fieldset, container;
 }
 
 /* daisyUI theme plugin.
@@ -185,4 +185,20 @@ html, body {
       }
     }
   }
+}
+
+.container {
+  @apply max-sm:px-2;
+  @apply sm:px-8;
+  @apply min-w-0 max-w-[90ch] mx-auto;
+}
+
+.toolbar-container {
+  @apply sm:px-8;
+  @apply min-w-0 max-w-[90ch] mx-auto;
+}
+
+.navbar-container {
+  @apply px-2;
+  @apply py-1 sm:py-2 sm:pr-8
 }

@@ -41,6 +41,11 @@ export const createLexicalHooks = (csrfToken) => ({
         spaceId: this.el.dataset.spaceId,
       })
 
+      const toolbarTargetId = this.el.dataset.toolbarTargetId
+      const toolbarTarget = toolbarTargetId
+        ? this.el.ownerDocument.getElementById(toolbarTargetId)
+        : null
+
       this.lexicalEditor = mountLexicalEditor(this.el, {
         collaborator: collaboratorFromElement(this.el),
         csrfToken,
@@ -48,6 +53,7 @@ export const createLexicalHooks = (csrfToken) => ({
         initialEditable: this.el.dataset.editable === 'true',
         initialPages: JSON.parse(this.el.dataset.pages || '[]'),
         spaceId: this.el.dataset.spaceId,
+        toolbarTarget,
         wikiPageRepository,
       })
 

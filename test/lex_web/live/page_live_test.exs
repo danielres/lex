@@ -379,6 +379,20 @@ defmodule LexWeb.PageLiveTest do
     assert render(view) =~ "Could not save the document"
   end
 
+  test "page info links to the author’s space identity", %{conn: conn, scope: scope} do
+    author = create_user("Private Account Name")
+    {:ok, invitation} = Membership.invite(scope, author.id)
+    author_scope = %{scope | user: author, membership: invitation}
+    {:ok, membership} = Membership.accept(author_scope, invitation, "Space Author")
+    Page.ensure!(%{author_scope | membership: membership}, "Shared Page")
+
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/shared-page")
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
+
+    assert has_element?(view, "[data-testid='page-author'] a[href='/test-space/members/space-author']", "Space Author")
+    refute has_element?(view, "[data-testid='page-author']", "Private Account Name")
+  end
+
   test "renames a page from page info", %{conn: conn, scope: scope} do
     page = scope |> Page.ensure!("Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")

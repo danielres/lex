@@ -3,19 +3,28 @@ defmodule LexWeb.Components.Drawer do
 
   attr :open?, :boolean, required: true
   attr :close_event, :string, required: true
-  slot :aside, required: true
+  slot :aside_start, required: true
+  slot :aside_end, required: false
   slot :inner_block, required: true
 
   def render(assigns) do
     ~H"""
     <div
       class={[
-        "flex flex-1 flex-col sm:grid sm:grid-cols-[auto_minmax(0,1fr)]"
+        "flex flex-1 flex-col",
+        "sm:grid sm:grid-cols-[auto_minmax(0,1fr)]",
+        "min-h-0 "
       ]}
       data-drawer-open={to_string(@open?)}
       data-testid="drawer"
     >
-      <div class="order-2 flex min-w-0 flex-col max-sm:flex-1">
+      <div class={[
+        "order-2",
+        "flex flex-col",
+        "max-sm:flex-1",
+        "min-w-0",
+        "min-h-0"
+      ]}>
         {render_slot(@inner_block)}
       </div>
 
@@ -29,6 +38,7 @@ defmodule LexWeb.Components.Drawer do
         "sm:border-r sm:border-base-content/20"
       ]}>
         <div class={[
+          "h-full flex flex-col",
           "max-sm:z-50",
           @open? && "w-42",
           !@open? && "w-12 overflow-hidden",
@@ -40,9 +50,16 @@ defmodule LexWeb.Components.Drawer do
           "sm:top-0",
           "sm:self-start",
           !@open? && "max-sm:-left-13",
-          "transition-[width] translition-[left] duration-200 ease-in-out"
+          "transition-[width] translition-[left] duration-200 ease-in-out",
+          "p-2 pt-4"
         ]}>
-          {render_slot(@aside)}
+          <div class="grid gap-1.5">
+            {render_slot(@aside_start)}
+          </div>
+
+          <div :if={@aside_end != []} class="grid gap-1.5 mt-auto">
+            {render_slot(@aside_end)}
+          </div>
         </div>
       </div>
     </div>

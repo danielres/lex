@@ -1,7 +1,9 @@
 defmodule LexWeb.Components.ResourceInfo do
   use LexWeb, :html
 
+  alias Lex.Accounts.Membership
   alias LexWeb.Components.Avatar
+  alias LexWeb.Router.Path
 
   slot :inner_block, required: true
 
@@ -13,17 +15,23 @@ defmodule LexWeb.Components.ResourceInfo do
     """
   end
 
-  attr :author, :map, required: true
+  attr :author, Membership, default: nil
   attr :inserted_at, :any, required: true
+  attr :scope, Lex.Scope, required: true
   attr :rest, :global
 
   def created_by(assigns) do
     ~H"""
     <div class="space-y-1" {@rest}>
       <h2 class="small-caps text-lg">Created by</h2>
-      <div class="flex items-baseline gap-2 ml-4">
-        <Avatar.render user={@author} />
-        <span class="opacity-100">{@author.display_name}</span>
+      <div class="flex items-baseline gap-2">
+        <.link :if={@author} navigate={Path.to(@scope, @author)} class="clickable">
+          <Avatar.render user={@author} />
+          <span class="font-semibold">{@author.display_name}</span>
+        </.link>
+
+        <span :if={is_nil(@author)} class="badge">Former member</span>
+
         <span class="text-sm">{Utils.Time.relative(@inserted_at)}</span>
       </div>
     </div>

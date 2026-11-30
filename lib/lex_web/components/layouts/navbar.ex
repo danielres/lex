@@ -3,6 +3,7 @@ defmodule LexWeb.Layouts.Navbar do
 
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts.ThemeToggle
   alias LexWeb.PresencesLive
   alias LexWeb.Router.Path
@@ -15,17 +16,19 @@ defmodule LexWeb.Layouts.Navbar do
   def render(assigns) do
     ~H"""
     <div class={[
+      "navbar-container",
       "bg-base-300",
-      "px-2 py-1 sm:py-2 pr-4 max-sm:pl-0",
       "flex items-center gap-3",
       "border-b border-base-content/20"
     ]}>
       <.toggle_button {assigns} />
 
       <div class="grow">
-        <.link navigate={Path.to(@scope.space)} class="clickable">
-          {@scope.space.name}
-        </.link>
+        <Shortcut.render key="0">
+          <.link navigate={Path.to(@scope.space)} class="clickable">
+            {@scope.space.name}
+          </.link>
+        </Shortcut.render>
       </div>
 
       {live_render(@socket, PresencesLive,

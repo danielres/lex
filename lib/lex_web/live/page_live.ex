@@ -5,6 +5,7 @@ defmodule LexWeb.PageLive do
   alias Ash.Notifier.Notification
   alias Lex.Wiki
   alias Lex.Wiki.Page
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Editing
@@ -58,17 +59,23 @@ defmodule LexWeb.PageLive do
       <:page_head>
         <Layouts.page_head
           :if={@page}
+          toolbar?={@live_action == :editing}
           dialog?={dialog?(@live_action)}
           close_event={@live_action == :info && "close_dialog"}
+          collapse?={@live_action == :editing}
         >
           <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
+
           <:title>
             {@page.name}
 
             <span class="ml-2">
-              <Rename.button_edit label="Edit page name" :if={
-                @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
-              } />
+              <Rename.button_edit
+                :if={
+                  @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
+                }
+                label="Edit page name"
+              />
             </span>
           </:title>
 
@@ -90,21 +97,29 @@ defmodule LexWeb.PageLive do
                 deletable?={Ash.can?({@page, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} page={@page} scope={@scope} />
+            <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
             <Revisions.render_dialog :if={@live_action == :revisions} {assigns} />
           </:dialog>
+
+          <:toolbar>
+            <div id={toolbar_id(@page)} phx-update="ignore" />
+          </:toolbar>
         </Layouts.page_head>
       </:page_head>
 
       <Creation.render :if={@page == nil} creation={@creation} scope={@scope} />
 
-      <div :if={@page} class="stacked flex-1">
+      <div
+        :if={@page}
+        class={["stacked flex-1"]}
+      >
         <section
-          class={[
-            "flex min-w-0 flex-col",
-            @live_action == :revisions && "invisible",
-            @live_action != :editing && "max-sm:px-2 max-sm:py-4 sm:p-6 pb-0 bg-card rounded-box"
-          ]}
+          class={
+            [
+              "flex min-w-0 flex-col",
+              @live_action == :revisions && "invisible"
+            ]
+          }
           id="current-page-editor"
           inert={@live_action == :revisions}
         >
@@ -169,6 +184,7 @@ defmodule LexWeb.PageLive do
       data-collaborator-display-name={@scope.user.display_name}
       data-collaborator-hue={@scope.user.hue}
       data-document-id={@page.id}
+      data-toolbar-target-id={toolbar_id(@page)}
       data-editable={@editable? |> to_string()}
       data-save-page-event={PageRepository.save_event()}
       data-ensure-page-event={PageRepository.ensure_event()}
@@ -187,6 +203,8 @@ defmodule LexWeb.PageLive do
     """
   end
 
+  defp toolbar_id(page), do: "lexical-toolbar-#{page.id}"
+
   attr :editing, :map, required: true
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, required: true
@@ -202,11 +220,13 @@ defmodule LexWeb.PageLive do
       scope={@scope}
     />
 
-    <Editing.button_toggle
-      :if={can?(@scope, :edit_pages)}
-      editing={@editing}
-      active?={@live_action == :editing}
-    />
+    <Shortcut.render key="e">
+      <Editing.button_toggle
+        :if={can?(@scope, :edit_pages)}
+        editing={@editing}
+        active?={@live_action == :editing}
+      />
+    </Shortcut.render>
     """
   end
 

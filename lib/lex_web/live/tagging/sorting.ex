@@ -10,7 +10,13 @@ defmodule LexWeb.Live.Tagging.Sorting do
     params = get_connect_params(socket) || %{}
 
     with %{"by" => by, "direction" => direction} <-
-           get_in(params, ["local_settings", "users", user_id, Atom.to_string(preference), "sorting"]),
+           get_in(params, [
+             "local_settings",
+             "users",
+             user_id,
+             Atom.to_string(preference),
+             "sorting"
+           ]),
          {:ok, by} <- Map.fetch(@fields, by),
          {:ok, direction} <- Map.fetch(@directions, direction) do
       %{by: by, direction: direction}
@@ -35,6 +41,9 @@ defmodule LexWeb.Live.Tagging.Sorting do
   def persist(socket, preference, sorting) do
     user_id = socket.assigns.scope.user.id
     values = %{by: Atom.to_string(sorting.by), direction: Atom.to_string(sorting.direction)}
-    push_event(socket, "local-settings-changed", %{users: %{user_id => %{preference => %{sorting: values}}}})
+
+    push_event(socket, "local-settings-changed", %{
+      users: %{user_id => %{preference => %{sorting: values}}}
+    })
   end
 end

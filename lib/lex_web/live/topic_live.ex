@@ -154,9 +154,10 @@ defmodule LexWeb.TopicLive do
             {@topic.name}
 
             <span class="ml-2">
-              <Rename.button_edit label="Edit topic name" :if={
-                @live_action == :info && Ash.can?({@topic, :rename}, @scope)
-              } />
+              <Rename.button_edit
+                :if={@live_action == :info && Ash.can?({@topic, :rename}, @scope)}
+                label="Edit topic name"
+              />
             </span>
           </:title>
           <:actions>
@@ -174,7 +175,7 @@ defmodule LexWeb.TopicLive do
                 deletable?={Ash.can?({@topic, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} />
+            <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
           </:dialog>
         </Layouts.page_head>

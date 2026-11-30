@@ -2,6 +2,7 @@ defmodule LexWeb.MembersLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias LexWeb.Components.Shortcut
   alias LexWeb.MembersLive.Invites
   alias LexWeb.MembersLive.Memberships
   alias LexWeb.UI
@@ -36,7 +37,9 @@ defmodule LexWeb.MembersLive do
           </:dialog>
 
           <:actions>
-            <Invites.button_toggle invites={@invites} scope={@scope} />
+            <Shortcut.render key="a">
+              <Invites.button_toggle invites={@invites} scope={@scope} />
+            </Shortcut.render>
           </:actions>
         </Layouts.page_head>
       </:page_head>

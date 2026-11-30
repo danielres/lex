@@ -2,6 +2,7 @@ defmodule LexWeb.PageLive.Info do
   use LexWeb, :live_view
   use LiveDelegate, path: [:info]
 
+  alias Lex.Accounts.Membership
   alias LexWeb.Components.ResourceInfo
   alias LexWeb.Layouts
   alias LexWeb.Live.Rename
@@ -15,7 +16,18 @@ defmodule LexWeb.PageLive.Info do
         _ -> :info
       end
 
-    socket = socket |> Rename.clear() |> assign(live_action: live_action)
+    %{scope: scope, page: page} = socket.assigns
+
+    author =
+      if live_action == :info do
+        Membership.find_active_by_user!(scope, page.author_id)
+      end
+
+    socket =
+      socket
+      |> Rename.clear()
+      |> assign(:live_action, live_action)
+      |> delegate_assign(%{author: author})
 
     {:noreply, socket}
   end
@@ -26,12 +38,13 @@ defmodule LexWeb.PageLive.Info do
     <ResourceInfo.container>
       <ResourceInfo.path_preview path={Path.to(@scope, @page)} />
 
-      <hr class="text-base-content/20 my-4" />
+      <hr class="text-base-content/20 my-2" />
 
       <ResourceInfo.created_by
-        author={@page.author}
-        inserted_at={@page.inserted_at}
+        author={@info.author}
+        scope={@scope}
         data-testid="page-author"
+        inserted_at={@page.inserted_at}
       />
     </ResourceInfo.container>
     """
