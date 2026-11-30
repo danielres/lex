@@ -165,7 +165,7 @@ defmodule LexWeb.WikiLive do
                   class="mt-1 flex items-center gap-2 text-xs text-base-content/60"
                   data-testid={"page-list-author-#{page.id}"}
                 >
-                  <Avatar.render user={page.author} />
+                  <Avatar.render for={page.author} />
                   <span>{page.author.display_name}</span>
                 </div>
               </td>

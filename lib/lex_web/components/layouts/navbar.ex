@@ -40,7 +40,7 @@ defmodule LexWeb.Layouts.Navbar do
       <Dropdown.render id="navbar-user-dropdown">
         <Avatar.render
           class="clickable"
-          user={%{@scope.membership | user: @scope.user}}
+          for={%{@scope.membership | user: @scope.user}}
         />
 
         <:content>

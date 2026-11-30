@@ -32,7 +32,7 @@ defmodule LexWeb.DevAuthLive do
               data-user={key}
               type="submit"
             >
-              <Avatar.render user={user} />
+              <Avatar.render for={user} />
               {user.display_name}
             </button>
           </.form>

@@ -165,7 +165,7 @@ defmodule LexWeb.PresencesLive do
         data-testid="presence"
         id={"#{@id}-#{presence.membership_id}"}
       >
-        <Avatar.render user={presence} />
+        <Avatar.render for={presence} />
       </li>
 
       <li :if={@overflow > 0}>
@@ -194,7 +194,7 @@ defmodule LexWeb.PresencesLive do
           data-testid="presence-profile"
           navigate={Path.to(@scope, presence)}
         >
-          <Avatar.render user={presence} />
+          <Avatar.render for={presence} />
           <span class="min-w-0 wrap-break-word text-sm font-bold">
             {presence.display_name}
           </span>
@@ -220,9 +220,11 @@ defmodule LexWeb.PresencesLive do
   end
 
   defp authorized_rooms(scope) do
-    case Membership.list(%{scope | space: nil, membership: nil}) do
-      {:ok, memberships} ->
-        memberships
+    user_scope = %{scope | space: nil, membership: nil}
+
+    case Ash.load(scope.user, [memberships: :space], scope: user_scope) do
+      {:ok, user} ->
+        user.memberships
         |> Enum.filter(&(&1.status == :active && &1.space_id != scope.space.id))
         |> Map.new(&{room_key(&1.space_id), &1.space})
 

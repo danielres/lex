@@ -107,7 +107,7 @@ defmodule LexWeb.TopicLive.Taggings do
               class="clickable flex gap-3 items-center"
               navigate={Path.to(@scope, group.tagged_membership)}
             >
-              <Avatar.render user={group.tagged_membership} />
+              <Avatar.render for={group.tagged_membership} />
               {group.tagged_membership.display_name}
             </.link>
           </:title>

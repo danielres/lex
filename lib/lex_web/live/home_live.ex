@@ -2,7 +2,6 @@ defmodule LexWeb.HomeLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Lex.Accounts.Membership
   alias Lex.Accounts.Space
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -15,12 +14,12 @@ defmodule LexWeb.HomeLive do
     scope = socket.assigns.scope
 
     space_form = scope |> space_form()
-    memberships = scope |> Membership.list!()
+    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
 
     socket =
       socket
       |> assign(:creating_space?, false)
-      |> assign(:memberships, memberships)
+      |> assign(:memberships, user.memberships)
       |> assign(:space_form, space_form)
 
     {:ok, socket}

@@ -11,30 +11,18 @@ defmodule LexWeb.MembersLive.Memberships do
   alias LexWeb.Router.Path
 
   def on_mount(_params, _session, socket) do
-    socket
-    |> delegate_assign(%{
-      active: [],
-      available_privileges: Access.available_privileges(),
-      declined: [],
-      disabled: [],
-      pending: []
-    })
-    |> reload()
+    socket |> reload()
   end
 
   def reload(socket) do
     scope = socket.assigns.scope
 
-    active = scope |> Membership.list!(:active)
-    pending = scope |> list_or_empty(:pending)
-    declined = scope |> list_or_empty(:declined)
-    disabled = scope |> list_or_empty(:disabled)
+    entries =
+      scope
+      |> Membership.list!()
+      |> Enum.sort_by(&sort_key/1)
 
-    socket
-    |> delegate_assign(:active, active)
-    |> delegate_assign(:pending, pending)
-    |> delegate_assign(:declined, declined)
-    |> delegate_assign(:disabled, disabled)
+    socket |> delegate_assign(entries)
   end
 
   @impl true
@@ -45,211 +33,200 @@ defmodule LexWeb.MembersLive.Memberships do
       ) do
     scope = socket.assigns.scope
 
-    with {:ok, privilege} <- Privilege.match(value),
-         {:ok, membership} <- scope |> Membership.get(membership_id),
-         privileges = toggle(membership.privileges, privilege),
-         {:ok, _membership} <- scope |> Membership.set_privileges(membership, privileges) do
-      socket = socket |> reload()
+    result =
+      with {:ok, privilege} <- value |> Privilege.match(),
+           {:ok, membership} <- scope |> Membership.get(membership_id) do
+        privileges = membership.privileges |> toggle_privilege(privilege)
+        scope |> Membership.set_privileges(membership, privileges)
+      end
 
-      {:noreply, socket}
-    else
-      error ->
-        socket = socket |> operation_failed("Could not change privileges", error)
-
-        {:noreply, socket}
-    end
+    socket = socket |> apply_membership_update(result, "Could not change privileges")
+    {:noreply, socket}
   end
 
   def handle_event("disable", %{"membership_id" => membership_id}, socket) do
     scope = socket.assigns.scope
 
-    with {:ok, membership} <- scope |> Membership.get(membership_id),
-         {:ok, _membership} <- scope |> Membership.disable(membership) do
-      socket = socket |> reload()
+    result =
+      with {:ok, membership} <- scope |> Membership.get(membership_id) do
+        scope |> Membership.disable(membership)
+      end
 
-      {:noreply, socket}
-    else
-      error ->
-        socket = socket |> operation_failed("Could not disable member", error)
-
-        {:noreply, socket}
-    end
+    socket = socket |> apply_membership_update(result, "Could not disable member")
+    {:noreply, socket}
   end
 
   def handle_event("reinvite", %{"membership_id" => membership_id}, socket) do
     scope = socket.assigns.scope
 
-    with {:ok, membership} <- scope |> Membership.get(membership_id),
-         {:ok, _membership} <- scope |> Membership.reinvite(membership) do
-      socket = socket |> reload()
+    result =
+      with {:ok, membership} <- scope |> Membership.get(membership_id) do
+        scope |> Membership.reinvite(membership)
+      end
 
-      {:noreply, socket}
-    else
-      error ->
-        socket = socket |> operation_failed("Could not reinvite member", error)
-
-        {:noreply, socket}
-    end
+    socket = socket |> apply_membership_update(result, "Could not reinvite member")
+    {:noreply, socket}
   end
 
-  attr :memberships, :map, required: true
+  attr :memberships, :list, required: true
   attr :scope, :map, required: true
 
   @impl true
   def render(assigns) do
     ~H"""
-    <div class="mx-auto max-w-3xl space-y-6">
-      <div class="space-y-4" data-testid="memberships">
-        <%= for memberships <- [
-          @memberships.active,
-          @memberships.pending,
-          @memberships.declined,
-          @memberships.disabled
-        ] do %>
-          <.membership
-            :for={membership <- memberships}
-            available_privileges={@memberships.available_privileges}
-            membership={membership}
-            scope={@scope}
-          />
-        <% end %>
-      </div>
+    <div class="mx-auto max-w-3xl space-y-4" data-testid="memberships">
+      <.membership :for={membership <- @memberships} membership={membership} scope={@scope} />
     </div>
     """
   end
 
+  attr :membership, Membership, required: true
+  attr :scope, :map, required: true
+
   defp membership(assigns) do
+    owner? = assigns.membership.user_id == assigns.scope.space.owner_id
+    self? = assigns.membership.user_id == assigns.scope.user.id
+    protected? = owner? or self?
+
+    show_actions? =
+      not protected? and assigns.membership.status != :invited and
+        can?(assigns.scope, :manage_members)
+
+    assigns =
+      assigns
+      |> assign(:owner?, owner?)
+      |> assign(:show_actions?, show_actions?)
+      |> assign(:show_privileges?, not protected? and can?(assigns.scope, :manage_privileges))
+
     ~H"""
     <article
       class={[
-        "py-4",
-        "px-4 py-2 rounded",
-        "bg-card",
-        "border border-base-content/10",
+        "rounded border border-base-content/10 bg-card px-4 py-4",
         @membership.status != :active && "opacity-80"
       ]}
       data-testid="membership"
     >
-      <div>
-        <div>
-          <div class="flex flex-wrap items-center gap-2">
-            <h2 class="font-semibold">
-              <.link
-                :if={@membership.status == :active}
-                navigate={Path.to(@scope, @membership)}
-                class="clickable"
-              >
-                <Avatar.render size="lg" user={@membership} />
-                {membership_name(@membership)}
-              </.link>
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="font-semibold">
+          <.member_identity membership={@membership} scope={@scope} />
+        </h2>
 
-              <span :if={@membership.status != :active} class="opacity-50">
-                <Avatar.render user={@membership} />
-                {membership_name(@membership)}
-              </span>
-            </h2>
-
-            <div class="ml-auto">
-              <span
-                :if={@membership.status == :active && @membership.user_id != @scope.space.owner_id}
-                class="badge badge-sm badge-success"
-              >
-                Active
-              </span>
-              <span :if={@membership.status == :declined} class="badge badge-sm">
-                Declined
-              </span>
-              <span
-                :if={@membership.status == :disabled}
-                class="badge badge-sm badge-error"
-              >
-                Disabled
-              </span>
-              <span
-                :if={@membership.status == :invited}
-                class="badge badge-sm badge-warning"
-              >
-                Pending
-              </span>
-              <span
-                :if={@membership.user_id == @scope.space.owner_id}
-                class="badge badge-sm badge-info"
-              >
-                Owner
-              </span>
-            </div>
-          </div>
-        </div>
-
-        <div :if={
-          can?(@scope, :manage_members) &&
-            @membership.user_id != @scope.space.owner_id &&
-            @membership.user_id != @scope.user.id
-        }>
-          <button
-            :if={@membership.status == :active}
-            class="btn btn-sm btn-ghost hover:btn-error"
-            data-testid="disable-member"
-            phx-click={delegate_event("disable")}
-            phx-value-membership_id={@membership.id}
-            type="button"
-          >
-            Disable
-          </button>
-          <button
-            :if={@membership.status in [:declined, :disabled]}
-            class="btn btn-sm btn-ghost hover:btn-info"
-            data-testid="reinvite-member"
-            phx-click={delegate_event("reinvite")}
-            phx-value-membership_id={@membership.id}
-            type="button"
-          >
-            Reinvite
-          </button>
+        <div class="ml-auto">
+          <.status_badges status={@membership.status} owner?={@owner?} />
         </div>
       </div>
 
+      <div :if={@show_actions?}>
+        <.membership_actions membership={@membership} />
+      </div>
+
       <div
-        :if={
-          can?(@scope, :manage_privileges) &&
-            @membership.user_id != @scope.space.owner_id &&
-            @membership.user_id != @scope.user.id
-        }
-        class="mt-4 flex flex-wrap gap-2 border-t border-base-content/10 pt-3"
+        :if={@show_privileges?}
+        class={[
+          "flex flex-wrap gap-2",
+          "mt-4 border-t border-base-content/10 pt-3"
+        ]}
       >
-        <button
-          :for={privilege <- @available_privileges}
-          aria-pressed={privilege in @membership.privileges}
-          class={[
-            "btn btn-sm",
-            privilege in @membership.privileges && "btn-info",
-            privilege not in @membership.privileges && "btn-soft opacity-60 hover:btn-info transition"
-          ]}
-          data-testid="membership-privilege"
-          phx-click={delegate_event("toggle_privilege")}
-          phx-value-membership_id={@membership.id}
-          phx-value-privilege={privilege}
-          title={Privilege.description(privilege)}
-          type="button"
-        >
-          {Privilege.label(privilege)}
-        </button>
+        <.privilege_controls membership={@membership} />
       </div>
     </article>
     """
   end
 
-  defp list_or_empty(scope, selection) do
-    scope
-    |> Membership.list(selection)
-    |> case do
-      {:ok, memberships} -> memberships
-      {:error, %Ash.Error.Forbidden{}} -> []
-      {:error, error} -> raise error
-    end
+  attr :membership, Membership, required: true
+  attr :scope, :map, required: true
+
+  defp member_identity(assigns) do
+    ~H"""
+    <.link
+      :if={@membership.status == :active}
+      navigate={Path.to(@scope, @membership)}
+      class="clickable"
+    >
+      <.member_label membership={@membership} />
+    </.link>
+
+    <span :if={@membership.status != :active} class="opacity-50">
+      <.member_label membership={@membership} />
+    </span>
+    """
   end
 
-  defp toggle(privileges, privilege) do
+  attr :membership, Membership, required: true
+
+  defp member_label(assigns) do
+    ~H"""
+    <Avatar.render for={@membership} size="lg" />
+    {@membership |> Membership.label()}
+    """
+  end
+
+  attr :status, :atom, required: true
+  attr :owner?, :boolean, required: true
+
+  defp status_badges(assigns) do
+    ~H"""
+    <span :if={@status == :active && !@owner?} class="badge badge-sm badge-success">Active</span>
+    <span :if={@status == :declined} class="badge badge-sm">Declined</span>
+    <span :if={@status == :disabled} class="badge badge-sm badge-error">Disabled</span>
+    <span :if={@status == :invited} class="badge badge-sm badge-warning">Pending</span>
+    <span :if={@owner?} class="badge badge-sm badge-info">Owner</span>
+    """
+  end
+
+  attr :membership, Membership, required: true
+
+  defp membership_actions(assigns) do
+    ~H"""
+    <button
+      :if={@membership.status == :active}
+      class="btn btn-sm btn-ghost hover:btn-error"
+      data-testid="disable-member"
+      phx-click={delegate_event("disable")}
+      phx-value-membership_id={@membership.id}
+      type="button"
+    >
+      Disable
+    </button>
+    <button
+      :if={@membership.status in [:declined, :disabled]}
+      class="btn btn-sm btn-ghost hover:btn-info"
+      data-testid="reinvite-member"
+      phx-click={delegate_event("reinvite")}
+      phx-value-membership_id={@membership.id}
+      type="button"
+    >
+      Reinvite
+    </button>
+    """
+  end
+
+  attr :membership, Membership, required: true
+
+  defp privilege_controls(assigns) do
+    ~H"""
+    <%= for privilege <- Access.available_privileges() do %>
+      <% selected? = privilege in @membership.privileges %>
+      <button
+        aria-pressed={selected?}
+        class={[
+          "btn btn-sm",
+          if(selected?, do: "btn-info", else: "btn-soft opacity-60 hover:btn-info transition")
+        ]}
+        data-testid="membership-privilege"
+        phx-click={delegate_event("toggle_privilege")}
+        phx-value-membership_id={@membership.id}
+        phx-value-privilege={privilege}
+        title={Privilege.description(privilege)}
+        type="button"
+      >
+        {Privilege.label(privilege)}
+      </button>
+    <% end %>
+    """
+  end
+
+  defp toggle_privilege(privileges, privilege) do
     if privilege in privileges do
       List.delete(privileges, privilege)
     else
@@ -257,12 +234,23 @@ defmodule LexWeb.MembersLive.Memberships do
     end
   end
 
-  defp membership_name(%{display_name: nil, user: user}), do: user.display_name
-  defp membership_name(membership), do: membership.display_name
+  defp apply_membership_update(socket, {:ok, _membership}, _message), do: socket |> reload()
 
-  defp operation_failed(socket, message, error) do
+  defp apply_membership_update(socket, error, message) do
     Logger.warning("#{message}: #{inspect(error)}")
 
     socket |> put_flash(:error, message)
+  end
+
+  defp sort_key(%Membership{status: :active} = member), do: {0, name_sort_key(member)}
+
+  defp sort_key(%Membership{status: :invited, inserted_at: at}),
+    do: {1, DateTime.to_unix(at, :microsecond)}
+
+  defp sort_key(%Membership{status: :declined} = member), do: {2, name_sort_key(member)}
+  defp sort_key(%Membership{status: :disabled} = member), do: {3, name_sort_key(member)}
+
+  defp name_sort_key(%Membership{display_name: name, inserted_at: at}) do
+    {is_nil(name), name, DateTime.to_unix(at, :microsecond)}
   end
 end

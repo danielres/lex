@@ -3,7 +3,6 @@ defmodule LexWeb.HomeLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Lex.Accounts.Membership
   alias Lex.Accounts.Space
 
   setup :authenticate
@@ -67,9 +66,11 @@ defmodule LexWeb.HomeLiveTest do
 
     assert_redirect(view, ~p"/new-space/join")
 
+    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
+
     assert [
              %{space: %{name: "Existing Space"}, status: :invited},
              %{space: %{name: "New Space"}, status: :invited}
-           ] = scope |> Membership.list!()
+           ] = user.memberships
   end
 end

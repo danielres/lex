@@ -79,6 +79,7 @@ defmodule Lex.Accounts.User do
   relationships do
     has_many :memberships, Lex.Accounts.Membership do
       destination_attribute :user_id
+      read_action :current_user
     end
   end
 

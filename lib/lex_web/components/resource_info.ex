@@ -26,7 +26,7 @@ defmodule LexWeb.Components.ResourceInfo do
       <h2 class="small-caps text-lg">Created by</h2>
       <div class="flex items-baseline gap-2">
         <.link :if={@author} navigate={Path.to(@scope, @author)} class="clickable">
-          <Avatar.render user={@author} />
+          <Avatar.render for={@author} />
           <span class="font-semibold">{@author.display_name}</span>
         </.link>
 

@@ -242,17 +242,19 @@ defmodule Lex.Accounts.MembershipTest do
     refute first_membership.id == second_membership.id
     assert first_membership.space_id == scope.space.id
     assert second_membership.space_id == other_scope.space.id
+    assert {:error, _} = Membership.get(scope, second_membership.id)
   end
 
-  test "membership visibility privileges expose pending and disabled memberships separately", %{
-    scope: scope
-  } do
+  test "default reads restrict invitations to the owner and honor disabled membership visibility",
+       %{
+         scope: scope
+       } do
     scope = scope |> activate_owner()
     viewer = create_user("Viewer")
     pending_user = create_user("Pending")
     disabled_user = create_user("Disabled")
     {:ok, viewer_membership} = scope |> Membership.invite(viewer.id)
-    {:ok, _pending_membership} = scope |> Membership.invite(pending_user.id)
+    {:ok, pending_membership} = scope |> Membership.invite(pending_user.id)
     {:ok, disabled_membership} = scope |> Membership.invite(disabled_user.id)
     viewer_scope = scope |> membership_scope(viewer, viewer_membership)
     disabled_scope = scope |> membership_scope(disabled_user, disabled_membership)
@@ -271,21 +273,49 @@ defmodule Lex.Accounts.MembershipTest do
 
     viewer_scope = %{viewer_scope | membership: viewer_membership}
 
-    assert [_pending_membership] = viewer_scope |> Membership.list!(:pending)
+    assert {:ok, own_invitation} = Membership.get(%{scope | user: pending_user, membership: nil})
+    assert own_invitation.id == pending_membership.id
 
-    assert [] = viewer_scope |> Membership.list!(:disabled)
+    assert %{memberships: []} = Ash.load!(pending_user, :memberships, actor: scope.user)
+
+    assert %{memberships: [%{id: invitation_id}]} =
+             Ash.load!(pending_user, :memberships, actor: pending_user)
+
+    assert invitation_id == pending_membership.id
+    assert %{memberships: []} = Ash.load!(disabled_user, :memberships, actor: disabled_user)
+
+    owner_entries = Membership.list!(scope)
+
+    assert %{hue: hue, invited_name: "Pending"} =
+             Enum.find(owner_entries, &(&1.id == pending_membership.id))
+
+    assert hue == pending_user.hue
+    assert {:ok, _} = Membership.get(scope, pending_membership.id)
+
+    viewer_entries = Membership.list!(viewer_scope)
+
+    assert MapSet.new(Enum.map(viewer_entries, & &1.id)) ==
+             MapSet.new([scope.membership.id, viewer_membership.id])
+
+    assert {:error, _} = Membership.get(viewer_scope, pending_membership.id)
+    assert {:error, _} = Membership.get(viewer_scope, disabled_membership.id)
 
     {:ok, viewer_membership} =
-      scope
-      |> Membership.set_privileges(viewer_membership, [
-        :view_disabled_memberships,
-        :view_pending_memberships
-      ])
+      Membership.set_privileges(scope, viewer_membership, [:view_disabled_memberships])
 
     viewer_scope = %{viewer_scope | membership: viewer_membership}
 
-    assert [listed_membership] = viewer_scope |> Membership.list!(:disabled)
-    assert listed_membership.id == disabled_membership.id
+    assert Enum.any?(Membership.list!(viewer_scope), &(&1.id == disabled_membership.id))
+    assert {:ok, _} = Membership.get(viewer_scope, disabled_membership.id)
+
+    {:ok, viewer_membership} =
+      Membership.set_privileges(scope, viewer_membership, [:manage_members])
+
+    viewer_scope = %{viewer_scope | membership: viewer_membership}
+
+    refute Enum.any?(Membership.list!(viewer_scope), &(&1.id == pending_membership.id))
+    assert {:error, _} = Membership.get(viewer_scope, pending_membership.id)
+    refute Enum.any?(Membership.list_invitable_users!(viewer_scope), &(&1.id == pending_user.id))
   end
 
   test "invalid lifecycle transitions are rejected", %{scope: scope} do
