@@ -19,17 +19,20 @@
 }
 
 .lexical-editor-surface {
-  &[data-editable='true'] .ContentEditable__root {
-    @apply px-4 py-4 pt-8 sm:pl-12;
-    @apply bg-base-100/40;
-  }
 
   .ContentEditable__root {
-    @apply min-w-0 max-w-full bg-transparent p-0;
+    @apply min-w-0 max-w-full;
+    @apply p-0 sm:p-6;
+    @apply sm:bg-base-100/30;
+    @apply transition-[padding,color] duration-200;
 
     > * {
       @apply my-[1em] first:mt-0;
     }
+  }
+
+  &[data-editable='true'] .ContentEditable__root {
+    @apply sm:pl-12;
   }
 
   .lexical-action-button {

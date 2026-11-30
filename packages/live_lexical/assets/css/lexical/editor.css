@@ -1606,9 +1606,12 @@ button.lexical-action-button:disabled {
   text-decoration: underline;
 }
 
+:root {
+  --lexical-toolbar-height: 36px;
+}
+
 .lexical-toolbar {
   display: flex;
-  margin-bottom: var(--lexical-toolbar-margin-bottom, 1px);
   background: var(--lexical-toolbar-background, #fff);
   padding: 6px;
   border-bottom: var(--lexical-toolbar-border-bottom, none);
@@ -1616,7 +1619,7 @@ button.lexical-action-button:disabled {
   vertical-align: middle;
   overflow: auto;
   scrollbar-width: thin;
-  height: 36px;
+  height: var(--lexical-toolbar-height);
   position: sticky;
   top: 0;
   z-index: 20;

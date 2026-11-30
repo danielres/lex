@@ -162,8 +162,15 @@ defmodule LexWeb.Layouts do
       </div>
 
       <div class={[
-        "container",
-        @toolbar? && "pt-4 bg-base-200"
+        "toolbar-container",
+        "bg-base-200",
+        "overflow-clip",
+        "motion-safe:transition-[height,padding]",
+        "motion-safe:duration-200",
+        @toolbar? &&
+          "h-[calc(--spacing(4)_+_var(--lexical-toolbar-height))]",
+        @toolbar? && "sm:pt-4",
+        !@toolbar? && "h-0"
       ]}>
         <div class={[
           "bg-base-300"
