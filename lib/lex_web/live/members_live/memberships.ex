@@ -8,6 +8,7 @@ defmodule LexWeb.MembersLive.Memberships do
   alias Lex.Accounts.Membership.Access
   alias Lex.Accounts.Privilege
   alias LexWeb.Components.Avatar
+  alias LexWeb.Components.Dropdown
   alias LexWeb.Router.Path
 
   def on_mount(_params, _session, socket) do
@@ -83,9 +84,17 @@ defmodule LexWeb.MembersLive.Memberships do
       id="memberships-list"
       phx-hook="AutoAnimate"
     >
-      <div :for={membership <- @memberships} id={"memberships-list-#{membership.id}"}>
+      <article
+        :for={membership <- @memberships}
+        id={"memberships-list-#{membership.id}"}
+        class={[
+          "rounded border border-base-content/10 bg-card px-4 py-4",
+          membership.status != :active && "opacity-80"
+        ]}
+        data-testid="membership"
+      >
         <.membership membership={membership} scope={@scope} />
-      </div>
+      </article>
     </div>
     """
   end
@@ -109,56 +118,35 @@ defmodule LexWeb.MembersLive.Memberships do
       |> assign(:show_privileges?, not protected? and can?(assigns.scope, :manage_privileges))
 
     ~H"""
-    <article
+    <div class="flex flex-wrap items-center gap-2">
+      <%= if @membership.status == :active do %>
+        <.link class="clickable" navigate={Path.to(@scope, @membership)}>
+          <.member_label membership={@membership} />
+        </.link>
+      <% else %>
+        <span class="opacity-50">
+          <.member_label membership={@membership} />
+        </span>
+      <% end %>
+
+      <div class="ml-auto">
+        <.status_badge
+          membership={@membership}
+          owner?={@owner?}
+          show_actions?={@show_actions?}
+        />
+      </div>
+    </div>
+
+    <div
+      :if={@show_privileges?}
       class={[
-        "rounded border border-base-content/10 bg-card px-4 py-4",
-        @membership.status != :active && "opacity-80"
+        "flex flex-wrap gap-2",
+        "mt-4 border-t border-base-content/10 pt-3"
       ]}
-      data-testid="membership"
     >
-      <div class="flex flex-wrap items-center gap-2">
-        <h2 class="font-semibold">
-          <.member_identity membership={@membership} scope={@scope} />
-        </h2>
-
-        <div class="ml-auto">
-          <.status_badges status={@membership.status} owner?={@owner?} />
-        </div>
-      </div>
-
-      <div :if={@show_actions?}>
-        <.membership_actions membership={@membership} />
-      </div>
-
-      <div
-        :if={@show_privileges?}
-        class={[
-          "flex flex-wrap gap-2",
-          "mt-4 border-t border-base-content/10 pt-3"
-        ]}
-      >
-        <.privilege_controls membership={@membership} />
-      </div>
-    </article>
-    """
-  end
-
-  attr :membership, Membership, required: true
-  attr :scope, :map, required: true
-
-  defp member_identity(assigns) do
-    ~H"""
-    <.link
-      :if={@membership.status == :active}
-      navigate={Path.to(@scope, @membership)}
-      class="clickable"
-    >
-      <.member_label membership={@membership} />
-    </.link>
-
-    <span :if={@membership.status != :active} class="opacity-50">
-      <.member_label membership={@membership} />
-    </span>
+      <.privilege_controls membership={@membership} />
+    </div>
     """
   end
 
@@ -171,18 +159,54 @@ defmodule LexWeb.MembersLive.Memberships do
     """
   end
 
-  attr :status, :atom, required: true
+  attr :membership, Membership, required: true
   attr :owner?, :boolean, required: true
+  attr :show_actions?, :boolean, required: true
 
-  defp status_badges(assigns) do
+  defp status_badge(assigns) do
+    status = assigns.membership.status
+    {label, color_class} = status |> status_label(assigns.owner?)
+
+    assigns =
+      assigns
+      |> assign(:label, label)
+      |> assign(:badge_class, "btn btn-sm rounded-full #{color_class}")
+
     ~H"""
-    <span :if={@status == :active && !@owner?} class="badge badge-sm badge-success">Active</span>
-    <span :if={@status == :declined} class="badge badge-sm">Declined</span>
-    <span :if={@status == :disabled} class="badge badge-sm badge-error">Disabled</span>
-    <span :if={@status == :invited} class="badge badge-sm badge-warning">Pending</span>
-    <span :if={@owner?} class="badge badge-sm badge-info">Owner</span>
+    <%= if @show_actions? do %>
+      <Dropdown.render
+        id={"membership-actions-#{@membership.id}-#{@membership.status}"}
+        class={@badge_class}
+        content_class="dropdown-end"
+        open?={false}
+      >
+        {@label}
+
+        <:content>
+          <div class={[
+            "bg-base-300",
+            "w-24",
+            "mt-2 px-0 py-0",
+            "rounded-box",
+            "grid gap-2"
+          ]}>
+            <%!-- <Dropdown.wrapper> --%>
+            <.membership_actions membership={@membership} />
+            <%!-- </Dropdown.wrapper> --%>
+          </div>
+        </:content>
+      </Dropdown.render>
+    <% else %>
+      <span class={@badge_class}>{@label}</span>
+    <% end %>
     """
   end
+
+  defp status_label(_status, true), do: {"Owner", "btn-info pointer-events-none"}
+  defp status_label(:active, false), do: {"Active", "btn-success"}
+  defp status_label(:declined, false), do: {"Declined", ""}
+  defp status_label(:disabled, false), do: {"Disabled", ""}
+  defp status_label(:invited, false), do: {"Pending", "btn-warning"}
 
   attr :membership, Membership, required: true
 
@@ -190,7 +214,7 @@ defmodule LexWeb.MembersLive.Memberships do
     ~H"""
     <button
       :if={@membership.status == :active}
-      class="btn btn-sm btn-ghost hover:btn-error"
+      class="btn btn-sm btn-error rounded-full"
       data-testid="disable-member"
       phx-click={delegate_event("disable")}
       phx-value-membership_id={@membership.id}
@@ -200,7 +224,7 @@ defmodule LexWeb.MembersLive.Memberships do
     </button>
     <button
       :if={@membership.status in [:declined, :disabled]}
-      class="btn btn-sm btn-ghost hover:btn-info"
+      class="btn btn-sm btn-success rounded-full"
       data-testid="reinvite-member"
       phx-click={delegate_event("reinvite")}
       phx-value-membership_id={@membership.id}
