@@ -16,8 +16,8 @@ defmodule LexWeb.Layouts.Navbar do
   def render(assigns) do
     ~H"""
     <div class={[
+      "navbar-container",
       "bg-base-300",
-      "px-2 py-1 sm:py-2 pr-4 max-sm:pl-0",
       "flex items-center gap-3",
       "border-b border-base-content/20"
     ]}>
