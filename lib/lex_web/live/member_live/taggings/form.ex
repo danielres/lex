@@ -32,7 +32,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
     socket =
       socket
       |> delegate_assign(:data, make_form())
-      |> assign(:mode, :add_tagging)
+      |> assign(:live_action, :add_tagging)
 
     {:noreply, socket}
   end
@@ -43,7 +43,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
     socket =
       socket
       |> delegate_assign(:data, make_form(tagging))
-      |> assign(:mode, :edit_tagging)
+      |> assign(:live_action, :edit_tagging)
 
     {:noreply, socket}
   end
@@ -83,7 +83,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(params))
-          |> assign(:mode, :add_tagging)
+          |> assign(:live_action, :add_tagging)
           |> Toast.put_toast(:info, "Topic removed")
 
         {:noreply, socket}
@@ -92,7 +92,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(tagging))
-          |> assign(:mode, :edit_tagging)
+          |> assign(:live_action, :edit_tagging)
           |> Toast.put_toast(:info, "Topic saved")
 
         {:noreply, socket}
@@ -114,7 +114,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(%{"topic_id" => topic.id}))
-          |> assign(:mode, :add_tagging)
+          |> assign(:live_action, :add_tagging)
           |> Toast.put_toast(:info, "Topic removed")
 
         {:noreply, socket}
@@ -250,7 +250,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   defp select_topic(socket, "") do
     socket
     |> delegate_assign(:data, make_form())
-    |> assign(:mode, :add_tagging)
+    |> assign(:live_action, :add_tagging)
   end
 
   defp select_topic(socket, topic_id) do
@@ -266,12 +266,12 @@ defmodule LexWeb.MemberLive.Taggings.Form do
       nil ->
         socket
         |> delegate_assign(:data, make_form(%{"topic_id" => topic_id}))
-        |> assign(:mode, :add_tagging)
+        |> assign(:live_action, :add_tagging)
 
       tagging ->
         socket
         |> delegate_assign(:data, make_form(tagging))
-        |> assign(:mode, :edit_tagging)
+        |> assign(:live_action, :edit_tagging)
     end
   end
 

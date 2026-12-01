@@ -16,7 +16,7 @@ defmodule LexWeb.TopicsLive do
   def mount(params, session, socket) do
     socket =
       socket
-      |> assign(mode: :view)
+      |> assign(live_action: :view)
       |> delegate_mount(params, session)
 
     {:ok, socket}
@@ -32,20 +32,20 @@ defmodule LexWeb.TopicsLive do
     Graph.handle_info(msg, socket)
   end
 
-  def handle_event("toggle_mode:creation", _params, socket) do
-    mode = if socket.assigns.mode == :creation, do: :view, else: :creation
-    socket = socket |> assign(mode: mode)
+  def handle_event("toggle_live_action:creation", _params, socket) do
+    live_action = if socket.assigns.live_action == :creation, do: :view, else: :creation
+    socket = socket |> assign(live_action: live_action)
     {:noreply, socket}
   end
 
-  def handle_event("toggle_mode:edit", _params, socket) do
-    mode = if socket.assigns.mode == :edit, do: :view, else: :edit
-    socket = socket |> assign(mode: mode)
+  def handle_event("toggle_live_action:edit", _params, socket) do
+    live_action = if socket.assigns.live_action == :edit, do: :view, else: :edit
+    socket = socket |> assign(live_action: live_action)
     {:noreply, socket}
   end
 
-  def handle_event("mode:reset", _params, socket) do
-    socket = socket |> assign(mode: :view)
+  def handle_event("live_action:reset", _params, socket) do
+    socket = socket |> assign(live_action: :view)
     {:noreply, socket}
   end
 
@@ -53,17 +53,17 @@ defmodule LexWeb.TopicsLive do
     socket =
       socket
       |> Creation.select_parent(parent_id)
-      |> assign(:mode, :creation)
+      |> assign(:live_action, :creation)
 
     {:noreply, socket}
   end
 
-  defp dialog?(mode), do: mode == :creation
+  defp dialog?(live_action), do: live_action == :creation
 
   @impl true
   def render(assigns) do
     focus_topic_id =
-      if assigns.mode == :creation do
+      if assigns.live_action == :creation do
         parent_form = assigns.creation.parent_form
         parent_form |> Phoenix.HTML.Form.input_value(:parent_id)
       end
@@ -80,21 +80,21 @@ defmodule LexWeb.TopicsLive do
     >
       <:page_head>
         <Layouts.page_head
-          close_event={@mode != :view && "mode:reset"}
-          dialog?={dialog?(@mode)}
+          close_event={@live_action != :view && "live_action:reset"}
+          dialog?={dialog?(@live_action)}
         >
           <:crumb><span class="opacity-80">Topics</span></:crumb>
           <:title>Overview</:title>
-          <:actions><.action_buttons mode={@mode} /></:actions>
-          <:dialog :if={dialog?(@mode)}>
+          <:actions><.action_buttons live_action={@live_action} /></:actions>
+          <:dialog :if={dialog?(@live_action)}>
             <Creation.render_form creation={@creation} topics={@graph.topics} />
           </:dialog>
         </Layouts.page_head>
       </:page_head>
 
-      <div inert={dialog?(@mode)} class="sm:-ml-1">
+      <div inert={dialog?(@live_action)} class="sm:-ml-1">
         <Graph.render
-          edit?={@mode == :edit}
+          edit?={@live_action == :edit}
           focus_topic_id={@focus_topic_id}
           graph={@graph}
           scope={@scope}
@@ -104,21 +104,21 @@ defmodule LexWeb.TopicsLive do
     """
   end
 
-  attr :mode, :atom, required: true
+  attr :live_action, :atom, required: true
 
   def action_buttons(assigns) do
     ~H"""
     <Layouts.action_button
-      active?={@mode == :creation}
+      active?={@live_action == :creation}
       icon="hero-plus-micro"
-      phx-click="toggle_mode:creation"
+      phx-click="toggle_live_action:creation"
       title="Add topic"
     />
 
     <Layouts.action_button
-      active?={@mode == :edit}
+      active?={@live_action == :edit}
       icon="hero-pencil-micro"
-      phx-click="toggle_mode:edit"
+      phx-click="toggle_live_action:edit"
       title="Edit topic"
     />
     """

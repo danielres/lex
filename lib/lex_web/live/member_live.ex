@@ -25,7 +25,7 @@ defmodule LexWeb.MemberLive do
       {:ok, profile} ->
         socket =
           socket
-          |> assign(:mode, :view)
+          |> assign(:live_action, :view)
           |> assign(:profile, profile)
           |> delegate_mount(params, session)
 
@@ -47,11 +47,11 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def handle_event("close_dialog", _params, socket) do
-    {:noreply, assign(socket, :mode, :view)}
+    {:noreply, assign(socket, :live_action, :view)}
   end
 
-  defp dialog?(mode) do
-    mode != :view
+  defp dialog?(live_action) do
+    live_action != :view
   end
 
   @impl true
@@ -66,8 +66,8 @@ defmodule LexWeb.MemberLive do
     >
       <:page_head>
         <Layouts.page_head
-          close_event={@mode != :view && "close_dialog"}
-          dialog?={dialog?(@mode)}
+          close_event={@live_action != :view && "close_dialog"}
+          dialog?={dialog?(@live_action)}
         >
           <:crumb>
             <.link navigate={Path.members(@scope)} class="opacity-80 hover:opacity-100 transition">Members</.link>
@@ -75,20 +75,20 @@ defmodule LexWeb.MemberLive do
           <:title>
             {@profile.display_name}
           </:title>
-          <:actions><Taggings.render_actions mode={@mode} /></:actions>
+          <:actions><Taggings.render_actions mode={@live_action} /></:actions>
           <:dialog>
             <Taggings.render_form
-              :if={@mode == :add_tagging || @mode == :edit_tagging}
-              mode={@mode}
+              :if={@live_action == :add_tagging || @live_action == :edit_tagging}
+              mode={@live_action}
               taggings={@taggings}
             />
 
-            <Taggings.render_sorting :if={@mode == :sort_taggings} taggings={@taggings} />
+            <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
           </:dialog>
         </Layouts.page_head>
       </:page_head>
 
-      <div class="space-y-4" inert={@mode == :sort_taggings}>
+      <div class="space-y-4" inert={@live_action == :sort_taggings}>
         <Avatar.render size="xl" class="clickable" for={@profile} />
 
         <Taggings.render_list

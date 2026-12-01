@@ -55,7 +55,7 @@ defmodule LexWeb.MemberLive.Taggings do
 
   @impl true
   def handle_event("mode:reset", _params, socket) do
-    {:noreply, assign(socket, :mode, :view)}
+    {:noreply, assign(socket, :live_action, :view)}
   end
 
   def handle_event("remove", %{"id" => tagging_id}, socket) do

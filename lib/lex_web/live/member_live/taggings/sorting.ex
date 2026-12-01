@@ -12,7 +12,7 @@ defmodule LexWeb.MemberLive.Taggings.Sorting do
 
   @impl true
   def handle_event("start", _params, socket) do
-    {:noreply, assign(socket, :mode, :sort_taggings)}
+    {:noreply, assign(socket, :live_action, :sort_taggings)}
   end
 
   def handle_event("sort", %{"by" => by}, socket) do
