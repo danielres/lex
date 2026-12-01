@@ -114,12 +114,10 @@ defmodule LexWeb.PageLive do
         class={["stacked flex-1"]}
       >
         <section
-          class={
-            [
-              "flex min-w-0 flex-col",
-              @live_action == :revisions && "invisible"
-            ]
-          }
+          class={[
+            "flex min-w-0 flex-col",
+            @live_action == :revisions && "invisible"
+          ]}
           id="current-page-editor"
           inert={@live_action == :revisions}
         >

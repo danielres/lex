@@ -1,4 +1,4 @@
-defmodule LexWeb.MembersLive.Invites do
+defmodule LexWeb.AdminLive.Invites do
   use LexWeb, :live_view
   use LiveDelegate, path: [:invites]
 
@@ -6,7 +6,7 @@ defmodule LexWeb.MembersLive.Invites do
 
   alias Lex.Accounts.Membership
   alias LexWeb.Layouts
-  alias LexWeb.MembersLive.Memberships
+  alias LexWeb.AdminLive.Memberships
 
   def on_mount(_params, _session, socket) do
     socket

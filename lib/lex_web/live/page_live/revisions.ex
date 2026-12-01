@@ -174,7 +174,7 @@ defmodule LexWeb.PageLive.Revisions do
               :for={contributor <- @revisions.selected.contributors}
               alignment="start"
             >
-              <Avatar.render user={contributor} />
+              <Avatar.render for={contributor} />
               <:tooltip>{contributor.display_name}</:tooltip>
             </Tooltip.render>
           </div>

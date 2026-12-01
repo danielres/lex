@@ -48,6 +48,7 @@ defmodule LexWeb.Router do
         live "/join", OnboardingLive, :join
         live "/", SpaceLive
         live "/help", HelpLive
+        live "/admin", AdminLive
         live "/members", MembersLive
         live "/members/:member_slug", MemberLive
         live "/topics", TopicsLive

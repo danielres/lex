@@ -5,11 +5,11 @@ defmodule LexWeb.Components.Shortcut do
   use Phoenix.Component
   use LexWeb, :live_view
 
-  attr :key, :string, required: true
+  attr :key, :string, default: nil
   attr :class, :string, default: nil
   slot :inner_block, required: true
 
-  def render(assigns) do
+  def render(%{key: key} = assigns) when is_binary(key) do
     ~H"""
     <div
       class={"relative #{@class}"}
@@ -35,6 +35,12 @@ defmodule LexWeb.Components.Shortcut do
         <b class="text-sm">{@key}</b>
       </span>
     </div>
+    """
+  end
+
+  def render(assigns) do
+    ~H"""
+    {render_slot(@inner_block)}
     """
   end
 end

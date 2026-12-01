@@ -47,6 +47,15 @@ defmodule LexWeb.Layouts.Drawer do
           label="Members"
           navigate={Path.members(@scope)}
         />
+
+        <.aside_link
+          :if={@scope.space.owner_id == @scope.user.id}
+          active?={@active == "admin"}
+          expand?={@open?}
+          icon="hero-shield-exclamation-mini"
+          label="Admin"
+          navigate={Path.admin(@scope)}
+        />
       </:aside_start>
 
       <:aside_end>
@@ -72,7 +81,7 @@ defmodule LexWeb.Layouts.Drawer do
 
   defp aside_link(assigns) do
     ~H"""
-    <Shortcut.render key={@key}>
+    <Shortcut.render key={assigns[:key]}>
       <.link
         class={[
           "h-8 rounded px-2",

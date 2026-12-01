@@ -35,7 +35,7 @@ defmodule Lex.Accounts.Membership.Changes.SetIdentity do
     else
       changeset
       |> Ash.Changeset.force_change_attribute(:display_name, display_name)
-      |> Ash.Changeset.force_change_attribute(:slug, changeset.data.slug || slug)
+      |> Ash.Changeset.force_change_attribute(:slug, slug)
     end
   end
 end

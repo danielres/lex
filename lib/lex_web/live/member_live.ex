@@ -89,7 +89,7 @@ defmodule LexWeb.MemberLive do
       </:page_head>
 
       <div class="space-y-4" inert={@mode == :sort_taggings}>
-        <Avatar.render size="xl" class="clickable" user={@profile} />
+        <Avatar.render size="xl" class="clickable" for={@profile} />
 
         <Taggings.render_list
           dimensions={@taggings.dimensions}

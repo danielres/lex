@@ -1,6 +1,7 @@
 defmodule Lex.Accounts.Membership do
   require Ash.Query
 
+  alias Lex.Accounts.Membership.Access
   alias Lex.Accounts.Membership.Changes.SetIdentity
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.CanSetPrivileges
@@ -33,8 +34,8 @@ defmodule Lex.Accounts.Membership do
     read :current_user do
       multitenancy :bypass
 
-      filter expr(user_id == ^actor(:id) and status in [:active, :invited])
-      prepare build(load: :space, sort: :inserted_at)
+      filter expr(status in [:active, :invited])
+      prepare build(sort: :inserted_at)
     end
 
     read :active do
@@ -42,23 +43,8 @@ defmodule Lex.Accounts.Membership do
       prepare build(load: :user, sort: [:display_name, :inserted_at])
     end
 
-    read :pending do
-      filter expr(status == :invited)
-      prepare build(load: :user, sort: :inserted_at)
-    end
-
-    read :declined do
-      filter expr(status == :declined)
-      prepare build(load: :user, sort: :inserted_at)
-    end
-
-    read :disabled do
-      filter expr(status == :disabled)
-      prepare build(load: :user, sort: :inserted_at)
-    end
-
-    read :all do
-      prepare build(load: :user, sort: [:status, :display_name, :inserted_at])
+    read :own do
+      filter expr(user_id == ^actor(:id))
     end
 
     create :invite do
@@ -112,37 +98,38 @@ defmodule Lex.Accounts.Membership do
 
   policies do
     policy action(:current_user) do
+      forbid_unless actor_present()
+      authorize_if expr(user_id == ^actor(:id))
+    end
+
+    policy action(:own) do
       authorize_if actor_present()
     end
 
-    bypass action(:read) do
-      authorize_if expr(user_id == ^actor(:id))
+    policy action(:read) do
+      forbid_unless actor_present()
+      authorize_if ActiveMember
+      authorize_if expr(user_id == ^actor(:id) and status != :invited)
+    end
+
+    policy action(:read) do
+      authorize_if expr(status != :invited or space.owner_id == ^actor(:id))
+    end
+
+    policy action(:read) do
+      authorize_if expr(status != :declined or user_id == ^actor(:id))
       authorize_if {HasPrivilege, privilege: :manage_members}
     end
 
     policy action(:read) do
-      forbid_if expr(status == :declined)
-      authorize_if {HasPrivilege, privilege: :manage_privileges}
-    end
-
-    policy action(:active) do
-      authorize_if ActiveMember
-    end
-
-    policy action(:pending) do
-      authorize_if {HasPrivilege, privilege: :manage_members}
-      authorize_if {HasPrivilege, privilege: :manage_privileges}
-      authorize_if {HasPrivilege, privilege: :view_pending_memberships}
-    end
-
-    policy action(:disabled) do
+      authorize_if expr(status != :disabled or user_id == ^actor(:id))
       authorize_if {HasPrivilege, privilege: :manage_members}
       authorize_if {HasPrivilege, privilege: :manage_privileges}
       authorize_if {HasPrivilege, privilege: :view_disabled_memberships}
     end
 
-    policy action([:all, :declined]) do
-      authorize_if {HasPrivilege, privilege: :manage_members}
+    policy action(:active) do
+      authorize_if ActiveMember
     end
 
     policy action([:accept, :decline]) do
@@ -221,6 +208,11 @@ defmodule Lex.Accounts.Membership do
     end
   end
 
+  calculations do
+    calculate :hue, :integer, expr(user.hue)
+    calculate :invited_name, :string, expr(if(status == :invited, do: user.display_name))
+  end
+
   identities do
     identity :unique_space_user, [:user_id]
 
@@ -274,9 +266,9 @@ defmodule Lex.Accounts.Membership do
     |> Ash.update()
   end
 
-  def get(%Lex.Scope{user: %User{id: user_id}} = scope) do
+  def get(%Lex.Scope{space: %Space{}} = scope) do
     __MODULE__
-    |> Ash.Query.filter(user_id == ^user_id)
+    |> Ash.Query.for_read(:own, %{}, scope: scope)
     |> Ash.read_one(scope: scope)
   end
 
@@ -291,48 +283,49 @@ defmodule Lex.Accounts.Membership do
     |> Ash.read_one!(scope: scope)
   end
 
-  def list(%Lex.Scope{} = scope) do
-    scope
-    |> query()
-    |> Ash.read(scope: scope)
+  def list(%Lex.Scope{space: %Space{}} = scope) do
+    list_query() |> Ash.read(scope: scope)
   end
 
-  def list!(%Lex.Scope{} = scope) do
-    scope
-    |> query()
+  def list!(%Lex.Scope{space: %Space{}} = scope) do
+    list_query() |> Ash.read!(scope: scope)
+  end
+
+  def list_active!(%Lex.Scope{space: %Space{}} = scope) do
+    __MODULE__
+    |> Ash.Query.filter(status == :active)
+    |> Ash.Query.load(:hue)
     |> Ash.read!(scope: scope)
   end
 
-  def list(%Lex.Scope{} = scope, selection) do
-    scope
-    |> query(selection)
-    |> Ash.read(scope: scope)
+  def label(%{__struct__: __MODULE__, display_name: name}) when is_binary(name), do: name
+  def label(%{__struct__: __MODULE__, invited_name: name}) when is_binary(name), do: name
+  def label(%{__struct__: __MODULE__, user: %User{display_name: name}}), do: name
+  def label(%{__struct__: __MODULE__}), do: "Member"
+
+  defp list_query do
+    Ash.Query.load(__MODULE__, [:hue, :invited_name])
   end
 
-  def list!(%Lex.Scope{} = scope, selection) do
-    scope
-    |> query(selection)
-    |> Ash.read!(scope: scope)
-  end
+  def list_invitable_users!(
+        %Lex.Scope{space: %Space{id: space_id}, user: %User{id: user_id}} = scope
+      ) do
+    case Access.check_privilege(user_id, space_id, :manage_members) do
+      {:ok, true} -> :ok
+      {:ok, false} -> raise Ash.Error.Forbidden
+      {:error, error} -> raise error
+    end
 
-  def list_invitable_users!(%Lex.Scope{} = scope) do
+    # Exclude existing memberships regardless of their visibility to the inviter.
     membership_user_ids =
-      scope
-      |> list!(:all)
+      __MODULE__
+      |> Ash.Query.select([:user_id])
+      |> Ash.read!(tenant: space_id, authorize?: false)
       |> Enum.map(& &1.user_id)
 
     User
     |> Ash.Query.filter(id not in ^membership_user_ids)
     |> Ash.Query.sort(:display_name)
     |> Ash.read!(scope: scope)
-  end
-
-  defp query(%Lex.Scope{} = scope) do
-    __MODULE__ |> Ash.Query.for_read(:current_user, %{}, scope: scope)
-  end
-
-  defp query(%Lex.Scope{space: %Space{}} = scope, selection)
-       when selection in [:active, :all, :declined, :disabled, :pending] do
-    __MODULE__ |> Ash.Query.for_read(selection, %{}, scope: scope)
   end
 end

@@ -38,7 +38,7 @@ defmodule LexWeb.Router.Path do
   def dev_sign_in, do: ~p"/dev/auth/sign-in"
   def sign_out, do: ~p"/sign-out"
 
-def help(%Scope{} = scope) do
+  def help(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/help"
   end
 
@@ -52,6 +52,10 @@ def help(%Scope{} = scope) do
 
   def topics(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/topics"
+  end
+
+  def admin(%Scope{} = scope) do
+    ~p"/#{scope.space.slug}/admin"
   end
 
   def members(%Scope{} = scope) do
