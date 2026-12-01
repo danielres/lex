@@ -12,7 +12,7 @@ defmodule LexWeb.TopicLive.Info do
   def handle_event("toggle", _, socket) do
     live_action =
       case socket.assigns.live_action do
-        action when action in [:info, :rename] -> :show
+        action when action in [:info, :rename] -> :view
         _ -> :info
       end
 

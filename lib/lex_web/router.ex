@@ -52,9 +52,9 @@ defmodule LexWeb.Router do
         live "/members", MembersLive
         live "/members/:member_slug", MemberLive
         live "/topics", TopicsLive
-        live "/topics/:topic_slug", TopicLive, :show
+        live "/topics/:topic_slug", TopicLive, :view
         live "/wiki", WikiLive
-        live "/wiki/:page_slug", PageLive, :show
+        live "/wiki/:page_slug", PageLive, :view
         live "/wiki/:page_slug/versions", PageLive, :revisions
         live "/wiki/:page_slug/versions/:revision_number", PageLive, :revisions
       end

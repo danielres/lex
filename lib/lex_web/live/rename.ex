@@ -36,7 +36,7 @@ defmodule LexWeb.Live.Rename do
       {:ok, updated} ->
         socket =
           if updated.name == form.data.name && updated.slug == form.data.slug do
-            socket |> clear() |> assign(:live_action, :show)
+            socket |> clear() |> assign(:live_action, :view)
           else
             socket
           end
@@ -55,7 +55,7 @@ defmodule LexWeb.Live.Rename do
   def apply_change(socket, previous, updated, label, path) do
     socket =
       if socket.assigns.live_action == :rename do
-        socket |> clear() |> assign(:live_action, :show)
+        socket |> clear() |> assign(:live_action, :view)
       else
         socket
       end

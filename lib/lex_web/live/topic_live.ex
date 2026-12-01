@@ -100,7 +100,7 @@ defmodule LexWeb.TopicLive do
   def handle_event("toggle_sort_taggings", _params, socket) do
     live_action =
       case socket.assigns.live_action do
-        :sort_taggings -> :show
+        :sort_taggings -> :view
         _ -> :sort_taggings
       end
 
@@ -129,7 +129,7 @@ defmodule LexWeb.TopicLive do
   end
 
   def handle_event("close_dialog", _params, socket) do
-    {:noreply, socket |> Rename.clear() |> assign(:live_action, :show)}
+    {:noreply, socket |> Rename.clear() |> assign(:live_action, :view)}
   end
 
   @impl true
@@ -144,8 +144,8 @@ defmodule LexWeb.TopicLive do
     >
       <:page_head>
         <Layouts.page_head
-          close_event={@live_action != :show && "close_dialog"}
-          dialog?={@live_action != :show}
+          close_event={@live_action != :view && "close_dialog"}
+          dialog?={@live_action != :view}
         >
           <:crumb>
             <.link navigate={Path.topics(@scope)} class="opacity-80 hover:opacity-100 transition">Topics</.link>

@@ -250,6 +250,6 @@ defmodule LexWeb.PageLive do
   end
 
   def handle_event("close_dialog", _params, socket) do
-    {:noreply, socket |> Rename.clear() |> assign(:live_action, :show)}
+    {:noreply, socket |> Rename.clear() |> assign(:live_action, :view)}
   end
 end

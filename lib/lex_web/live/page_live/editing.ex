@@ -49,7 +49,7 @@ defmodule LexWeb.PageLive.Editing do
         socket =
           socket
           |> delegate_assign(:saving?, false)
-          |> assign(:live_action, :show)
+          |> assign(:live_action, :view)
           |> push_patch(
             replace: true,
             to: Path.to(socket.assigns.scope, socket.assigns.page)

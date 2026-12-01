@@ -12,7 +12,7 @@ defmodule LexWeb.PageLive.Info do
   def handle_event("toggle", _, socket) do
     live_action =
       case socket.assigns.live_action do
-        :info -> :show
+        :info -> :view
         _ -> :info
       end
 
