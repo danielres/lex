@@ -278,11 +278,13 @@ export default function DraggableBlockPlugin({
         menuComponent={
           <div ref={menuRef} className="lexical-portal icon draggable-block-menu">
             <button
-              title="Click to add below"
-              className="icon icon-plus"
+              type="button"
+              title="Click to add a block, drag to move"
+              aria-label="Add a block"
+              className="icon"
+              draggable
               onClick={openComponentPicker}
             />
-            <div className="icon" />
           </div>
         }
         targetLineComponent={

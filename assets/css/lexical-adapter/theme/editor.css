@@ -32,7 +32,7 @@
   }
 
   &[data-editable='true'] .ContentEditable__root {
-    @apply sm:pl-12;
+    /* @apply sm:pl-12; */
   }
 
   .lexical-action-button {

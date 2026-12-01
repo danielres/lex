@@ -9,20 +9,20 @@
 .draggable-block-menu {
   border-radius: 4px;
   padding: 2px 1px;
-  cursor: grab;
+  cursor: pointer;
   opacity: 0;
   position: absolute;
   left: 0;
   top: 0;
   will-change: transform, opacity;
   display: flex;
-  gap: 2px;
   transition:
     transform 140ms ease-in-out,
     opacity 160ms ease-in-out;
 }
 
 .draggable-block-menu .icon {
+  cursor: inherit;
   width: 16px;
   height: 16px;
   opacity: 0.3;
@@ -33,16 +33,6 @@
 
 .draggable-block-menu .icon:hover {
   opacity: 1;
-}
-
-.draggable-block-menu .icon-plus {
-  display: inline-block;
-  border: none;
-  cursor: pointer;
-  background-color: transparent;
-  background-color: currentColor;
-  -webkit-mask: url(/assets/lexical/images/icons/plus.svg) center / contain no-repeat;
-  mask: url(/assets/lexical/images/icons/plus.svg) center / contain no-repeat;
 }
 
 .draggable-block-menu:active {
