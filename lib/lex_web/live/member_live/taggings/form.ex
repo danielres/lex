@@ -142,7 +142,6 @@ defmodule LexWeb.MemberLive.Taggings.Form do
       for={@form.data}
       id="profile-tagging-form"
       phx-change={delegate_event("validate")}
-      phx-hook="ScrollToTop"
       phx-submit={delegate_event("save")}
     >
       <div class="max-w-64">
