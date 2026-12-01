@@ -96,7 +96,7 @@ defmodule LexWeb.TopicsLive.Graph do
       ]}
     >
       <p class="text-sm">
-        Please choose a new parent for <br />
+        Please pick a new parent for <br />
         <span class="font-semibold">{@selected_child.name}</span>
       </p>
 
