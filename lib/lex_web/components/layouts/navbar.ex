@@ -37,11 +37,13 @@ defmodule LexWeb.Layouts.Navbar do
         session: %{"scope" => @scope},
         sticky: true
       )}
-      <Dropdown.render id="navbar-user-dropdown">
-        <Avatar.render
-          class="clickable"
-          for={%{@scope.membership | user: @scope.user}}
-        />
+      <Dropdown.render id="navbar-user-dropdown" content_class="overflow-visible">
+        <Shortcut.render key="8" direction="left">
+          <Avatar.render
+            class="clickable"
+            for={%{@scope.membership | user: @scope.user}}
+          />
+        </Shortcut.render>
 
         <:content>
           <Dropdown.wrapper class="w-36">
@@ -52,12 +54,14 @@ defmodule LexWeb.Layouts.Navbar do
             <div class="grid gap-1">
               <% list_item_class = "btn btn-sm justify-between btn-ghost hover:btn-info" %>
 
-              <.link
-                navigate={Path.to(@scope, @scope.membership)}
-                class={list_item_class}
-              >
-                Profile <.icon name="hero-user-micro" />
-              </.link>
+              <Shortcut.render key="9" direction="left">
+                <.link
+                  navigate={Path.to(@scope, @scope.membership)}
+                  class={list_item_class}
+                >
+                  Profile <.icon name="hero-user-micro" />
+                </.link>
+              </Shortcut.render>
 
               <.button_sign_out class={list_item_class} />
             </div>
