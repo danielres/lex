@@ -32,13 +32,21 @@ defmodule LexWeb.SpaceLive do
         </Layouts.page_head>
       </:page_head>
 
-      <main class="space-y-4">
+      <main class="space-y-8">
         <section class={["autogrid gap-4"]}>
           <Stats.render stats={@stats} scope={@scope} />
         </section>
 
-        <section>
-          <Updates.render />
+        <section class="space-y-2">
+          <h2 class="small-caps">Recent updates</h2>
+          <div class={[
+            "text-sm",
+            "border-l-2 border-base-content/20 pl-4",
+            "max-h-64 overflow-y-auto",
+
+          ]}>
+            <Updates.render updates={@updates} scope={@scope} />
+          </div>
         </section>
       </main>
     </Layouts.app>

@@ -1,7 +1,7 @@
 defmodule Lex.Accounts do
   use Ash.Domain,
     otp_app: :lex,
-    extensions: [AshAdmin.Domain, AshPhoenix]
+    extensions: [AshPaperTrail.Domain, AshAdmin.Domain, AshPhoenix]
 
   admin do
     show? true
@@ -9,6 +9,7 @@ defmodule Lex.Accounts do
 
   resources do
     resource Lex.Accounts.Membership
+    resource Lex.Accounts.Membership.Version
     resource Lex.Accounts.Space
     resource Lex.Accounts.Token
     resource Lex.Accounts.User
