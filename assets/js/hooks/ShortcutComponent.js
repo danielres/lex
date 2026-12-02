@@ -8,9 +8,7 @@ export const ShortcutComponent = {
     document.addEventListener("keydown", (e) => {
       if (e.key === "Alt") {
         e.preventDefault();
-        const focusedElement = document.activeElement;
-        const hint = this.el.querySelector(".hint");
-        if (hint) hint.classList.remove("hidden");
+        this.el.classList.add("tooltip-open");
       }
 
       if (e.altKey && e.key === shortcutKey) {
@@ -21,8 +19,11 @@ export const ShortcutComponent = {
     }, { signal });
 
     document.addEventListener("keyup", (e) => {
-      const hint = this.el.querySelector(".hint");
-      if (hint) hint.classList.add("hidden");
+      if (!e.altKey) this.el.classList.remove("tooltip-open");
+    }, { signal });
+
+    window.addEventListener("blur", () => {
+      this.el.classList.remove("tooltip-open");
     }, { signal });
   },
   destroyed() { this.abortController.abort() }

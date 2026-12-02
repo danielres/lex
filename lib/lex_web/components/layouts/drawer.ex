@@ -81,7 +81,7 @@ defmodule LexWeb.Layouts.Drawer do
 
   defp aside_link(assigns) do
     ~H"""
-    <Shortcut.render key={assigns[:key]}>
+    <Shortcut.render key={assigns[:key]} direction="right">
       <.link
         class={[
           "h-8 rounded px-2",

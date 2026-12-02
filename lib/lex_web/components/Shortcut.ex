@@ -7,33 +7,45 @@ defmodule LexWeb.Components.Shortcut do
 
   attr :key, :string, default: nil
   attr :class, :string, default: nil
+  attr :direction, :string, default: "top"
   slot :inner_block, required: true
 
   def render(%{key: key} = assigns) when is_binary(key) do
+    direction_class =
+      case assigns.direction do
+        "top" -> "tooltip-top"
+        "bottom" -> "tooltip-bottom"
+        "left" -> "tooltip-left"
+        "right" -> "tooltip-right"
+      end
+
+    assigns = assigns |> assign(direction_class: direction_class)
+
     ~H"""
     <div
-      class={"relative #{@class}"}
+      class={[
+        "z-50",
+        "tooltip",
+        # "tooltip-open",
+        "tooltip-accent",
+        @direction_class,
+        @class
+      ]}
       id={"shortcut-#{@key}"}
       phx-hook="ShortcutComponent"
       phx-hook-shortcut-key={@key}
     >
       {render_slot(@inner_block)}
 
-      <span class={[
-        "hint",
-        "hidden",
-        "absolute -top-2 -left-2",
-        "flex items-baseline",
-        "px-[0.5em] gap-[0.125em]",
-        "rounded shadow-sm",
-        "text-xs leading-none text-nowrap",
-        "bg-emerald-700 text-white",
-        "font-mono"
+      <div class={[
+        "tooltip-content px-1.5 py-0",
+        "text-xs",
+        "flex gap-0.5 items-baseline"
       ]}>
         <span>alt</span>
         <span>+</span>
-        <b class="text-sm">{@key}</b>
-      </span>
+        <span class="font-bold text-sm">{@key}</span>
+      </div>
     </div>
     """
   end

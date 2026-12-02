@@ -24,7 +24,7 @@ defmodule LexWeb.Layouts.Navbar do
       <.toggle_button {assigns} />
 
       <div class="grow">
-        <Shortcut.render key="0">
+        <Shortcut.render key="0" direction="right">
           <.link navigate={Path.to(@scope.space)} class="clickable">
             {@scope.space.name}
           </.link>

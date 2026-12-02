@@ -218,7 +218,7 @@ defmodule LexWeb.PageLive do
       scope={@scope}
     />
 
-    <Shortcut.render key="e">
+    <Shortcut.render key="e" direction="bottom">
       <Editing.button_toggle
         :if={can?(@scope, :edit_pages)}
         editing={@editing}
