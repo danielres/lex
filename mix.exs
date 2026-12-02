@@ -41,6 +41,7 @@ defmodule Lex.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:ash_paper_trail, "~> 0.8.1"},
       {:mix_test_interactive, "~> 6.0", only: :dev, runtime: false},
       {:ash_authentication_dev_users, path: "packages/ash_authentication_dev_users"},
       {:picosat_elixir, "~> 0.2"},
