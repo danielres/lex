@@ -26,8 +26,6 @@ defmodule LexWeb.Components.Shortcut do
       class={[
         "z-50",
         "sm:tooltip",
-        "max-sm:hidden",
-        # "tooltip-open",
         "tooltip-accent",
         @direction_class,
         @class
@@ -39,6 +37,7 @@ defmodule LexWeb.Components.Shortcut do
       {render_slot(@inner_block)}
 
       <div class={[
+        "max-sm:hidden",
         "tooltip-content px-1.5 py-0",
         "text-xs",
         "flex gap-0.5 items-baseline"
