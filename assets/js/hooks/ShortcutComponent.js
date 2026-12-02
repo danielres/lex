@@ -19,6 +19,7 @@ export const ShortcutComponent = {
     }, { signal });
 
     document.addEventListener("keyup", (e) => {
+      if (e.key === "Alt") e.preventDefault();
       if (!e.altKey) this.el.classList.remove("tooltip-open");
     }, { signal });
 
