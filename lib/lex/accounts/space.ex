@@ -66,6 +66,11 @@ defmodule Lex.Accounts.Space do
       allow_nil? false
     end
 
+    has_one :owner_membership, Membership do
+      destination_attribute :space_id
+      filter expr(user_id == parent(owner_id))
+    end
+
     has_many :memberships, Membership do
       destination_attribute :space_id
       default_sort inserted_at: :asc
