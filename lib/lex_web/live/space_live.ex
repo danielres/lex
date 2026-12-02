@@ -5,10 +5,12 @@ defmodule LexWeb.SpaceLive do
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Shortcut
   alias LexWeb.Router.Path
+  alias LexWeb.SpaceLive.Updates
   alias LexWeb.UI
   alias Utils.Time
 
   delegate(:ui, UI)
+  delegate(:updates, Updates)
 
   def mount(params, session, socket) do
     scope = socket.assigns.scope
@@ -44,38 +46,50 @@ defmodule LexWeb.SpaceLive do
         </Layouts.page_head>
       </:page_head>
 
-      <div class={["autogrid gap-4"]}>
-        <.cell to={Path.wiki(@scope)} key="1">
-          <:title>Wiki pages</:title>
-          <:count>{@space.pages_count}</:count>
-        </.cell>
+      <main class="space-y-4">
+        <section class={["autogrid gap-4"]}>
+          <.stats scope={@scope} space={@space} />
+        </section>
 
-        <.cell to={Path.topics(@scope)} key="2">
-          <:title>Topics</:title>
-          <:count>{@space.topics_count}</:count>
-        </.cell>
-
-        <.cell to={Path.members(@scope)} key="3">
-          <:title>Members</:title>
-          <:count>{@space.active_memberships_count}</:count>
-        </.cell>
-
-        <.cell>
-          <:title>Created</:title>
-          <:count>{@space.inserted_at |> Time.relative()}</:count>
-        </.cell>
-
-        <.cell to={Path.to(@scope, @space.owner_membership)}>
-          <:title>By</:title>
-          <:custom>
-            <span class="text-sm font-bold flex gap-2">
-              {@space.owner_membership.display_name}
-              <Avatar.render for={@space.owner_membership} />
-            </span>
-          </:custom>
-        </.cell>
-      </div>
+        <section>
+          <Updates.render />
+        </section>
+      </main>
     </Layouts.app>
+    """
+  end
+
+  def stats(assigns) do
+    ~H"""
+    <.cell to={Path.wiki(@scope)} key="1">
+      <:title>Wiki pages</:title>
+      <:count>{@space.pages_count}</:count>
+    </.cell>
+
+    <.cell to={Path.topics(@scope)} key="2">
+      <:title>Topics</:title>
+      <:count>{@space.topics_count}</:count>
+    </.cell>
+
+    <.cell to={Path.members(@scope)} key="3">
+      <:title>Members</:title>
+      <:count>{@space.active_memberships_count}</:count>
+    </.cell>
+
+    <.cell>
+      <:title>Created</:title>
+      <:count>{@space.inserted_at |> Time.relative()}</:count>
+    </.cell>
+
+    <.cell to={Path.to(@scope, @space.owner_membership)}>
+      <:title>By</:title>
+      <:custom>
+        <span class="text-sm font-bold flex gap-2">
+          {@space.owner_membership.display_name}
+          <Avatar.render for={@space.owner_membership} />
+        </span>
+      </:custom>
+    </.cell>
     """
   end
 
