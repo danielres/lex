@@ -3,6 +3,7 @@ defmodule Lex.Accounts.Space do
   alias Lex.Accounts.Space.Changes.CreateOwnerMembership
   alias Lex.Accounts.Space.Changes.SetSlug
   alias Lex.Accounts.User
+  alias Lex.Topics.Topic
   alias Lex.Wiki.Page
 
   use Ash.Resource,
@@ -81,11 +82,24 @@ defmodule Lex.Accounts.Space do
       default_sort inserted_at: :asc
     end
 
+    has_many :topics, Topic do
+      destination_attribute :space_id
+    end
+
     many_to_many :members, Lex.Accounts.User do
       through Lex.Accounts.Membership
       source_attribute_on_join_resource :space_id
       destination_attribute_on_join_resource :user_id
     end
+  end
+
+  aggregates do
+    count :active_memberships_count, :memberships do
+      filter expr(status == :active)
+    end
+
+    count :pages_count, :pages
+    count :topics_count, :topics
   end
 
   identities do
