@@ -2,7 +2,6 @@ defmodule LexWeb.MembersLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias LexWeb.Components.Shortcut
   alias LexWeb.MembersLive.Memberships
   alias LexWeb.UI
 

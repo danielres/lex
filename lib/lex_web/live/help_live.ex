@@ -3,7 +3,6 @@ defmodule LexWeb.HelpLive do
   use LiveDelegate
 
   alias LexWeb.Layouts
-  alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:ui, UI)
