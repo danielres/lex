@@ -39,15 +39,12 @@ defmodule LexWeb.Components.Drawer do
       ]}>
         <div class={[
           "h-full flex flex-col",
-          "max-sm:z-50",
           @open? && "w-42",
-          !@open? && "w-12 overflow-hidden",
+          !@open? && "w-12",
           "max-sm:fixed",
           "max-sm:inset-0",
           "max-sm:bg-base-300/50 max-sm:backdrop-blur-lg",
           "max-sm:border-r max-sm:border-base-content/30",
-          "sm:sticky",
-          "sm:top-0",
           "sm:self-start",
           !@open? && "max-sm:-left-13",
           "transition-[width] translition-[left] duration-200 ease-in-out",
