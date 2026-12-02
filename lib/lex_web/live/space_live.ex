@@ -3,6 +3,7 @@ defmodule LexWeb.SpaceLive do
   use LiveDelegate
 
   alias LexWeb.Components.Avatar
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Router.Path
   alias LexWeb.UI
   alias Utils.Time
@@ -44,19 +45,19 @@ defmodule LexWeb.SpaceLive do
       </:page_head>
 
       <div class={["autogrid gap-4"]}>
-        <.cell to={Path.wiki(@scope)}>
+        <.cell to={Path.wiki(@scope)} key="1">
           <:title>Wiki pages</:title>
           <:count>{@space.pages_count}</:count>
         </.cell>
 
-        <.cell to={Path.members(@scope)}>
-          <:title>Members</:title>
-          <:count>{@space.active_memberships_count}</:count>
-        </.cell>
-
-        <.cell to={Path.topics(@scope)}>
+        <.cell to={Path.topics(@scope)} key="2">
           <:title>Topics</:title>
           <:count>{@space.topics_count}</:count>
+        </.cell>
+
+        <.cell to={Path.members(@scope)} key="3">
+          <:title>Members</:title>
+          <:count>{@space.active_memberships_count}</:count>
         </.cell>
 
         <.cell>
@@ -79,9 +80,10 @@ defmodule LexWeb.SpaceLive do
   end
 
   attr :to, :string, default: nil
-  slot :title, required: true
+  attr :key, :string, default: nil
   slot :count, required: false
   slot :custom, required: false
+  slot :title, required: true
 
   defp cell(assigns) do
     ~H"""
@@ -91,7 +93,13 @@ defmodule LexWeb.SpaceLive do
         navigate={@to}
         class="p-4 block clickable"
       >
-        <.cell_content {assigns} />
+        <Shortcut.render
+          class="w-full"
+          direction="bottom"
+          key={@key}
+        >
+          <.cell_content {assigns} />
+        </Shortcut.render>
       </.link>
 
       <div
