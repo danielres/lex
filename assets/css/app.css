@@ -55,8 +55,8 @@
   --color-primary-content: oklch(96% 0.018 272.314);
   --color-secondary: oklch(var(--l) var(--c) 277.117);
   --color-secondary-content: oklch(96% 0.018 272.314);
-  --color-accent: oklch(var(--l) var(--c) 292.717);
-  --color-accent-content: oklch(96% 0.016 293.756);
+  --color-accent: oklch(var(--l) var(--c) 190);
+  --color-accent-content: oklch(96% 0.016 190);
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
   --color-info: oklch(var(--l) var(--c) 241.966);
@@ -92,7 +92,7 @@
   --color-secondary-content: oklch(98% 0.002 247.839);
   --l: 50%;
   --c: 0.13;
-  --color-accent: oklch(var(--l) var(--c) 292.717);
+  --color-accent: oklch(var(--l) var(--c) 190);
   --color-accent-content: oklch(100% 0 0);
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
@@ -202,3 +202,5 @@ html, body {
   @apply px-2;
   @apply py-1 sm:py-2 sm:pr-8
 }
+
+
