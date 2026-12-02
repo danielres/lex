@@ -7,10 +7,11 @@
  */
 
 .floating-text-format-popup {
+  @apply rounded;
   display: flex;
   background: var(--lexical-floating-toolbar-background, #fff);
   border: var(--lexical-floating-toolbar-border, none);
-  padding: 4px;
+  padding: 0px;
   vertical-align: middle;
   position: absolute;
   top: 0;
@@ -21,9 +22,8 @@
     --lexical-control-shadow,
     0px 5px 10px rgba(0, 0, 0, 0.3)
   );
-  border-radius: 8px;
   transition: opacity 0.5s;
-  height: 35px;
+  height: 39px;
   will-change: transform;
 
   button.popup-item {
