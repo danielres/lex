@@ -44,17 +44,17 @@ defmodule LexWeb.SpaceLive do
       </:page_head>
 
       <div class={["autogrid gap-4"]}>
-        <.cell>
+        <.cell to={Path.wiki(@scope)}>
           <:title>Wiki pages</:title>
           <:count>{@space.pages_count}</:count>
         </.cell>
 
-        <.cell>
+        <.cell to={Path.members(@scope)}>
           <:title>Members</:title>
           <:count>{@space.active_memberships_count}</:count>
         </.cell>
 
-        <.cell>
+        <.cell to={Path.topics(@scope)}>
           <:title>Topics</:title>
           <:count>{@space.topics_count}</:count>
         </.cell>
@@ -64,17 +64,13 @@ defmodule LexWeb.SpaceLive do
           <:count>{@space.inserted_at |> Time.relative()}</:count>
         </.cell>
 
-        <.cell>
+        <.cell to={Path.to(@scope, @space.owner_membership)}>
           <:title>By</:title>
           <:custom>
-            <.link
-              :if={@space.owner_membership}
-              class="clickable text-sm font-bold flex gap-2 items-center"
-              navigate={Path.to(@scope, @space.owner_membership)}
-            >
+            <span class="text-sm font-bold flex gap-2">
               {@space.owner_membership.display_name}
               <Avatar.render for={@space.owner_membership} />
-            </.link>
+            </span>
           </:custom>
         </.cell>
       </div>
@@ -82,16 +78,39 @@ defmodule LexWeb.SpaceLive do
     """
   end
 
+  attr :to, :string, default: nil
+  slot :title, required: true
+  slot :count, required: false
+  slot :custom, required: false
+
   defp cell(assigns) do
     ~H"""
-    <div class={[
-      "rounded border border-base-content/10 bg-card px-4 py-4",
-      "flex"
-    ]}>
+    <div class={["rounded border border-base-content/10 bg-card"]}>
+      <.link
+        :if={assigns[:to]}
+        navigate={@to}
+        class="p-4 block clickable"
+      >
+        <.cell_content {assigns} />
+      </.link>
+
+      <div
+        :if={!assigns[:to]}
+        class="p-4 opacity-80"
+      >
+        <.cell_content {assigns} />
+      </div>
+    </div>
+    """
+  end
+
+  defp cell_content(assigns) do
+    ~H"""
+    <div class="flex">
       <h3 class="small-caps flex">{render_slot(@title)}</h3>
       <div class="ml-auto">
-        <span :if={assigns[:count]} class="badge bg-base-300 font-bold">{render_slot(@count)}</span>
-        <div :if={assigns[:custom]}>{render_slot(@custom)}</div>
+        <span :if={assigns[:count] != []} class="badge bg-base-300 font-bold">{render_slot(@count)}</span>
+        <div :if={assigns[:custom] != []}>{render_slot(@custom)}</div>
       </div>
     </div>
     """
