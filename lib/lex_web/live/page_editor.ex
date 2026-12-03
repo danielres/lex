@@ -1,9 +1,64 @@
 defmodule LexWeb.Live.PageEditor do
   use LexWeb, :html
 
-  alias LexWeb.PageLive.Editing
+  alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.PageLive.Revisions
+
+  alias Ash.Notifier.Notification
+  alias Lex.Accounts.Membership
+  alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
+  alias Lex.Wiki.PageDocument
+
+  def configure(socket, prepare_page, on_saved),
+    do: Editing.configure(socket, prepare_page, on_saved)
+
+  def transition(socket, next), do: Editing.transition(socket, next)
+
+  attr :active?, :boolean, required: true
+  attr :saving?, :boolean, required: true
+
+  def edit_button(assigns), do: Editing.button_toggle(assigns)
+
+  def load_description(socket, owner) do
+    {:ok, page} = socket.assigns.scope |> Page.description(owner)
+
+    socket
+    |> assign(:page, page)
+    |> refresh_content()
+  end
+
+  def refresh_content(socket) do
+    %{page: page, scope: scope} = socket.assigns
+
+    has_content? =
+      case page && PageDocument.get_content(scope, page, "main") do
+        {:ok, %{lexical_state: state}} when is_map(state) -> true
+        _ -> false
+      end
+
+    socket |> assign(:has_description?, has_content?)
+  end
+
+  def refresh_description(socket, owner, notification) do
+    case notification do
+      %Notification{resource: Page, data: %Page{topic_id: id}}
+      when is_struct(owner, Topic) and owner.id == id ->
+        socket |> load_description(owner)
+
+      %Notification{resource: Page, data: %Page{membership_id: id}}
+      when is_struct(owner, Membership) and owner.id == id ->
+        socket |> load_description(owner)
+
+      %Notification{resource: PageDocument, action: %{name: :save}, data: %{page_id: id}}
+      when socket.assigns.page.id == id ->
+        socket |> refresh_content()
+
+      _ ->
+        socket
+    end
+  end
 
   attr :page, Lex.Wiki.Page, required: true
   attr :page_repository, :map, required: true

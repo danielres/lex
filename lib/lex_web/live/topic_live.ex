@@ -5,9 +5,12 @@ defmodule LexWeb.TopicLive do
   alias Lex.Topics
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
-  alias LexWeb.Router.Path
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
+  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Router.Path
   alias LexWeb.TopicLive.Info
   alias LexWeb.TopicLive.Taggings
   alias LexWeb.TopicsLive.Graph
@@ -18,12 +21,20 @@ defmodule LexWeb.TopicLive do
   delegate(:info, Info, info: false, mount: false)
   delegate(:taggings, Taggings)
   delegate(:ui, UI)
+  delegate(:editing, PageEditor.Editing, info: false)
+  delegate(:page_repository, PageRepository, info: false)
 
   require Ash.Query
 
   @impl true
   def mount(params, session, socket) do
-    {:ok, delegate_mount(socket, params, session)}
+    if connected?(socket), do: Lex.Wiki.subscribe()
+    socket =
+      socket
+      |> delegate_mount(params, session)
+      |> PageEditor.configure(&prepare_description/1, &PageEditor.refresh_content/1)
+
+    {:ok, socket}
   end
 
   @impl true
@@ -37,6 +48,8 @@ defmodule LexWeb.TopicLive do
           |> assign(topic: topic)
           |> Rename.clear()
           |> Taggings.load_topic()
+          |> PageEditor.load_description(topic)
+          |> PageRepository.reload()
 
         {:noreply, socket}
 
@@ -97,6 +110,14 @@ defmodule LexWeb.TopicLive do
   end
 
   @impl true
+  def handle_info(%Ash.Notifier.Notification{resource: resource} = notification, socket)
+      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument, Lex.Wiki.PageRevision] do
+    socket = socket |> PageEditor.refresh_description(socket.assigns.topic, notification)
+
+    {:noreply, socket}
+  end
+
+  @impl true
   def handle_event("toggle_sort_taggings", _params, socket) do
     live_action =
       case socket.assigns.live_action do
@@ -104,7 +125,13 @@ defmodule LexWeb.TopicLive do
         _ -> :sort_taggings
       end
 
-    {:noreply, socket |> Rename.clear() |> assign(:live_action, live_action)}
+    socket =
+      socket
+      |> PageEditor.transition(fn socket ->
+        socket |> Rename.clear() |> assign(:live_action, live_action)
+      end)
+
+    {:noreply, socket}
   end
 
   @impl true
@@ -144,12 +171,14 @@ defmodule LexWeb.TopicLive do
     >
       <:page_head>
         <Layouts.page_head
-          close_event={@live_action != :show && "close_dialog"}
-          dialog?={@live_action != :show}
+          toolbar?={@live_action == :editing}
+          close_event={@live_action not in [:show, :editing] && "close_dialog"}
+          dialog?={@live_action not in [:show, :editing]}
         >
           <:crumb>
             <.link navigate={Path.topics(@scope)} class="opacity-80 hover:opacity-100 transition">Topics</.link>
           </:crumb>
+
           <:title>
             {@topic.name}
 
@@ -160,12 +189,16 @@ defmodule LexWeb.TopicLive do
               />
             </span>
           </:title>
+
           <:actions>
             <.action_buttons
+              editing={@editing}
+              scope={@scope}
               live_action={@live_action}
               sortable?={@taggings.status == :ready}
             />
           </:actions>
+
           <:dialog>
             <div :if={@live_action == :rename} class="pt-4">
               <Rename.render_form
@@ -178,21 +211,33 @@ defmodule LexWeb.TopicLive do
             <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
           </:dialog>
+
+          <:toolbar>
+            <PageEditor.toolbar_target :if={@page} page={@page} />
+          </:toolbar>
         </Layouts.page_head>
       </:page_head>
 
       <div class="sm:flex gap-3" inert={@live_action == :sort_taggings}>
         <div class="space-y-4 min-w-0 grow">
-          <Taggings.render scope={@scope} taggings={@taggings} />
+          <PageEditor.render
+            :if={@live_action == :editing || @has_description?}
+            editable?={@live_action == :editing && !@editing.saving?}
+            page={@page}
+            page_repository={@page_repository}
+            scope={@scope}
+          />
+
+          <Taggings.render :if={@live_action != :editing} scope={@scope} taggings={@taggings} />
           <%!-- <p>Added: {Utils.Time.relative(@topic.inserted_at)}</p> --%>
         </div>
 
         <hr
-          :if={@taggings.members |> length() > 0}
+          :if={@live_action != :editing && (@taggings.members |> length() > 0 || @has_description?)}
           class="my-6 sm:hidden border-base-content/20 border-t-2"
         />
 
-        <aside class="text-sm min-w-42">
+        <aside :if={@live_action != :editing} class="text-sm min-w-42">
           <Graph.render
             edit?={false}
             focus_topic_id={@topic.id}
@@ -213,19 +258,33 @@ defmodule LexWeb.TopicLive do
     |> Ash.read_one(not_found_error?: true, scope: scope)
   end
 
+  attr :editing, :map, required: true
+  attr :scope, Lex.Scope, required: true
   attr :sortable?, :boolean, required: true
   attr :live_action, :atom, required: true
 
   def action_buttons(assigns) do
     ~H"""
-    <Info.button_toggle active?={@live_action == :info || @live_action == :rename} />
-
     <Layouts.action_button
       active?={@live_action == :sort_taggings}
       icon="hero-arrows-up-down"
       phx-click="toggle_sort_taggings"
       title="Sort"
     />
+
+    <Info.button_toggle active?={@live_action == :info || @live_action == :rename} />
+
+    <Shortcut.render key="e" direction="bottom">
+      <PageEditor.edit_button
+        :if={can?(@scope, :edit_topics)}
+        active?={@live_action == :editing}
+        saving?={@editing.saving?}
+      />
+    </Shortcut.render>
     """
   end
+  defp prepare_description(%{assigns: %{scope: scope, topic: topic}}) do
+    scope |> Lex.Wiki.Page.ensure_description(topic)
+  end
+
 end

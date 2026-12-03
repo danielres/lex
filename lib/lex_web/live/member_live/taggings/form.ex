@@ -2,6 +2,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   use LexWeb, :live_view
   use LiveDelegate, path: [:taggings, :form]
 
+  alias LexWeb.Live.PageEditor
   alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
@@ -26,14 +27,19 @@ defmodule LexWeb.MemberLive.Taggings.Form do
 
   @impl true
   def handle_event("new", %{"topic-id" => topic_id}, socket) do
-    {:noreply, select_topic(socket, topic_id)}
+    socket = socket |> PageEditor.transition(&select_topic(&1, topic_id))
+
+    {:noreply, socket}
   end
 
   def handle_event("new", _params, socket) do
     socket =
       socket
-      |> delegate_assign(:data, make_form())
-      |> assign(:mode, :add_tagging)
+      |> PageEditor.transition(fn socket ->
+        socket
+        |> delegate_assign(:data, make_form())
+        |> assign(:live_action, :add_tagging)
+      end)
 
     {:noreply, socket}
   end
@@ -43,8 +49,11 @@ defmodule LexWeb.MemberLive.Taggings.Form do
 
     socket =
       socket
-      |> delegate_assign(:data, make_form(tagging))
-      |> assign(:mode, :edit_tagging)
+      |> PageEditor.transition(fn socket ->
+        socket
+        |> delegate_assign(:data, make_form(tagging))
+        |> assign(:live_action, :edit_tagging)
+      end)
 
     {:noreply, socket}
   end
@@ -84,7 +93,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(params))
-          |> assign(:mode, :add_tagging)
+          |> assign(:live_action, :add_tagging)
           |> Toast.put_toast(:info, "Topic removed")
 
         {:noreply, socket}
@@ -93,7 +102,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(tagging))
-          |> assign(:mode, :edit_tagging)
+          |> assign(:live_action, :edit_tagging)
           |> Toast.put_toast(:info, "Topic saved")
 
         {:noreply, socket}
@@ -115,7 +124,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
         socket =
           socket
           |> delegate_assign(:data, make_form(%{"topic_id" => topic.id}))
-          |> assign(:mode, :add_tagging)
+          |> assign(:live_action, :add_tagging)
           |> Toast.put_toast(:info, "Topic removed")
 
         {:noreply, socket}
@@ -250,7 +259,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   defp select_topic(socket, "") do
     socket
     |> delegate_assign(:data, make_form())
-    |> assign(:mode, :add_tagging)
+    |> assign(:live_action, :add_tagging)
   end
 
   defp select_topic(socket, topic_id) do
@@ -266,12 +275,12 @@ defmodule LexWeb.MemberLive.Taggings.Form do
       nil ->
         socket
         |> delegate_assign(:data, make_form(%{"topic_id" => topic_id}))
-        |> assign(:mode, :add_tagging)
+        |> assign(:live_action, :add_tagging)
 
       tagging ->
         socket
         |> delegate_assign(:data, make_form(tagging))
-        |> assign(:mode, :edit_tagging)
+        |> assign(:live_action, :edit_tagging)
     end
   end
 

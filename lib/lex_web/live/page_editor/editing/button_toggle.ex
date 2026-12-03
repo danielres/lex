@@ -1,18 +1,19 @@
-defmodule LexWeb.PageLive.Editing.ButtonToggle do
+defmodule LexWeb.Live.PageEditor.Editing.ButtonToggle do
   use LexWeb, :html
   use LiveDelegate, path: [:editing]
 
   alias LexWeb.Layouts
 
   attr :active?, :boolean, required: true
+  attr :saving?, :boolean, required: true
 
   def render(assigns) do
     ~H"""
     <Layouts.action_button
       active?={@active?}
       data-testid="editing-toggle"
-      disabled={@editing.saving?}
-      title={button_label(@active?, @editing.saving?)}
+      disabled={@saving?}
+      title={button_label(@active?, @saving?)}
       phx-click={delegate_event("toggle")}
       icon="hero-pencil-mini"
     />

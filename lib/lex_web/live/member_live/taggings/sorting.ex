@@ -2,6 +2,7 @@ defmodule LexWeb.MemberLive.Taggings.Sorting do
   use LexWeb, :live_view
   use LiveDelegate, path: [:taggings, :sorting]
 
+  alias LexWeb.Live.PageEditor
   alias Lex.Topics.Tagging
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
@@ -12,7 +13,9 @@ defmodule LexWeb.MemberLive.Taggings.Sorting do
 
   @impl true
   def handle_event("start", _params, socket) do
-    {:noreply, assign(socket, :mode, :sort_taggings)}
+    socket = socket |> PageEditor.transition(&assign(&1, :live_action, :sort_taggings))
+
+    {:noreply, socket}
   end
 
   def handle_event("sort", %{"by" => by}, socket) do

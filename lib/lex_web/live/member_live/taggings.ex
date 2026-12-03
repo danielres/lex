@@ -4,7 +4,6 @@ defmodule LexWeb.MemberLive.Taggings do
 
   alias Lex.Scope
   alias Lex.Topics.Tagging
-  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
   alias LexWeb.Live.Tagging.ProfileTaggings
   alias LexWeb.MemberLive.Taggings.Form
@@ -51,7 +50,7 @@ defmodule LexWeb.MemberLive.Taggings do
 
   @impl true
   def handle_event("mode:reset", _params, socket) do
-    {:noreply, assign(socket, :mode, :view)}
+    {:noreply, assign(socket, :live_action, :show)}
   end
 
   def handle_event("remove", %{"id" => tagging_id}, socket) do
@@ -82,20 +81,18 @@ defmodule LexWeb.MemberLive.Taggings do
   def render_actions(assigns) do
     ~H"""
     <Layouts.action_button
+      active?={@mode == :add_tagging}
+      icon="hero-plus-micro"
+      phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
+      title="Add assessment"
+    />
+
+    <Layouts.action_button
       active?={@mode == :sort_taggings}
       icon="hero-arrows-up-down"
       phx-click={delegate_event((@mode == :sort_taggings && "mode:reset") || "sorting:start")}
       title="Sort"
     />
-
-    <Shortcut.render key="a">
-      <Layouts.action_button
-        active?={@mode == :add_tagging}
-        icon="hero-plus-micro"
-        phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
-        title="Add assessment"
-      />
-    </Shortcut.render>
     """
   end
 

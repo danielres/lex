@@ -5,8 +5,9 @@ defmodule LexWeb.CollaborationChannel do
 
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Access
   alias Lex.Collaboration
+  alias Lex.Wiki.Page
+  alias Lex.Wiki.Page.Access, as: PageAccess
   alias Yex.Sync
   alias Yex.Sync.SharedDoc
 
@@ -14,19 +15,26 @@ defmodule LexWeb.CollaborationChannel do
 
   @impl true
   def join("y_doc:" <> room, _payload, socket) when room != "" do
-    with :ok <- Membership.subscribe(socket.assigns.scope),
+    scope = socket.assigns.scope
+
+    with [page_id, _key] <- String.split(room, "/", parts: 2),
+         {:ok, page} <- Page.get(page_id, scope: scope),
+         :ok <- Membership.subscribe(scope),
+         :ok <- subscribe_profile(scope, page),
          {:ok, shared_doc} <- Collaboration.open_document(socket.assigns.scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
       socket =
         socket
         |> assign(:membership_retry_timer, nil)
         |> assign(:membership_status, :active)
+        |> assign(:page, page)
         |> assign(:room, room)
         |> assign(:shared_doc, shared_doc)
 
       {:ok, socket}
     else
       {:error, reason} -> {:error, %{reason: inspect(reason)}}
+      _ -> {:error, %{reason: "invalid document room"}}
     end
   end
 
@@ -68,8 +76,8 @@ defmodule LexWeb.CollaborationChannel do
     with {:ok, socket} <- refresh_scope(socket) do
       scope = socket.assigns.scope
 
-      if scope |> Access.can?(:edit_pages) or
-           !Collaboration.document_update?(message) do
+      if !Collaboration.document_update?(message) or
+           PageAccess.can_edit?(scope.user, socket.assigns.page) == {:ok, true} do
         membership = socket.assigns.scope.membership
 
         :ok = SharedDoc.send_yjs_message(socket.assigns.shared_doc, message)
@@ -147,13 +155,27 @@ defmodule LexWeb.CollaborationChannel do
     |> Membership.get()
     |> case do
       {:ok, %{status: :active} = membership} ->
+        refresh_document_access(socket, %{scope | membership: membership})
+
+      {:ok, _membership} ->
+        :inactive
+
+      {:error, error} ->
+        socket = socket |> mark_membership_unavailable(error)
+        {:unavailable, socket}
+    end
+  end
+
+  defp refresh_document_access(socket, scope) do
+    case Page.get(socket.assigns.page.id, scope: scope, not_found_error?: false) do
+      {:ok, %Page{} = page} ->
         recovering? = socket.assigns.membership_status == :unavailable
-        scope = %{scope | membership: membership}
 
         socket =
           socket
           |> cancel_membership_retry()
           |> assign(:membership_status, :active)
+          |> assign(:page, page)
           |> assign(:scope, scope)
 
         if recovering? do
@@ -162,12 +184,25 @@ defmodule LexWeb.CollaborationChannel do
 
         {:ok, socket}
 
-      {:ok, _membership} ->
+      {:ok, nil} ->
         :inactive
 
       {:error, error} ->
         socket = socket |> mark_membership_unavailable(error)
         {:unavailable, socket}
+    end
+  end
+
+  defp subscribe_profile(_scope, %{membership_id: nil}), do: :ok
+
+  defp subscribe_profile(scope, page) do
+    with {:ok, %{user_id: user_id}} <-
+           Ash.get(Membership, page.membership_id, tenant: page.space_id, authorize?: false) do
+      if user_id == scope.user.id do
+        :ok
+      else
+        Phoenix.PubSub.subscribe(Lex.PubSub, "membership:#{page.space_id}:#{user_id}")
+      end
     end
   end
 

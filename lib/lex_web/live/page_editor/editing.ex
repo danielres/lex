@@ -1,0 +1,128 @@
+defmodule LexWeb.Live.PageEditor.Editing do
+  use LexWeb, :live_view
+  use LiveDelegate, path: [:editing]
+
+  require Logger
+
+  alias Lex.Collaboration
+  alias Lex.Wiki.Page
+
+  def button_toggle(assigns), do: __MODULE__.ButtonToggle.render(assigns)
+
+  def on_mount(_params, _session, socket) do
+    socket
+    |> delegate_assign(%{
+      after_save: nil,
+      saving?: false
+    })
+  end
+
+  def configure(socket, prepare_page, on_saved) do
+    socket
+    |> delegate_assign(:prepare_page, prepare_page)
+    |> delegate_assign(:on_saved, on_saved)
+  end
+
+  def save_event, do: delegate_event("save")
+  def save_request_event, do: "page_save_requested"
+
+  @impl true
+  def handle_event("toggle", _params, socket) do
+    editing = socket.assigns.editing
+
+    socket =
+      cond do
+        editing.saving? ->
+          socket
+
+        socket.assigns.live_action == :editing ->
+          socket
+          |> transition(nil)
+
+        true ->
+          start_editing(socket)
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("save", %{"documents" => documents}, socket)
+      when is_list(documents) do
+    scope = socket.assigns.scope
+
+    with %Page{} = page <- socket.assigns[:page],
+         {:ok, counts} <- scope |> Collaboration.save(page, documents) do
+      socket = socket |> finish_editing()
+
+      {:reply, %{ok: true, result: counts}, socket}
+    else
+      nil ->
+        save_failed(socket)
+
+      {:error, reason} ->
+        Logger.error("Could not save document: #{inspect(reason)}")
+        save_failed(socket)
+    end
+  end
+
+  def handle_event("save", %{"error" => reason}, socket) do
+    Logger.error("Could not collect document snapshots: #{inspect(reason)}")
+
+    save_failed(socket)
+  end
+
+  def handle_event("save", params, socket) do
+    Logger.error("Received invalid page save payload: #{inspect(params)}")
+
+    save_failed(socket)
+  end
+
+  defp start_editing(socket) do
+    case socket.assigns.editing.prepare_page.(socket) do
+      {:ok, page} ->
+        socket
+        |> assign(:page, page)
+        |> assign(:live_action, :editing)
+
+      {:error, _error} ->
+        socket |> put_flash(:error, "Could not open the document for editing")
+    end
+  end
+
+  def transition(%{assigns: %{live_action: :editing, editing: editing}} = socket, next) do
+    if editing.saving? do
+      socket
+    else
+      socket
+      |> delegate_assign(:saving?, true)
+      |> delegate_assign(:after_save, next)
+      |> push_event(save_request_event(), %{})
+    end
+  end
+
+  def transition(socket, next), do: next.(socket)
+
+  defp finish_editing(socket) do
+    %{after_save: next, on_saved: on_saved} = socket.assigns.editing
+
+    socket =
+      socket
+      |> delegate_assign(:saving?, false)
+      |> delegate_assign(:after_save, nil)
+      |> on_saved.()
+
+    if next, do: next.(socket), else: close_editor(socket)
+  end
+
+  defp close_editor(socket), do: socket |> assign(:live_action, :show)
+
+  defp save_failed(socket) do
+    socket =
+      socket
+      |> delegate_assign(:saving?, false)
+      |> delegate_assign(:after_save, nil)
+      |> put_flash(:error, "Could not save the document")
+
+    {:reply, %{ok: false}, socket}
+  end
+end

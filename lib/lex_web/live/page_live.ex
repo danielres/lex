@@ -9,7 +9,6 @@ defmodule LexWeb.PageLive do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Creation
-  alias LexWeb.PageLive.Editing
   alias LexWeb.PageLive.Info
   alias LexWeb.PageLive.Navigation
   alias LexWeb.PageLive.Notifications
@@ -20,7 +19,7 @@ defmodule LexWeb.PageLive do
 
   delegate(:creation, Creation, info: false)
   delegate(:rename, Rename, info: false)
-  delegate(:editing, Editing, info: false)
+  delegate(:editing, PageEditor.Editing, info: false)
   delegate(:info, Info, info: false, mount: false)
   delegate(:page_repository, PageRepository, info: false)
   delegate(:revisions, Revisions, info: false)
@@ -28,7 +27,11 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def mount(params, session, socket) do
-    socket = socket |> delegate_mount(params, session)
+    socket =
+      socket
+      |> delegate_mount(params, session)
+      |> PageEditor.configure(&{:ok, &1.assigns.page}, &return_to_page/1)
+
     if connected?(socket), do: Wiki.subscribe()
     {:ok, socket}
   end
@@ -169,9 +172,9 @@ defmodule LexWeb.PageLive do
     />
 
     <Shortcut.render key="e" direction="bottom">
-      <Editing.button_toggle
+      <PageEditor.edit_button
         :if={can?(@scope, :edit_pages)}
-        editing={@editing}
+        saving?={@editing.saving?}
         active?={@live_action == :editing}
       />
     </Shortcut.render>
@@ -201,5 +204,9 @@ defmodule LexWeb.PageLive do
 
   def handle_event("close_dialog", _params, socket) do
     {:noreply, socket |> Rename.clear() |> assign(:live_action, :show)}
+  end
+
+  defp return_to_page(%{assigns: %{scope: scope, page: page}} = socket) do
+    socket |> push_patch(replace: true, to: Path.to(scope, page))
   end
 end

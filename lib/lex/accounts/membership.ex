@@ -245,7 +245,11 @@ defmodule Lex.Accounts.Membership do
     |> Ash.create()
   end
 
-  def subscribe(%Lex.Scope{space: %Space{id: space_id}, user: %User{id: user_id}}) do
+  def subscribe(%Lex.Scope{user: %User{id: user_id}} = scope) do
+    scope |> subscribe(user_id)
+  end
+
+  def subscribe(%Lex.Scope{space: %Space{id: space_id}}, user_id) do
     Phoenix.PubSub.subscribe(Lex.PubSub, "membership:#{space_id}:#{user_id}")
   end
 

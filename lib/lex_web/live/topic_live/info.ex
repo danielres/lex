@@ -5,6 +5,7 @@ defmodule LexWeb.TopicLive.Info do
   alias Lex.Accounts.Membership
   alias LexWeb.Components.ResourceInfo
   alias LexWeb.Layouts
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.Router.Path
 
@@ -25,9 +26,12 @@ defmodule LexWeb.TopicLive.Info do
 
     socket =
       socket
-      |> Rename.clear()
-      |> assign(:live_action, live_action)
-      |> delegate_assign(%{author: author})
+      |> PageEditor.transition(fn socket ->
+        socket
+        |> Rename.clear()
+        |> assign(:live_action, live_action)
+        |> delegate_assign(%{author: author})
+      end)
 
     {:noreply, socket}
   end

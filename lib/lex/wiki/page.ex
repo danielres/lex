@@ -124,6 +124,8 @@ defmodule Lex.Wiki.Page do
     prefix "wiki"
 
     publish :create, "pages"
+    publish :create_topic_description, "pages"
+    publish :create_member_description, "pages"
     publish :rename, "pages"
     publish :destroy, "pages"
   end
