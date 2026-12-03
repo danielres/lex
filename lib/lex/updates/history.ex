@@ -20,6 +20,10 @@ defmodule Lex.Updates.History do
       end
 
       postgres do
+        custom_indexes do
+          index([:space_id, :version_inserted_at, :id])
+        end
+
         references do
           reference(:version_source, on_delete: :delete)
           reference(:actor_membership, on_delete: :nilify)
