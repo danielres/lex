@@ -39,6 +39,7 @@ defmodule LexWeb.Components.Drawer do
       ]}>
         <div class={[
           "h-full flex flex-col",
+          "z-50",
           @open? && "w-42",
           !@open? && "w-12",
           "max-sm:fixed",
