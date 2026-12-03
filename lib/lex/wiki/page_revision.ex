@@ -4,7 +4,7 @@ defmodule Lex.Wiki.PageRevision do
   require Ash.Query
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
-  alias Lex.Accounts.Membership.Checks.HasPrivilege
+  alias Lex.Wiki.Page.Access
   alias Lex.Validations.RelationshipInSpace
   alias Lex.Wiki.PageRevision.Changes.SetNumber
 
@@ -52,11 +52,13 @@ defmodule Lex.Wiki.PageRevision do
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      forbid_unless ActiveMember
+      authorize_if expr(is_nil(page.membership_id) or page.membership.status == :active)
+      authorize_if expr(page.membership.status == :disabled and page.space.owner_id == ^actor(:id))
     end
 
     policy action(:create) do
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      authorize_if Access
     end
   end
 

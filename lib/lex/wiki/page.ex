@@ -3,7 +3,10 @@ defmodule Lex.Wiki.Page do
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.HasPrivilege
+  alias Lex.Accounts.Membership
   alias Lex.Accounts.User
+  alias Lex.Topics.Topic
+  alias Lex.Validations.RelationshipInSpace
   alias Lex.Wiki.Page.Changes.SetNameAndSlug
   alias Lex.Wiki.PageSlug
   alias Lex.Wiki.PageName
@@ -30,6 +33,11 @@ defmodule Lex.Wiki.Page do
   postgres do
     table "pages"
     repo Lex.Repo
+
+    references do
+      reference :topic, on_delete: :delete
+      reference :membership, on_delete: :delete
+    end
   end
 
   code_interface do
@@ -42,18 +50,37 @@ defmodule Lex.Wiki.Page do
     defaults [:read, :destroy]
 
     read :list do
+      filter expr(is_nil(topic_id) and is_nil(membership_id))
       prepare build(load: [:author, :last_updated_at], sort: :name)
     end
 
     create :create do
       accept [:name]
+      require_attributes [:name]
 
       change relate_actor(:author)
       change SetNameAndSlug
     end
 
+    create :create_topic_description do
+      accept [:topic_id]
+      require_attributes [:topic_id]
+
+      change relate_actor(:author)
+      validate {RelationshipInSpace, relationship: :topic}
+    end
+
+    create :create_member_description do
+      accept [:membership_id]
+      require_attributes [:membership_id]
+
+      change relate_actor(:author)
+      validate {RelationshipInSpace, relationship: :membership}
+    end
+
     update :rename do
       accept [:name]
+      require_attributes [:name]
       require_atomic? false
 
       change SetNameAndSlug
@@ -62,10 +89,26 @@ defmodule Lex.Wiki.Page do
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      forbid_unless ActiveMember
+      authorize_if expr(is_nil(membership_id) or membership.status == :active)
+      authorize_if expr(membership.status == :disabled and space.owner_id == ^actor(:id))
     end
 
-    policy action([:create, :rename]) do
+    policy action(:create_topic_description) do
+      authorize_if {HasPrivilege, privilege: :edit_topics}
+    end
+
+    policy action(:create_member_description) do
+      forbid_unless ActiveMember
+      authorize_if Lex.Wiki.Page.Checks.CanCreateMemberDescription
+    end
+
+    policy action(:create) do
+      authorize_if {HasPrivilege, privilege: :edit_pages}
+    end
+
+    policy action([:rename, :destroy]) do
+      forbid_if expr(not is_nil(topic_id) or not is_nil(membership_id))
       authorize_if {HasPrivilege, privilege: :edit_pages}
     end
 
@@ -94,12 +137,10 @@ defmodule Lex.Wiki.Page do
     uuid_v7_primary_key :id
 
     attribute :name, :string do
-      allow_nil? false
       public? true
     end
 
     attribute :slug, Lex.Wiki.PageSlug do
-      allow_nil? false
       public? true
     end
 
@@ -108,6 +149,9 @@ defmodule Lex.Wiki.Page do
   end
 
   relationships do
+    belongs_to :topic, Topic, attribute_public?: true
+    belongs_to :membership, Membership, attribute_public?: true
+
     belongs_to :author, User do
       allow_nil? false
     end
@@ -132,10 +176,64 @@ defmodule Lex.Wiki.Page do
   end
 
   identities do
+    identity :unique_topic, [:topic_id]
+    identity :unique_membership, [:membership_id]
+
     identity :unique_slug, [:slug],
       eager_check?: true,
       field_names: [:name],
       message: "Not available"
+  end
+
+  def description(scope, %Topic{id: id}), do: find_description(scope, :topic_id, id)
+
+  def description(scope, %Membership{id: id}), do: find_description(scope, :membership_id, id)
+
+  def ensure_description(scope, %Topic{id: id}) do
+    scope |> ensure_description(:create_topic_description, :topic_id, id)
+  end
+
+  def ensure_description(scope, %Membership{id: id}) do
+    scope |> ensure_description(:create_member_description, :membership_id, id)
+  end
+
+  defp ensure_description(scope, action, field, id) do
+    case scope |> find_description(field, id) do
+      {:ok, nil} ->
+        __MODULE__
+        |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
+        |> Ash.create()
+        |> case do
+          {:ok, page} ->
+            {:ok, page}
+
+          {:error, error} ->
+            case scope |> find_description(field, id) do
+              {:ok, %{id: _} = page} ->
+                case Lex.Wiki.Page.Access.can_edit?(scope.user, page) do
+                  {:ok, true} -> {:ok, page}
+                  _ -> {:error, error}
+                end
+              _ -> {:error, error}
+            end
+        end
+
+      {:ok, page} ->
+        case Lex.Wiki.Page.Access.can_edit?(scope.user, page) do
+          {:ok, true} -> {:ok, page}
+          {:ok, false} -> {:error, :editing_not_permitted}
+          {:error, error} -> {:error, error}
+        end
+
+      {:error, error} ->
+        {:error, error}
+    end
+  end
+
+  defp find_description(scope, field, id) do
+    __MODULE__
+    |> Ash.Query.filter_input(%{field => id})
+    |> Ash.read_one(scope: scope)
   end
 
   def ensure(scope, name) do

@@ -57,12 +57,12 @@ defmodule LexWeb.PageLive.PageRepository do
     scope = socket.assigns.scope
 
     case Page.get(id, scope: scope) do
-      {:ok, page} ->
+      {:ok, %{topic_id: nil, membership_id: nil} = page} ->
         reference = scope |> page_reference(page)
 
         {:reply, %{ok: true, page: reference}, socket}
 
-      {:error, _error} ->
+      _result ->
         {:reply, %{ok: false}, socket}
     end
   end

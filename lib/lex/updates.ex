@@ -77,7 +77,7 @@ defmodule Lex.Updates do
   defp read_revisions(scope, cutoff) do
     revisions =
       PageRevision
-      |> Ash.Query.filter(inserted_at >= ^cutoff)
+      |> Ash.Query.filter(inserted_at >= ^cutoff and is_nil(page.topic_id) and is_nil(page.membership_id))
       |> Ash.Query.sort(inserted_at: :desc, id: :desc)
       |> Ash.Query.limit(@candidate_limit)
       |> Ash.Query.select([
