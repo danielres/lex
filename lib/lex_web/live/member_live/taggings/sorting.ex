@@ -20,12 +20,12 @@ defmodule LexWeb.MemberLive.Taggings.Sorting do
       {:ok, sorting} ->
         scope = socket.assigns.scope
         profile = socket.assigns.profile
-        {:ok, groups} = Tagging.present_for_target(profile, sorting, scope: scope)
+        {:ok, taggings} = scope |> Tagging.profile(profile, sorting)
 
         socket =
           socket
           |> delegate_assign(sorting)
-          |> update(:taggings, &Map.put(&1, :groups, groups))
+          |> update(:taggings, &Map.put(&1, :list, taggings))
           |> Sorting.persist(:member_taggings, sorting)
 
         {:noreply, socket}

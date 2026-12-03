@@ -7,8 +7,21 @@ defmodule Lex.Topics.Topic do
     otp_app: :lex,
     domain: Lex.Topics,
     data_layer: AshPostgres.DataLayer,
+    extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  paper_trail do
+    primary_key_type :uuid_v7
+    change_tracking_mode :full_diff
+    store_action_name? true
+    apply_can_read_policy? true
+    create_version_on_destroy? false
+    on_actions [:rename]
+    attributes_as_attributes [:space_id]
+    ignore_attributes [:inserted_at, :updated_at]
+    mixin {Lex.Updates.History, :version, []}
+  end
 
   postgres do
     table "topics"

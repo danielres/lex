@@ -7,8 +7,8 @@ defmodule Lex.Collaboration.Contributors do
     GenServer.start_link(__MODULE__, %{}, Keyword.put_new(options, :name, __MODULE__))
   end
 
-  def record(room, user_id) do
-    GenServer.call(__MODULE__, {:record, room, user_id})
+  def record(room, membership_id) do
+    GenServer.call(__MODULE__, {:record, room, membership_id})
   end
 
   def capture(rooms) do
@@ -25,25 +25,25 @@ defmodule Lex.Collaboration.Contributors do
   end
 
   @impl true
-  def handle_call({:record, room, user_id}, _from, state) do
+  def handle_call({:record, room, membership_id}, _from, state) do
     sequence = state.sequence + 1
 
     rooms =
-      Map.update(state.rooms, room, %{user_id => sequence}, fn contributors ->
-        Map.put(contributors, user_id, sequence)
+      Map.update(state.rooms, room, %{membership_id => sequence}, fn contributors ->
+        Map.put(contributors, membership_id, sequence)
       end)
 
     {:reply, :ok, %{state | rooms: rooms, sequence: sequence}}
   end
 
   def handle_call({:capture, rooms}, _from, state) do
-    contributor_ids =
+    contributor_membership_ids =
       rooms
       |> Enum.flat_map(fn room -> state.rooms |> Map.get(room, %{}) |> Map.keys() end)
       |> Enum.uniq()
 
     capture = %{
-      contributor_ids: contributor_ids,
+      contributor_membership_ids: contributor_membership_ids,
       rooms: rooms,
       sequence: state.sequence
     }
@@ -57,7 +57,7 @@ defmodule Lex.Collaboration.Contributors do
         contributors =
           tracked_rooms
           |> Map.get(room, %{})
-          |> Map.reject(fn {_user_id, contribution_sequence} ->
+          |> Map.reject(fn {_membership_id, contribution_sequence} ->
             contribution_sequence <= sequence
           end)
 

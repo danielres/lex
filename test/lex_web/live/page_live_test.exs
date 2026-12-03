@@ -565,16 +565,29 @@ defmodule LexWeb.PageLiveTest do
 
   test "shows who contributed to a revision", %{conn: conn, scope: scope} do
     page = scope |> Page.ensure!("Home")
-    contributor = create_user("Revision Contributor")
-    _revision = scope |> create_revision(page, "First version", [contributor.id])
+    contributor = create_user("Private Account Name")
+    contributor_scope = scope |> add_member(contributor, "Revision Contributor")
+    _revision = scope |> create_revision(page, "First version", [contributor_scope.membership.id])
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(
              view,
              "[data-testid='revision-contributors']",
              "Revision Contributor"
            )
+
+    refute render(view) =~ "Private Account Name"
+    assert {:ok, _former} = Membership.disable(scope, contributor_scope.membership)
+
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
+
+    assert has_element?(
+             view,
+             ~s([data-testid="revision-contributors"] a[href="/test-space/members/former/1"])
+           )
+
+    refute render(view) =~ "Revision Contributor"
   end
 
   test "does not open an out-of-range revision number", %{conn: conn, scope: scope} do
@@ -695,13 +708,13 @@ defmodule LexWeb.PageLiveTest do
     }
   end
 
-  defp create_revision(scope, page, text, contributor_ids \\ []) do
+  defp create_revision(scope, page, text, contributor_membership_ids \\ []) do
     assert {:ok, :saved} =
              scope
              |> PageRevision.record(
                page,
                %{
-                 contributor_ids: contributor_ids,
+                 contributor_membership_ids: contributor_membership_ids,
                  lexical_state: document_snapshot("main", text)["lexical_state"],
                  search_text: text
                },

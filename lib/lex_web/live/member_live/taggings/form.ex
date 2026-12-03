@@ -2,6 +2,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   use LexWeb, :live_view
   use LiveDelegate, path: [:taggings, :form]
 
+  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias LexWeb.Components.Combobox
@@ -11,7 +12,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
     topics = Topic |> Ash.read!(scope: scope)
     {options_json, suggested_values_json} = topics |> combobox_options()
     own_profile? = socket.assigns.taggings.own_profile?
-    dimensions = if own_profile?, do: socket.assigns.taggings.dimensions, else: []
+    dimensions = if own_profile?, do: Dimensions.all_for("membership"), else: []
 
     delegate_assign(socket, %{
       data: make_form(),

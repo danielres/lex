@@ -1,5 +1,5 @@
 defmodule Lex.Wiki do
-  use Ash.Domain, extensions: [AshAdmin.Domain]
+  use Ash.Domain, extensions: [AshPaperTrail.Domain, AshAdmin.Domain]
 
   admin do
     show? true
@@ -7,6 +7,7 @@ defmodule Lex.Wiki do
 
   resources do
     resource Lex.Wiki.Page
+    resource Lex.Wiki.Page.Version
     resource Lex.Wiki.PageDocument
     resource Lex.Wiki.PageRevision
     resource Lex.Wiki.PageRevisionContributor

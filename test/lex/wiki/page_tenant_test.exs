@@ -66,7 +66,7 @@ defmodule Lex.Wiki.PageTenantTest do
       PageRevisionContributor
       |> Ash.Changeset.for_create(
         :create,
-        %{page_revision_id: revision.id, user_id: first_scope.user.id},
+        %{page_revision_id: revision.id, membership_id: first_scope.membership.id},
         scope: first_scope
       )
       |> Ash.create!()
@@ -74,7 +74,7 @@ defmodule Lex.Wiki.PageTenantTest do
     assert {:ok, nil} =
              Ash.get(
                PageRevisionContributor,
-               %{page_revision_id: contributor.page_revision_id, user_id: contributor.user_id},
+               %{page_revision_id: contributor.page_revision_id, membership_id: contributor.membership_id},
                not_found_error?: false,
                scope: second_scope
              )
@@ -83,7 +83,7 @@ defmodule Lex.Wiki.PageTenantTest do
              PageRevisionContributor
              |> Ash.Changeset.for_create(
                :create,
-               %{page_revision_id: revision.id, user_id: second_scope.user.id},
+               %{page_revision_id: revision.id, membership_id: second_scope.membership.id},
                scope: second_scope
              )
              |> Ash.create()

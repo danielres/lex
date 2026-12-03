@@ -1,7 +1,10 @@
 defmodule Lex.Topics.Tagging do
   alias Lex.Accounts
+  alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Membership.Checks.ActiveMember
+  alias Lex.Accounts.Membership.Checks.ActorOwnsSpace
+  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging.Presenter
   alias Lex.Topics.Tagging.Validations.ValidDimensions
   alias Lex.Topics.Topic
@@ -31,6 +34,17 @@ defmodule Lex.Topics.Tagging do
 
     read :list do
       filter expr(exists(tagged_by_membership, true))
+    end
+
+    read :former_profile do
+      public? false
+
+      argument :membership_id, :uuid, allow_nil?: false
+
+      filter expr(
+        taggable_type == "membership" and taggable_id == ^arg(:membership_id) and
+          exists(tagged_membership, status != :active and not is_nil(slug))
+      )
     end
 
     create :create do
@@ -63,6 +77,10 @@ defmodule Lex.Topics.Tagging do
   policies do
     policy action_type(:read) do
       authorize_if ActiveMember
+    end
+
+    policy action(:former_profile) do
+      authorize_if ActorOwnsSpace
     end
 
     policy action(:create) do
@@ -141,19 +159,42 @@ defmodule Lex.Topics.Tagging do
 
   def for_target(target, opts) do
     scope = Keyword.fetch!(opts, :scope)
-    {taggable_type, taggable_id} = target_ref(target)
 
-    __MODULE__
-    |> Ash.Query.for_read(:list)
-    |> Ash.Query.filter(taggable_type == ^taggable_type and taggable_id == ^taggable_id)
+    target
+    |> target_query(scope)
     |> Ash.Query.load([:topic, :tagged_by_membership])
     |> Ash.read(scope: scope)
   end
 
-  def present_for_target(target, sorting, opts) do
-    with {:ok, taggings} <- for_target(target, opts) do
-      {:ok, Presenter.present(taggings, sorting)}
+  def profile(scope, %Membership{} = membership, sorting) do
+    query = membership |> profile_query(scope) |> Ash.Query.load(:topic)
+
+    with {:ok, taggings} <- Ash.read(query, scope: scope) do
+      author_ids = taggings |> Enum.map(& &1.tagged_by_membership_id) |> Enum.uniq()
+
+      {:ok,
+       %{
+         dimensions: Dimensions.all_for("membership"),
+         groups: taggings |> Presenter.present(sorting),
+         authors: scope |> MemberProfile.resolve_by_membership_ids(author_ids)
+       }}
     end
+  end
+
+  defp profile_query(%Membership{status: :active} = membership, scope) do
+    membership |> target_query(scope)
+  end
+
+  defp profile_query(%Membership{id: id}, scope) do
+    __MODULE__ |> Ash.Query.for_read(:former_profile, %{membership_id: id}, scope: scope)
+  end
+
+  defp target_query(target, scope) do
+    {taggable_type, taggable_id} = target_ref(target)
+
+    __MODULE__
+    |> Ash.Query.for_read(:list, %{}, scope: scope)
+    |> Ash.Query.filter(taggable_type == ^taggable_type and taggable_id == ^taggable_id)
   end
 
   def present_for_topic(%Topic{id: id}, sorting, opts) do

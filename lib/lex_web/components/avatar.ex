@@ -9,6 +9,10 @@ defmodule LexWeb.Components.Avatar do
   attr :class, :string, default: ""
   attr :size, :string, default: "md"
 
+  def render(%{for: %{former_number: number}} = assigns) when is_integer(number) do
+    assigns |> neutral()
+  end
+
   def render(assigns) do
     {display_name, hue} = assigns.for |> appearance()
     initials = display_name |> String.slice(0..1)
@@ -63,6 +67,17 @@ defmodule LexWeb.Components.Avatar do
         {render_slot(@inner_block)}
       </div>
     </div>
+    """
+  end
+
+  attr :class, :string, default: ""
+  attr :size, :string, default: "md"
+
+  def neutral(assigns) do
+    ~H"""
+    <.frame class={@class} size={@size} content_class="bg-base-100 text-base-content/60">
+      <.icon name="hero-user-solid" class="size-1/2" />
+    </.frame>
     """
   end
 

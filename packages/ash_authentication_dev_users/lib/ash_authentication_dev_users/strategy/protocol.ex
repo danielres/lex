@@ -1,5 +1,6 @@
 defimpl AshAuthentication.Strategy, for: AshAuthenticationDevUsers.Strategy do
-  alias Ash.{Changeset, PlugHelpers}
+  alias Ash.Changeset
+  alias Ash.PlugHelpers
   alias AshAuthentication.Errors.AuthenticationFailed
 
   import AshAuthentication.Plug.Helpers, only: [store_authentication_result: 2]

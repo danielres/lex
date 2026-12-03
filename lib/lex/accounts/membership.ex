@@ -15,8 +15,21 @@ defmodule Lex.Accounts.Membership do
     otp_app: :lex,
     domain: Lex.Accounts,
     data_layer: AshPostgres.DataLayer,
+    extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  paper_trail do
+    primary_key_type :uuid_v7
+    change_tracking_mode :full_diff
+    store_action_name? true
+    apply_can_read_policy? true
+    create_version_on_destroy? false
+    on_actions [:accept]
+    attributes_as_attributes [:space_id]
+    ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
+    mixin {Lex.Updates.History, :membership_version, []}
+  end
 
   postgres do
     table "memberships"
@@ -26,6 +39,10 @@ defmodule Lex.Accounts.Membership do
       reference :space, on_delete: :delete
       reference :user, on_delete: :delete
     end
+  end
+
+  code_interface do
+    define :get_active_by_slug, action: :active, get_by: [:slug]
   end
 
   actions do

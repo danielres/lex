@@ -27,7 +27,7 @@ defmodule Lex.Wiki.PageRevision do
     defaults [:read]
 
     create :create do
-      argument :contributor_ids, {:array, :uuid} do
+      argument :contributor_membership_ids, {:array, :uuid} do
         allow_nil? false
         default []
       end
@@ -41,8 +41,11 @@ defmodule Lex.Wiki.PageRevision do
       ]
 
       change SetNumber
-      change relate_actor(:saved_by)
-      change manage_relationship(:contributor_ids, :contributors, type: :append)
+      change {Lex.Changes.RelateActorMembership, attribute: :saved_by_membership_id}
+      change manage_relationship(:contributor_membership_ids, :contributors,
+               type: :append,
+               authorize?: false
+             )
       validate {RelationshipInSpace, relationship: :page}
     end
   end
@@ -104,7 +107,7 @@ defmodule Lex.Wiki.PageRevision do
   end
 
   relationships do
-    belongs_to :saved_by, Lex.Accounts.User do
+    belongs_to :saved_by_membership, Lex.Accounts.Membership do
       allow_nil? false
     end
 
@@ -117,10 +120,10 @@ defmodule Lex.Wiki.PageRevision do
       allow_nil? false
     end
 
-    many_to_many :contributors, Lex.Accounts.User do
+    many_to_many :contributors, Lex.Accounts.Membership do
       through Lex.Wiki.PageRevisionContributor
       source_attribute_on_join_resource :page_revision_id
-      destination_attribute_on_join_resource :user_id
+      destination_attribute_on_join_resource :membership_id
       sort display_name: :asc
     end
   end
@@ -132,7 +135,7 @@ defmodule Lex.Wiki.PageRevision do
   def list!(scope, page) do
     __MODULE__
     |> Ash.Query.filter(page_id == ^page.id)
-    |> Ash.Query.load([:saved_by, :contributors])
+    |> Ash.Query.load([:saved_by_membership, :contributors])
     |> Ash.Query.sort(number: :desc)
     |> Ash.read!(scope: scope)
   end
@@ -151,7 +154,6 @@ defmodule Lex.Wiki.PageRevision do
     revisions =
       query
       |> Ash.Query.filter(number in ^numbers)
-      |> Ash.Query.load([:saved_by, :contributors])
       |> Ash.read!(scope: scope)
 
     selected = Enum.find(revisions, &(&1.number == selected_number))
@@ -186,7 +188,7 @@ defmodule Lex.Wiki.PageRevision do
         restored_from_revision_id
       ) do
     content_hash = content_hash(lexical_state)
-    contributor_ids = Map.get(content, :contributor_ids, [])
+    contributor_membership_ids = Map.get(content, :contributor_membership_ids, [])
 
     with :ok <- scope |> validate_source(page, restored_from_revision_id),
          {:ok, latest_revision} <- scope |> latest(page) do
@@ -200,7 +202,7 @@ defmodule Lex.Wiki.PageRevision do
           search_text,
           content_hash,
           restored_from_revision_id,
-          contributor_ids
+          contributor_membership_ids
         )
         |> case do
           {:ok, _revision} -> {:ok, :saved}
@@ -247,13 +249,13 @@ defmodule Lex.Wiki.PageRevision do
          search_text,
          content_hash,
          restored_from_revision_id,
-         contributor_ids
+         contributor_membership_ids
        ) do
     __MODULE__
     |> Ash.Changeset.for_create(
       :create,
       %{
-        contributor_ids: contributor_ids,
+        contributor_membership_ids: contributor_membership_ids,
         content_hash: content_hash,
         lexical_state: lexical_state,
         page_id: page.id,

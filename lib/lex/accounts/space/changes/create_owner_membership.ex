@@ -16,6 +16,7 @@ defmodule Lex.Accounts.Space.Changes.CreateOwnerMembership do
         %{user_id: actor.id},
         actor: actor,
         authorize?: false,
+        context: %{ash_paper_trail_disabled?: true},
         tenant: space.id
       )
       |> Ash.create()

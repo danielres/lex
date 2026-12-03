@@ -6,6 +6,7 @@
     :ash_typescript,
     :ash_admin,
     :ash_postgres,
+    :ash_paper_trail,
     :ash_phoenix,
     :ash,
     :reactor,

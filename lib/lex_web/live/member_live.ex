@@ -10,8 +10,6 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  require Ash.Query
-
   delegate(:taggings, Taggings)
   delegate(:ui, UI)
 
@@ -19,7 +17,7 @@ defmodule LexWeb.MemberLive do
   def mount(params, session, socket) do
     scope = socket.assigns.scope
     slug = params["member_slug"]
-    result = find_profile(scope, slug)
+    result = slug |> Membership.get_active_by_slug(scope: scope)
 
     case result do
       {:ok, profile} ->
@@ -92,8 +90,7 @@ defmodule LexWeb.MemberLive do
         <Avatar.render size="xl" class="clickable" for={@profile} />
 
         <Taggings.render_list
-          dimensions={@taggings.dimensions}
-          groups={@taggings.groups}
+          taggings={@taggings.list}
           own_profile?={@taggings.own_profile?}
           scope={@scope}
         />
@@ -104,10 +101,4 @@ defmodule LexWeb.MemberLive do
     """
   end
 
-  defp find_profile(scope, slug) do
-    Membership
-    |> Ash.Query.for_read(:active)
-    |> Ash.Query.filter(space_id == ^scope.space.id and slug == ^slug)
-    |> Ash.read_one(not_found_error?: true, scope: scope)
-  end
 end

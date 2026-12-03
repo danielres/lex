@@ -34,11 +34,11 @@ defmodule Lex.Collaboration do
     end
   end
 
-  def record_update(room, user_id, message) do
+  def record_update(room, membership_id, message) do
     with {:ok, {:sync, {type, update}}} when type in [:sync_step2, :sync_update] <-
            Sync.message_decode(message),
          true <- update != @empty_update do
-      Contributors.record(room, user_id)
+      Contributors.record(room, membership_id)
     else
       _not_document_update -> :ok
     end
@@ -74,7 +74,7 @@ defmodule Lex.Collaboration do
                |> PageRevision.record(
                  page,
                  %{
-                   contributor_ids: contributions.contributor_ids,
+                   contributor_membership_ids: contributions.contributor_membership_ids,
                    lexical_state: main_snapshot.lexical_state,
                    search_text: search_text(snapshots)
                  },
