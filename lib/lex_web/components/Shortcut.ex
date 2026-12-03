@@ -25,6 +25,7 @@ defmodule LexWeb.Components.Shortcut do
     <div
       class={[
         "z-50",
+        "shortcut-tooltip",
         "sm:tooltip",
         "tooltip-accent",
         @direction_class,

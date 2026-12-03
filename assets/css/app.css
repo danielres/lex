@@ -204,3 +204,11 @@ html, body {
 }
 
 
+
+.shortcut-tooltip:not(.tooltip-open) {
+  &::before,
+  &::after,
+  & > .tooltip-content {
+    visibility: hidden;
+  }
+}
