@@ -2,8 +2,10 @@ defmodule LexWeb.PageLive.Revisions do
   use LexWeb, :live_view
   use LiveDelegate, path: [:revisions]
 
+  alias Lex.Accounts.MemberProfile
   alias Lex.Collaboration
   alias Lex.Wiki.PageRevision
+  alias Lex.Wiki.PageRevisionContributor
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Tooltip
   alias LexWeb.Router.Path
@@ -12,6 +14,7 @@ defmodule LexWeb.PageLive.Revisions do
 
   def on_mount(_params, _session, socket) do
     delegate_assign(socket, %{
+      contributors: [],
       latest_number: nil,
       previous_lexical_state: nil,
       requested_number: nil,
@@ -27,11 +30,22 @@ defmodule LexWeb.PageLive.Revisions do
     selection = scope |> PageRevision.selection!(page, requested_number)
 
     socket
+    |> delegate_assign(:contributors, contributors(scope, selection.selected))
     |> delegate_assign(:latest_number, selection.latest_number)
     |> delegate_assign(:previous_lexical_state, selection.previous_lexical_state)
     |> delegate_assign(:requested_number, requested_number)
     |> delegate_assign(:selected, selection.selected)
     |> delegate_assign(:selected_number, selection.selected_number)
+  end
+
+  defp contributors(_scope, nil), do: []
+
+  defp contributors(scope, revision) do
+    ids = PageRevisionContributor.membership_ids_by_revision(scope, [revision.id])
+    membership_ids = Map.get(ids, revision.id, [])
+    identities = MemberProfile.resolve_by_membership_ids(scope, membership_ids)
+
+    Enum.flat_map(membership_ids, &List.wrap(identities[&1]))
   end
 
   def commit_restore_event, do: delegate_event("commit_restore")
@@ -165,17 +179,19 @@ defmodule LexWeb.PageLive.Revisions do
     >
       <div class="grid grow gap-0">
         <div
-          :if={@revisions.selected.contributors != []}
+          :if={@revisions.contributors != []}
           class="flex items-center gap-3"
           data-testid="revision-contributors"
         >
           <div class="flex flex-wrap gap-2">
             <Tooltip.render
-              :for={contributor <- @revisions.selected.contributors}
+              :for={contributor <- @revisions.contributors}
               alignment="start"
             >
-              <Avatar.render for={contributor} />
-              <:tooltip>{contributor.display_name}</:tooltip>
+              <.link navigate={Path.to(@scope, contributor)} aria-label={MemberProfile.label(contributor)}>
+                <Avatar.render for={contributor} />
+              </.link>
+              <:tooltip>{MemberProfile.label(contributor)}</:tooltip>
             </Tooltip.render>
           </div>
         </div>

@@ -8,6 +8,7 @@ defmodule Lex.Accounts do
   end
 
   resources do
+    resource Lex.Accounts.FormerMember
     resource Lex.Accounts.Membership
     resource Lex.Accounts.Membership.Version
     resource Lex.Accounts.Space

@@ -3,7 +3,9 @@ defmodule Lex.Updates do
 
   alias Lex.Accounts.Membership
   alias Lex.Topics.Topic
-  alias Lex.Wiki.{Page, PageRevision}
+  alias Lex.Wiki.Page
+  alias Lex.Wiki.PageRevision
+  alias Lex.Wiki.PageRevisionContributor
 
   @sources [
     {Page.Version, %{create: :created, rename: :renamed}},
@@ -27,7 +29,7 @@ defmodule Lex.Updates do
     |> Enum.reject(&(&1.kind == :renamed and &1.before == &1.after))
     |> Enum.sort_by(&order/1, :desc)
     |> Enum.take(20)
-    |> load_actor_names(scope)
+    |> Enum.map(&Map.put(&1, :credited_membership_ids, credited_membership_ids(&1)))
   end
 
   defp read_versions({resource, actions}, scope, cutoff) do
@@ -55,7 +57,7 @@ defmodule Lex.Updates do
               version.id,
               kind,
               version.version_source,
-              version.actor_id,
+              version.actor_membership_id,
               version.version_inserted_at,
               before: change["from"],
               after: change["to"]
@@ -69,17 +71,23 @@ defmodule Lex.Updates do
   defp version_source_load(_resource), do: [:version_source]
 
   defp read_revisions(scope, cutoff) do
-    PageRevision
-    |> Ash.Query.filter(inserted_at >= ^cutoff)
-    |> Ash.Query.select([
-      :page_id,
-      :saved_by_id,
-      :inserted_at,
-      :number,
-      :restored_from_revision_id
-    ])
-    |> Ash.Query.load(:page)
-    |> Ash.read!(scope: scope)
+    revisions =
+      PageRevision
+      |> Ash.Query.filter(inserted_at >= ^cutoff)
+      |> Ash.Query.select([
+        :page_id,
+        :saved_by_membership_id,
+        :inserted_at,
+        :number,
+        :restored_from_revision_id
+      ])
+      |> Ash.Query.load(:page)
+      |> Ash.read!(scope: scope)
+
+    contributor_membership_ids =
+      PageRevisionContributor.membership_ids_by_revision(scope, Enum.map(revisions, & &1.id))
+
+    revisions
     |> Enum.flat_map(fn
       %{page: nil} ->
         []
@@ -88,19 +96,21 @@ defmodule Lex.Updates do
         kind = if revision.restored_from_revision_id, do: :restored, else: :updated
 
         [
-          entry(revision.id, kind, revision.page, revision.saved_by_id, revision.inserted_at,
-            revision: revision.number
+          entry(revision.id, kind, revision.page, revision.saved_by_membership_id, revision.inserted_at,
+            revision: revision.number,
+            contributor_membership_ids: Map.get(contributor_membership_ids, revision.id, [])
           )
         ]
     end)
   end
 
-  defp entry(id, kind, target, actor_id, at, details) do
+  defp entry(id, kind, target, actor_membership_id, at, details) do
     %{
       id: id,
       kind: kind,
       target: target,
-      actor_id: actor_id,
+      actor_membership_id: actor_membership_id,
+      contributor_membership_ids: details[:contributor_membership_ids] || [],
       started_at: at,
       at: at,
       before: details[:before],
@@ -113,16 +123,24 @@ defmodule Lex.Updates do
 
   defp group(entry, [previous | rest] = entries) do
     same_burst? =
-      entry.actor_id != nil and entry.actor_id == previous.actor_id and
+      entry.actor_membership_id != nil and entry.actor_membership_id == previous.actor_membership_id and
         DateTime.diff(entry.at, previous.started_at, :microsecond) <= 600_000_000
 
     cond do
       same_burst? and previous.kind == :created and entry.kind == :updated and
-          entry.revision == 1 ->
+        entry.revision == 1 and Enum.all?(entry.contributor_membership_ids, &(&1 == entry.actor_membership_id)) ->
         [%{previous | at: entry.at} | rest]
 
       same_burst? and entry.kind == previous.kind and entry.kind in [:renamed, :updated] ->
-        [%{previous | at: entry.at, after: entry.after, revision: entry.revision} | rest]
+        grouped = %{
+          previous
+          | at: entry.at,
+            after: entry.after,
+            revision: entry.revision,
+            contributor_membership_ids: Enum.uniq(previous.contributor_membership_ids ++ entry.contributor_membership_ids)
+        }
+
+        [grouped | rest]
 
       true ->
         [entry | entries]
@@ -131,18 +149,9 @@ defmodule Lex.Updates do
 
   defp group(entry, []), do: [entry]
 
-  defp load_actor_names([], _scope), do: []
+  defp credited_membership_ids(%{kind: :joined, target: %Membership{id: id}}),
+    do: [id]
 
-  defp load_actor_names(entries, scope) do
-    actor_ids = entries |> Enum.map(& &1.actor_id) |> Enum.reject(&is_nil/1) |> Enum.uniq()
-
-    names =
-      Membership
-      |> Ash.Query.filter(status == :active and user_id in ^actor_ids)
-      |> Ash.Query.select([:user_id, :display_name])
-      |> Ash.read!(scope: scope)
-      |> Map.new(&{&1.user_id, &1.display_name})
-
-    Enum.map(entries, &Map.put(&1, :actor_name, names[&1.actor_id] || "A member"))
-  end
+  defp credited_membership_ids(%{kind: :updated, contributor_membership_ids: [_ | _] = ids}), do: ids
+  defp credited_membership_ids(entry), do: List.wrap(entry.actor_membership_id)
 end

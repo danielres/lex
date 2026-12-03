@@ -66,12 +66,14 @@ defmodule LexWeb.CollaborationChannel do
 
   def handle_in("yjs", message, socket) when is_binary(message) do
     with {:ok, socket} <- refresh_scope(socket) do
-      if Access.can?(socket.assigns.scope, :edit_pages) or
+      scope = socket.assigns.scope
+
+      if scope |> Access.can?(:edit_pages) or
            !Collaboration.document_update?(message) do
-        user = socket.assigns.scope.user
+        membership = socket.assigns.scope.membership
 
         :ok = SharedDoc.send_yjs_message(socket.assigns.shared_doc, message)
-        :ok = Collaboration.record_update(socket.assigns.room, user.id, message)
+        :ok = Collaboration.record_update(socket.assigns.room, membership.id, message)
 
         {:noreply, socket}
       else

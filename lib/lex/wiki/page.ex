@@ -24,7 +24,6 @@ defmodule Lex.Wiki.Page do
     on_actions [:rename]
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at]
-    belongs_to_actor :actor, Lex.Accounts.User, domain: Lex.Accounts
     mixin {Lex.Updates.History, :version, []}
   end
 

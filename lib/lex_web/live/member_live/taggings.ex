@@ -3,15 +3,12 @@ defmodule LexWeb.MemberLive.Taggings do
   use LiveDelegate, path: [:taggings]
 
   alias Lex.Scope
-  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
-  alias Lex.Topics.Topic
   alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
-  alias LexWeb.Live.Tagging.Components
+  alias LexWeb.Live.Tagging.ProfileTaggings
   alias LexWeb.MemberLive.Taggings.Form
   alias LexWeb.MemberLive.Taggings.Sorting
-  alias LexWeb.Router.Path
 
   delegate(:form, Form)
   delegate(:sorting, Sorting)
@@ -23,7 +20,6 @@ defmodule LexWeb.MemberLive.Taggings do
     socket
     |> subscribe(profile)
     |> delegate_assign(%{
-      dimensions: Dimensions.all_for("membership"),
       own_profile?: own_profile?
     })
     |> delegate_mount(params, session)
@@ -42,9 +38,9 @@ defmodule LexWeb.MemberLive.Taggings do
     profile = socket.assigns.profile
     scope = socket.assigns.scope
     sorting = socket.assigns.taggings.sorting
-    {:ok, groups} = Tagging.present_for_target(profile, sorting, scope: scope)
+    {:ok, taggings} = scope |> Tagging.profile(profile, sorting)
 
-    socket |> delegate_assign(:groups, groups)
+    socket |> delegate_assign(:list, taggings)
   end
 
   @impl true
@@ -120,78 +116,41 @@ defmodule LexWeb.MemberLive.Taggings do
     """
   end
 
-  attr(:dimensions, :list, required: true)
-  attr(:groups, :list, required: true)
+  attr(:taggings, :map, required: true)
   attr(:own_profile?, :boolean, required: true)
   attr(:scope, Scope, required: true)
 
   def render_list(assigns) do
     ~H"""
-    <Components.cards>
-      <%!-- <p :if={@groups == []} class="opacity-60">No topics assigned yet</p> --%>
-
-      <Components.card :for={group <- @groups} id={"profile-topic-#{group.topic.id}"}>
-        <:title>
-          <.link class="clickable" navigate={Path.to(@scope, group.topic)}>
-            {group.topic.name}
-          </.link>
-        </:title>
-
-        <:action_buttons>
-          <.button_edit
-            :if={group.self_assessment && Ash.can?({group.self_assessment, :update}, @scope)}
-            phx-click={delegate_event("form:edit")}
-            phx-value-id={group.self_assessment.id}
-            aria-label={"Edit #{group.topic.name} assessment"}
-          />
-
-          <.button_edit
-            :if={@own_profile? && is_nil(group.self_assessment)}
-            phx-click={delegate_event("form:new")}
-            phx-value-topic-id={group.topic.id}
-            aria-label={"Add #{group.topic.name} assessment"}
-          />
-        </:action_buttons>
-
-        <Components.assessment
-          :if={group.self_assessment}
-          dimensions={@dimensions}
-          levels={group.self_assessment.dimensions}
-          text={group.self_assessment.text}
+    <ProfileTaggings.render taggings={@taggings} scope={@scope}>
+      <:assessment_actions :let={group}>
+        <.button_edit
+          :if={group.self_assessment && Ash.can?({group.self_assessment, :update}, @scope)}
+          phx-click={delegate_event("form:edit")}
+          phx-value-id={group.self_assessment.id}
+          aria-label={"Edit #{group.topic.name} assessment"}
         />
 
-        <Components.endorsements :if={group.endorsements != []}>
-          <.endorsement
-            :for={endorsement <- group.endorsements}
-            endorsement={endorsement}
-            scope={@scope}
-            topic={group.topic}
-          />
-        </Components.endorsements>
-      </Components.card>
-    </Components.cards>
-    """
-  end
-
-  attr(:endorsement, Tagging, required: true)
-  attr(:topic, Topic, required: true)
-  attr(:scope, Scope, required: true)
-
-  defp endorsement(assigns) do
-    ~H"""
-    <Components.endorsement endorsement={@endorsement} scope={@scope}>
-      <:action_buttons>
         <.button_edit
-          :if={Ash.can?({@endorsement, :update}, @scope)}
+          :if={@own_profile? && is_nil(group.self_assessment)}
+          phx-click={delegate_event("form:new")}
+          phx-value-topic-id={group.topic.id}
+          aria-label={"Add #{group.topic.name} assessment"}
+        />
+      </:assessment_actions>
+
+      <:endorsement_actions :let={entry}>
+        <.button_edit
+          :if={Ash.can?({entry.endorsement, :update}, @scope)}
           phx-click={delegate_event("form:edit")}
-          phx-value-id={@endorsement.id}
-          aria-label={"Edit #{@topic.name} endorsement"}
+          phx-value-id={entry.endorsement.id}
+          aria-label={"Edit #{entry.topic.name} endorsement"}
         />
 
         <button
           :if={
-            Ash.can?({@endorsement, :destroy}, @scope) &&
-              !Ash.can?({@endorsement, :update}, @scope)
+            Ash.can?({entry.endorsement, :destroy}, @scope) &&
+              !Ash.can?({entry.endorsement, :update}, @scope)
           }
           type="button"
           class={[
@@ -200,14 +159,14 @@ defmodule LexWeb.MemberLive.Taggings do
             "ml-auto"
           ]}
           phx-click={delegate_event("remove")}
-          phx-value-id={@endorsement.id}
+          phx-value-id={entry.endorsement.id}
           data-confirm={~s(Remove this endorsement from your profile?)}
-          aria-label={"Remove #{@topic.name} endorsement"}
+          aria-label={"Remove #{entry.topic.name} endorsement"}
         >
           <.icon name="hero-x-mark" class="size-4" />
         </button>
-      </:action_buttons>
-    </Components.endorsement>
+      </:endorsement_actions>
+    </ProfileTaggings.render>
     """
   end
 

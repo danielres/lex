@@ -432,18 +432,18 @@ defmodule LexWeb.CollaborationChannelTest do
     assert {:ok, %{revision: :saved}} = scope |> Collaboration.save(page, documents)
 
     [revision] = scope |> PageRevision.list!(page)
-    contributor_ids = Enum.map(revision.contributors, & &1.id)
+    contributor_membership_ids = Enum.map(revision.contributors, & &1.id)
 
-    assert revision.saved_by.id == scope.user.id
-    assert Enum.sort(contributor_ids) == Enum.sort([main_editor.id, caption_editor.id])
-    assert Contributors.capture([main_room, caption_room]).contributor_ids == []
+    assert revision.saved_by_membership.id == scope.membership.id
+    assert Enum.sort(contributor_membership_ids) == Enum.sort([main_editor_scope.membership.id, caption_editor_scope.membership.id])
+    assert Contributors.capture([main_room, caption_room]).contributor_membership_ids == []
 
-    :ok = Contributors.record(main_room, main_editor.id)
+    :ok = Contributors.record(main_room, main_editor_scope.membership.id)
 
     assert {:ok, %{revision: :unchanged}} =
              scope |> Collaboration.save(page, documents)
 
-    assert Contributors.capture([main_room]).contributor_ids == []
+    assert Contributors.capture([main_room]).contributor_membership_ids == []
 
     close_channel(saver_socket)
     close_channel(main_socket)

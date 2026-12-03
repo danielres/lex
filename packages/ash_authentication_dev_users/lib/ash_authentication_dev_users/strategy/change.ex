@@ -3,8 +3,11 @@ defmodule AshAuthenticationDevUsers.Strategy.Change do
 
   use Ash.Resource.Change
 
-  alias Ash.{Changeset, Resource}
-  alias AshAuthentication.{Errors.AuthenticationFailed, Info, Jwt}
+  alias Ash.Changeset
+  alias Ash.Resource
+  alias AshAuthentication.Errors.AuthenticationFailed
+  alias AshAuthentication.Info
+  alias AshAuthentication.Jwt
   alias AshAuthenticationDevUsers, as: DevUsers
 
   @impl true

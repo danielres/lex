@@ -1,6 +1,7 @@
 defmodule Lex.Wiki.PageRevisionTest do
   use Lex.DataCase
 
+  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageRevision
 
@@ -49,14 +50,17 @@ defmodule Lex.Wiki.PageRevisionTest do
 
   test "records the saving user and distinct contributors", %{scope: scope} do
     page = scope |> Page.ensure!("Home")
-    contributor = create_user("Contributor")
+    user = create_user("Contributor")
+    {:ok, invitation} = scope |> Membership.invite(user.id)
+    contributor_scope = %{scope | user: user, membership: invitation}
+    {:ok, contributor} = contributor_scope |> Membership.accept(invitation, "Contributor")
 
     assert {:ok, :saved} =
              scope
              |> PageRevision.record(
                page,
                %{
-                 contributor_ids: [contributor.id],
+                 contributor_membership_ids: [contributor.id],
                  lexical_state: lexical_state("Collaborative version"),
                  search_text: "Collaborative version"
                },
@@ -65,7 +69,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     [revision] = scope |> PageRevision.list!(page)
 
-    assert revision.saved_by.id == scope.user.id
+    assert revision.saved_by_membership.id == scope.membership.id
     assert Enum.map(revision.contributors, & &1.id) == [contributor.id]
   end
 

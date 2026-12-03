@@ -1,6 +1,7 @@
 defmodule LexWeb.Live.Tagging.Components do
   use LexWeb, :html
 
+  alias Lex.Accounts.MemberProfile
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Avatar
   alias LexWeb.Live.Components
@@ -64,8 +65,12 @@ defmodule LexWeb.Live.Tagging.Components do
   slot :action_buttons
   attr :endorsement, :map, required: true
   attr :scope, :map, required: true
+  attr :author, :map
+  attr :dimensions, :list, default: []
 
   def endorsement(assigns) do
+    assigns = assigns |> assign_new(:author, fn -> assigns.endorsement.tagged_by_membership end)
+
     ~H"""
     <div class={
       [
@@ -74,26 +79,31 @@ defmodule LexWeb.Live.Tagging.Components do
         "border-t border-base-content/20 pt-3"
       ]
     }>
-      <.link class="clickable" navigate={Path.to(@scope, @endorsement.tagged_by_membership)}>
-        <Avatar.render
-          class="clickable"
-          for={@endorsement.tagged_by_membership}
-        />
+      <.link :if={@author} class="clickable" navigate={Path.to(@scope, @author)}>
+        <Avatar.render class="clickable" for={@author} />
       </.link>
+      <Avatar.neutral :if={!@author} />
 
       <div class="grow">
         <div class="text-xs flex">
           <.link
+            :if={@author}
             class="clickable"
-            navigate={Path.to(@scope, @endorsement.tagged_by_membership)}
+            navigate={Path.to(@scope, @author)}
           >
-            {@endorsement.tagged_by_membership.display_name}
+            {@author |> MemberProfile.label()}
           </.link>
+          <span :if={!@author}>A member</span>
 
           <div class="ml-auto">{render_slot(@action_buttons)}</div>
         </div>
 
-        <div class="">
+        <.assessment
+          :if={Enum.any?(@dimensions, &(Map.get(@endorsement.dimensions, &1.key, 0) > 0))}
+          dimensions={@dimensions}
+          levels={@endorsement.dimensions}
+        />
+        <div>
           <Components.text_preview
             :if={@endorsement.text}
             class="text-sm text-base-content/50"

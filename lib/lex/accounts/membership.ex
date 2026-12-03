@@ -28,7 +28,6 @@ defmodule Lex.Accounts.Membership do
     on_actions [:accept]
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
-    belongs_to_actor :actor, Lex.Accounts.User, domain: Lex.Accounts
     mixin {Lex.Updates.History, :membership_version, []}
   end
 
@@ -40,6 +39,10 @@ defmodule Lex.Accounts.Membership do
       reference :space, on_delete: :delete
       reference :user, on_delete: :delete
     end
+  end
+
+  code_interface do
+    define :get_active_by_slug, action: :active, get_by: [:slug]
   end
 
   actions do

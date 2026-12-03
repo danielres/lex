@@ -4,7 +4,8 @@ defmodule Lex.UpdatesTest do
   alias Lex.Accounts.Membership
   alias Lex.Topics.Topic
   alias Lex.Updates
-  alias Lex.Wiki.{Page, PageRevision}
+  alias Lex.Wiki.Page
+  alias Lex.Wiki.PageRevision
 
   test "groups renames and keeps wiki creation separate from later revisions" do
     scope = create_scope()
@@ -30,7 +31,9 @@ defmodule Lex.UpdatesTest do
 
     entries = Updates.recent(scope)
 
-    assert [%{before: "First", after: "Third"}] =
+    membership_id = scope.membership.id
+
+    assert [%{before: "First", after: "Third", credited_membership_ids: [^membership_id]}] =
              Enum.filter(entries, &(&1.target.id == topic.id and &1.kind == :renamed))
 
     assert [%{kind: :renamed}, %{kind: :updated, revision: 2}, %{kind: :created}] =

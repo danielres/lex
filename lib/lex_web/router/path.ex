@@ -20,6 +20,10 @@ defmodule LexWeb.Router.Path do
     member(scope, presence.membership_slug)
   end
 
+  def to(%Scope{} = scope, %{former_number: number}) when is_integer(number) do
+    ~p"/#{scope.space.slug}/members/former/#{number}"
+  end
+
   def to(%Scope{} = scope, %Topic{} = topic) do
     ~p"/#{scope.space.slug}/topics/#{topic.slug}"
   end

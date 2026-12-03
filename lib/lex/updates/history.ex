@@ -11,9 +11,18 @@ defmodule Lex.Updates.History do
 
   def version do
     quote do
+      relationships do
+        belongs_to :actor_membership, Lex.Accounts.Membership
+      end
+
+      changes do
+        change {Lex.Changes.RelateActorMembership, attribute: :actor_membership_id}, on: [:create]
+      end
+
       postgres do
         references do
           reference(:version_source, on_delete: :delete)
+          reference(:actor_membership, on_delete: :nilify)
         end
       end
     end

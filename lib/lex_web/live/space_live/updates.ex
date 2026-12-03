@@ -2,6 +2,7 @@ defmodule LexWeb.SpaceLive.Updates do
   use LexWeb, :live_view
   use LiveDelegate, path: [:updates]
 
+  alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
   alias Lex.Updates
   alias LexWeb.Router.Path
@@ -10,6 +11,15 @@ defmodule LexWeb.SpaceLive.Updates do
   def on_mount(_params, _session, socket) do
     scope = socket.assigns.scope
     updates = scope |> Updates.recent()
+    membership_ids = updates |> Enum.flat_map(& &1.credited_membership_ids) |> Enum.uniq()
+    identities = scope |> MemberProfile.resolve_by_membership_ids(membership_ids)
+
+    updates =
+      Enum.map(updates, fn entry ->
+        actors = Enum.flat_map(entry.credited_membership_ids, &List.wrap(identities[&1]))
+        Map.put(entry, :actors, actors)
+      end)
+
     socket |> delegate_assign(updates)
   end
 
@@ -47,12 +57,12 @@ defmodule LexWeb.SpaceLive.Updates do
       <div>
         <%= case @entry.kind do %>
           <% :joined -> %>
-            <.target path={@path} label={@label} /> joined the space
+            <.actors identities={@entry.actors} scope={@scope} /> joined the space
           <% :renamed -> %>
-            <strong>{@entry.actor_name}</strong>
+            <.actors identities={@entry.actors} scope={@scope} />
             renamed {@entry.before} to <.target path={@path} label={@entry.after} />
           <% kind -> %>
-            <strong>{@entry.actor_name}</strong> {verb(kind)}
+            <.actors identities={@entry.actors} scope={@scope} /> {verb(kind)}
             <.target path={@path} label={@label} />
         <% end %>
       </div>
@@ -63,6 +73,26 @@ defmodule LexWeb.SpaceLive.Updates do
 
     """
   end
+
+  attr :identities, :list, required: true
+  attr :scope, :map, required: true
+
+  defp actors(assigns) do
+    ~H"""
+    <strong :if={@identities == []}>A member</strong>
+    <strong :if={@identities != []}>
+      <% count = length(@identities) %>
+      <%= for {identity, index} <- Enum.with_index(@identities) do %>{actor_separator(index, count)}<.link
+          navigate={Path.to(@scope, identity)}
+          class="clickable"
+        >{MemberProfile.label(identity)}</.link><% end %>
+    </strong>
+    """
+  end
+
+  defp actor_separator(0, _count), do: ""
+  defp actor_separator(index, count) when index == count - 1, do: " and "
+  defp actor_separator(_index, _count), do: ", "
 
   attr :path, :string, default: nil
   attr :label, :string, required: true
