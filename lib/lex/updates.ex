@@ -7,6 +7,8 @@ defmodule Lex.Updates do
   alias Lex.Wiki.PageRevision
   alias Lex.Wiki.PageRevisionContributor
 
+  @candidate_limit 100
+
   @sources [
     {Page.Version, %{create: :created, rename: :renamed}},
     {Topic.Version, %{create: :created, rename: :renamed}},
@@ -37,6 +39,8 @@ defmodule Lex.Updates do
 
     resource
     |> Ash.Query.filter(version_inserted_at >= ^cutoff and version_action_name in ^names)
+    |> Ash.Query.sort(version_inserted_at: :desc, id: :desc)
+    |> Ash.Query.limit(@candidate_limit)
     |> Ash.Query.load(version_source_load(resource))
     |> Ash.read!(scope: scope)
     |> Enum.flat_map(fn
@@ -74,6 +78,8 @@ defmodule Lex.Updates do
     revisions =
       PageRevision
       |> Ash.Query.filter(inserted_at >= ^cutoff)
+      |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+      |> Ash.Query.limit(@candidate_limit)
       |> Ash.Query.select([
         :page_id,
         :saved_by_membership_id,
