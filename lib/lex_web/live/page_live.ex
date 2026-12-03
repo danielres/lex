@@ -6,6 +6,7 @@ defmodule LexWeb.PageLive do
   alias Lex.Wiki
   alias Lex.Wiki.Page
   alias LexWeb.Components.Shortcut
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Editing
@@ -98,11 +99,17 @@ defmodule LexWeb.PageLive do
               />
             </div>
             <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
-            <Revisions.render_dialog :if={@live_action == :revisions} {assigns} />
+
+            <Revisions.render_dialog
+              :if={@live_action == :revisions}
+              page={@page}
+              revisions={@revisions}
+              scope={@scope}
+            />
           </:dialog>
 
           <:toolbar>
-            <div id={toolbar_id(@page)} phx-update="ignore" />
+            <PageEditor.toolbar_target page={@page} />
           </:toolbar>
         </Layouts.page_head>
       </:page_head>
@@ -121,7 +128,7 @@ defmodule LexWeb.PageLive do
           id="current-page-editor"
           inert={@live_action == :revisions}
         >
-          <.editor
+          <PageEditor.render
             editable?={can?(@scope, :edit_pages) && @live_action == :editing && !@editing.saving?}
             page={@page}
             page_repository={@page_repository}
@@ -134,7 +141,7 @@ defmodule LexWeb.PageLive do
           class="w-full min-w-0"
           id="page-revisions"
         >
-          <.revision
+          <PageEditor.render_revision
             page={@page}
             page_repository={@page_repository}
             revisions={@revisions}
@@ -145,63 +152,6 @@ defmodule LexWeb.PageLive do
     </Layouts.app>
     """
   end
-
-  attr :page, Lex.Wiki.Page, required: true
-  attr :page_repository, :map, required: true
-  attr :revisions, :map, required: true
-  attr :scope, Lex.Scope, required: true
-
-  defp revision(assigns) do
-    ~H"""
-    <Revisions.render
-      data-save-page-event={PageRepository.save_event()}
-      data-load-page-content-event={PageRepository.load_content_event()}
-      data-page-id={@page.id}
-      data-pages={PageRepository.encode(@page_repository, @scope)}
-      data-resolve-page-event={PageRepository.resolve_event()}
-      data-space-id={@scope.space.id}
-      page={@page}
-      revisions={@revisions}
-      scope={@scope}
-      page_repository={@page_repository}
-    />
-    """
-  end
-
-  attr :editable?, :boolean, required: true
-  attr :page, Lex.Wiki.Page, required: true
-  attr :page_repository, :map, required: true
-  attr :scope, Lex.Scope, required: true
-
-  defp editor(assigns) do
-    ~H"""
-    <div
-      class="lexical-editor"
-      data-testid="page-editor"
-      data-save-event={Editing.save_event()}
-      data-collaborator-display-name={@scope.user.display_name}
-      data-collaborator-hue={@scope.user.hue}
-      data-document-id={@page.id}
-      data-toolbar-target-id={toolbar_id(@page)}
-      data-editable={@editable? |> to_string()}
-      data-save-page-event={PageRepository.save_event()}
-      data-ensure-page-event={PageRepository.ensure_event()}
-      data-load-page-content-event={PageRepository.load_content_event()}
-      data-pages={PageRepository.encode(@page_repository, @scope)}
-      data-resolve-page-event={PageRepository.resolve_event()}
-      data-restore-commit-event={Revisions.commit_restore_event()}
-      data-restore-preserve-event={Revisions.preserve_event()}
-      data-restore-request-event={Revisions.restore_request_event()}
-      data-save-request-event={Editing.save_request_event()}
-      data-space-id={@scope.space.id}
-      id={"lexical-editor-#{@page.id}"}
-      phx-hook="LexicalEditor"
-      phx-update="ignore"
-    />
-    """
-  end
-
-  defp toolbar_id(page), do: "lexical-toolbar-#{page.id}"
 
   attr :editing, :map, required: true
   attr :live_action, :atom, required: true
