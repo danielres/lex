@@ -5,7 +5,6 @@ defmodule LexWeb.TopicLive do
   alias Lex.Topics
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
-  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
@@ -29,6 +28,7 @@ defmodule LexWeb.TopicLive do
   @impl true
   def mount(params, session, socket) do
     if connected?(socket), do: Lex.Wiki.subscribe()
+
     socket =
       socket
       |> delegate_mount(params, session)
@@ -170,6 +170,9 @@ defmodule LexWeb.TopicLive do
 
   @impl true
   def render(assigns) do
+    can_edit? = Topic.can_edit_page?(assigns.scope, assigns.topic)
+    assigns = assigns |> assign(:can_edit?, can_edit?)
+
     ~H"""
     <Layouts.app
       active="topics"
@@ -180,6 +183,7 @@ defmodule LexWeb.TopicLive do
     >
       <:page_head>
         <Layouts.page_head
+          collapse?={@live_action == :editing}
           toolbar?={@live_action == :editing}
           close_event={@live_action not in [:show, :editing] && "close_dialog"}
           dialog?={@live_action not in [:show, :editing]}
@@ -201,11 +205,9 @@ defmodule LexWeb.TopicLive do
 
           <:actions>
             <.action_buttons
+              can_edit?={@can_edit?}
               editing={@editing}
-              topic={@topic}
-              scope={@scope}
               live_action={@live_action}
-              sortable?={@taggings.status == :ready}
             />
           </:actions>
 
@@ -232,7 +234,7 @@ defmodule LexWeb.TopicLive do
         <div class="space-y-4 min-w-0 grow">
           <PageEditor.render
             :if={@live_action == :editing || @has_description?}
-            editable?={@live_action == :editing && !@editing.saving?}
+            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
             page={@page}
             page_repository={@page_repository}
             scope={@scope}
@@ -268,13 +270,11 @@ defmodule LexWeb.TopicLive do
     |> Ash.read_one(not_found_error?: true, scope: scope)
   end
 
+  attr :can_edit?, :boolean, required: true
   attr :editing, :map, required: true
-  attr :scope, Lex.Scope, required: true
-  attr :topic, Topic, required: true
-  attr :sortable?, :boolean, required: true
   attr :live_action, :atom, required: true
 
-  def action_buttons(assigns) do
+  defp action_buttons(assigns) do
     ~H"""
     <Layouts.action_button
       active?={@live_action == :sort_taggings}
@@ -285,19 +285,17 @@ defmodule LexWeb.TopicLive do
 
     <Info.button_toggle active?={@live_action == :info || @live_action == :rename} />
 
-    <Shortcut.render key="e" direction="bottom">
-      <PageEditor.edit_button
-        :if={Topic.can_edit_page?(@scope, @topic)}
-        active?={@live_action == :editing}
-        saving?={@editing.saving?}
-      />
-    </Shortcut.render>
+    <PageEditor.edit_button
+      :if={@can_edit?}
+      active?={@live_action == :editing}
+      saving?={@editing.saving?}
+    />
     """
   end
+
   defp prepare_description(%{assigns: %{scope: scope, topic: topic}}) do
     with {:ok, current} <- Ash.get(Topic, topic.id, scope: scope) do
       scope |> Lex.Wiki.Page.ensure_description(current)
     end
   end
-
 end

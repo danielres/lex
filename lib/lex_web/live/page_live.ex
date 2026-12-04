@@ -5,7 +5,6 @@ defmodule LexWeb.PageLive do
   alias Ash.Notifier.Notification
   alias Lex.Wiki
   alias Lex.Wiki.Page
-  alias LexWeb.Components.Shortcut
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Creation
@@ -55,6 +54,9 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def render(assigns) do
+    can_edit? = Page.can_edit_page?(assigns.scope, assigns.page)
+    assigns = assigns |> assign(:can_edit?, can_edit?)
+
     ~H"""
     <Layouts.app
       active="wiki"
@@ -88,10 +90,9 @@ defmodule LexWeb.PageLive do
 
           <:actions>
             <.action_buttons
+              can_edit?={@can_edit?}
               editing={@editing}
               live_action={@live_action}
-              page={@page}
-              scope={@scope}
             />
           </:actions>
 
@@ -135,7 +136,7 @@ defmodule LexWeb.PageLive do
           inert={@live_action == :revisions}
         >
           <PageEditor.render
-            editable?={can?(@scope, :edit_pages) && @live_action == :editing && !@editing.saving?}
+            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
             page={@page}
             page_repository={@page_repository}
             scope={@scope}
@@ -159,10 +160,9 @@ defmodule LexWeb.PageLive do
     """
   end
 
+  attr :can_edit?, :boolean, required: true
   attr :editing, :map, required: true
   attr :live_action, :atom, required: true
-  attr :page, Lex.Wiki.Page, required: true
-  attr :scope, Lex.Scope, required: true
 
   defp action_buttons(assigns) do
     ~H"""
@@ -170,13 +170,11 @@ defmodule LexWeb.PageLive do
 
     <Revisions.button_toggle active?={@live_action == :revisions} />
 
-    <Shortcut.render key="e" direction="bottom">
-      <PageEditor.edit_button
-        :if={can?(@scope, :edit_pages)}
-        saving?={@editing.saving?}
-        active?={@live_action == :editing}
-      />
-    </Shortcut.render>
+    <PageEditor.edit_button
+      :if={@can_edit?}
+      saving?={@editing.saving?}
+      active?={@live_action == :editing}
+    />
     """
   end
 

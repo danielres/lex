@@ -5,7 +5,6 @@ defmodule LexWeb.MemberLive do
   alias Lex.Accounts.Membership
   alias Lex.Topics.Tagging
   alias LexWeb.Components.Avatar
-  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.MemberLive.Taggings
@@ -98,6 +97,9 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def render(assigns) do
+    can_edit? = Membership.can_edit_page?(assigns.scope, assigns.profile)
+    assigns = assigns |> assign(:can_edit?, can_edit?)
+
     ~H"""
     <Layouts.app
       active="members"
@@ -108,6 +110,7 @@ defmodule LexWeb.MemberLive do
     >
       <:page_head>
         <Layouts.page_head
+          collapse?={@live_action == :editing}
           toolbar?={@live_action == :editing}
           close_event={dialog?(@live_action) && "close_dialog"}
           dialog?={dialog?(@live_action)}
@@ -122,10 +125,9 @@ defmodule LexWeb.MemberLive do
 
           <:actions>
             <.action_buttons
+              can_edit?={@can_edit?}
               editing={@editing}
-              scope={@scope}
               live_action={@live_action}
-              profile={@profile}
             />
           </:actions>
 
@@ -158,7 +160,7 @@ defmodule LexWeb.MemberLive do
         ]}>
           <PageEditor.render
             :if={@live_action == :editing || @has_description?}
-            editable?={@live_action == :editing && !@editing.saving?}
+            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
             page={@page}
             page_repository={@page_repository}
             scope={@scope}
@@ -178,28 +180,25 @@ defmodule LexWeb.MemberLive do
     """
   end
 
+  attr :can_edit?, :boolean, required: true
   attr :editing, :map, required: true
-  attr :scope, Lex.Scope, required: true
   attr :live_action, :atom, required: true
-  attr :profile, Membership, required: true
 
   defp action_buttons(assigns) do
     ~H"""
     <Taggings.render_actions mode={@live_action} />
 
-    <Shortcut.render key="e" direction="bottom">
-      <PageEditor.edit_button
-        :if={Membership.can_edit_page?(@scope, @profile)}
-        active?={@live_action == :editing}
-        saving?={@editing.saving?}
-      />
-    </Shortcut.render>
+    <PageEditor.edit_button
+      :if={@can_edit?}
+      active?={@live_action == :editing}
+      saving?={@editing.saving?}
+    />
     """
   end
+
   defp prepare_description(%{assigns: %{scope: scope, profile: profile}}) do
     with {:ok, current} <- Ash.get(Membership, profile.id, scope: scope) do
       scope |> Lex.Wiki.Page.ensure_description(current)
     end
   end
-
 end
