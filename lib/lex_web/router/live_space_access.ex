@@ -39,7 +39,10 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
   def on_mount(:default, _params, _session, socket), do: {:cont, socket}
 
-  defp revalidate_space_access(%Notification{resource: Membership}, socket) do
+  defp revalidate_space_access(
+         %Notification{resource: Membership, data: %{user_id: user_id, space_id: space_id}},
+         %{assigns: %{scope: %{user: %{id: user_id}, space: %{id: space_id}}}} = socket
+       ) do
     {socket, destination} = refresh_membership(socket)
 
     socket =
