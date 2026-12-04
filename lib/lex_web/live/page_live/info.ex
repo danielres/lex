@@ -20,8 +20,10 @@ defmodule LexWeb.PageLive.Info do
     socket =
       socket
       |> PageEditor.transition(fn socket ->
-        %{scope: scope, page: page} = socket.assigns
-        author = if live_action == :info, do: Membership.find_active_by_user!(scope, page.author_id)
+        %{scope: scope, host: page} = socket.assigns
+
+        author =
+          if live_action == :info, do: Membership.find_active_by_user!(scope, page.author_id)
 
         socket
         |> Rename.clear()

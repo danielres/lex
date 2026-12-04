@@ -5,6 +5,7 @@ defmodule LexWeb.MemberLive do
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
   alias Lex.Topics.Tagging
+  alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
@@ -32,15 +33,10 @@ defmodule LexWeb.MemberLive do
 
         socket =
           socket
-          |> assign(:profile, profile)
+          |> assign(:host, profile)
           |> delegate_mount(params, session)
-          |> PageEditor.configure(
-            :profile,
-            &prepare_description/1,
-            &return_to_profile/1,
-            "Member description saved"
-          )
-          |> PageEditor.load_description(profile)
+          |> assign(:page_saved_message, "Profile updated")
+          |> PageEditor.load_description()
           |> PageRepository.reload()
 
         {:ok, socket}
@@ -48,7 +44,7 @@ defmodule LexWeb.MemberLive do
       {:error, _error} ->
         {:ok,
          socket
-         |> assign(:profile, nil)
+         |> assign(:host, nil)
          |> Toast.put_toast(:error, "Member not found")
          |> push_navigate(to: Path.to(scope.space))}
     end
@@ -58,7 +54,7 @@ defmodule LexWeb.MemberLive do
   def handle_params(
         %{"member_slug" => slug} = params,
         _uri,
-        %{assigns: %{profile: %{slug: slug}}} = socket
+        %{assigns: %{host: %{slug: slug}}} = socket
       ) do
     socket =
       socket
@@ -68,7 +64,7 @@ defmodule LexWeb.MemberLive do
     {:noreply, socket}
   end
 
-  def handle_params(_params, _uri, %{assigns: %{profile: nil}} = socket), do: {:noreply, socket}
+  def handle_params(_params, _uri, %{assigns: %{host: nil}} = socket), do: {:noreply, socket}
 
   def handle_params(_params, uri, socket) do
     socket = socket |> push_navigate(to: URI.parse(uri).path)
@@ -79,7 +75,7 @@ defmodule LexWeb.MemberLive do
   @impl true
   def handle_info(
         %Notification{resource: Membership, data: %{id: id, status: status}},
-        %{assigns: %{profile: %{id: id}, scope: scope}} = socket
+        %{assigns: %{host: %{id: id}, scope: scope}} = socket
       )
       when status != :active do
     socket =
@@ -116,7 +112,7 @@ defmodule LexWeb.MemberLive do
   @impl true
   def render(assigns) do
     show_extras? = assigns.live_action not in [:editing, :revisions]
-    can_edit? = Membership.can_edit_page?(assigns.scope, assigns.profile)
+    can_edit? = Page.Host.can_edit_page?(assigns.scope, assigns.host)
 
     assigns =
       assigns
@@ -143,7 +139,7 @@ defmodule LexWeb.MemberLive do
           </:crumb>
 
           <:title>
-            {@profile.display_name}
+            {@host.display_name}
           </:title>
 
           <:actions>
@@ -162,10 +158,11 @@ defmodule LexWeb.MemberLive do
             />
 
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
+
             <PageEditor.versions_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
-              host={@profile}
+              host={@host}
               revisions={@revisions}
               scope={@scope}
             />
@@ -181,7 +178,7 @@ defmodule LexWeb.MemberLive do
         <Avatar.render
           :if={@show_extras?}
           class="clickable"
-          for={@profile}
+          for={@host}
           size="xl"
         />
 
@@ -207,7 +204,7 @@ defmodule LexWeb.MemberLive do
           scope={@scope}
         />
 
-        <div>Member for: {Utils.Time.relative(@profile.inserted_at)}</div>
+        <div>Member for: {Utils.Time.relative(@host.inserted_at)}</div>
       </div>
     </Layouts.app>
     """
@@ -229,15 +226,5 @@ defmodule LexWeb.MemberLive do
       saving?={@editing.saving?}
     />
     """
-  end
-
-  defp return_to_profile(%{assigns: %{scope: scope, profile: profile}} = socket) do
-    socket |> push_patch(to: Path.to(scope, profile), replace: true)
-  end
-
-  defp prepare_description(%{assigns: %{scope: scope, profile: profile}}) do
-    with {:ok, current} <- Ash.get(Membership, profile.id, scope: scope) do
-      scope |> Lex.Wiki.Page.ensure_description(current)
-    end
   end
 end

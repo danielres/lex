@@ -13,7 +13,7 @@ defmodule LexWeb.MemberLive.Taggings do
   delegate(:sorting, Sorting)
 
   def on_mount(params, session, socket) do
-    profile = socket.assigns.profile
+    profile = socket.assigns.host
     own_profile? = profile.id == socket.assigns.scope.membership.id
 
     socket
@@ -34,7 +34,7 @@ defmodule LexWeb.MemberLive.Taggings do
   end
 
   defp reload(socket) do
-    profile = socket.assigns.profile
+    profile = socket.assigns.host
     scope = socket.assigns.scope
     sorting = socket.assigns.taggings.sorting
     {:ok, taggings} = scope |> Tagging.profile(profile, sorting)

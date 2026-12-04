@@ -36,11 +36,11 @@ defmodule LexWeb.PageLive.Navigation do
         socket,
         %Notification{resource: Page, action: %{name: :create}, data: created_page}
       ) do
-    page = socket.assigns.page
+    host = socket.assigns.host
     space = socket.assigns.scope.space
     creation = socket.assigns.creation
 
-    if page == nil and created_page.space_id == space.id and created_page.slug == creation.slug do
+    if host == nil and created_page.space_id == space.id and created_page.slug == creation.slug do
       socket |> load_page(created_page, nil)
     else
       socket
@@ -51,7 +51,7 @@ defmodule LexWeb.PageLive.Navigation do
         socket,
         %Notification{resource: Page, action: %{name: :rename}, data: renamed_page}
       ) do
-    %{page: previous, live_action: live_action, scope: scope, page_repository: repository} =
+    %{host: previous, live_action: live_action, scope: scope, page_repository: repository} =
       socket.assigns
 
     with true <- renamed_page.space_id == scope.space.id,
@@ -62,6 +62,7 @@ defmodule LexWeb.PageLive.Navigation do
       path = if live_action != :editing, do: PageEditor.host_path(socket, page)
 
       socket
+      |> assign(:host, page)
       |> assign(:page, page)
       |> Rename.apply_change(previous, page, "Page", path)
     else
@@ -74,7 +75,7 @@ defmodule LexWeb.PageLive.Navigation do
         action: %{name: :destroy},
         data: page
       }) do
-    %{page: current_page, scope: scope} = socket.assigns
+    %{host: current_page, scope: scope} = socket.assigns
 
     if current_page && current_page.id == page.id do
       socket
@@ -89,7 +90,8 @@ defmodule LexWeb.PageLive.Navigation do
 
   defp load_page(socket, page, revision_number) do
     socket
-    |> assign(page: page)
+    |> assign(:host, page)
+    |> assign(:page, page)
     |> Rename.clear()
     |> PageEditor.load_revisions(revision_number)
     |> PageRepository.reload()
@@ -179,7 +181,8 @@ defmodule LexWeb.PageLive.Navigation do
 
   defp load_creation(socket, scope, slug, suggested_name) do
     socket
-    |> assign(page: nil)
+    |> assign(:host, nil)
+    |> assign(:page, nil)
     |> Rename.clear()
     |> Creation.reload(scope, slug, suggested_name)
   end

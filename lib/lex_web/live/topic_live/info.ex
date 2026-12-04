@@ -18,7 +18,7 @@ defmodule LexWeb.TopicLive.Info do
         _ -> :info
       end
 
-    %{scope: scope, topic: topic} = socket.assigns
+    %{scope: scope, host: topic} = socket.assigns
 
     author =
       if live_action == :info do

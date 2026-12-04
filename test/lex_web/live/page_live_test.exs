@@ -474,6 +474,43 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(second_view, "h2", "Winter Activities")
   end
 
+  test "saves to the renamed page when another tab renames it during editing", %{
+    conn: conn,
+    scope: scope
+  } do
+    page = scope |> Page.ensure!("Summer Activities")
+    {:ok, editor, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+    second_conn = conn |> recycle() |> log_in_user(scope.user)
+    {:ok, renamer, _html} = live(second_conn, ~p"/test-space/wiki/summer-activities")
+    {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
+    :ok = SharedDoc.observe(shared_doc)
+
+    enable_editing(editor)
+
+    renamer
+    |> open_rename()
+    |> form("[data-testid='rename-form']", rename: %{name: "Winter Activities"})
+    |> render_submit()
+
+    assert has_element?(editor, "h2", "Winter Activities")
+    assert has_element?(editor, "[data-testid='page-editor'][data-editable=true]")
+    refute_patched(editor)
+
+    editor |> element("[data-testid='editing-toggle']") |> render_click()
+    assert_push_event(editor, "page_save_requested", %{})
+
+    render_hook(editor, "editing:save", %{
+      "documents" => [document_snapshot("main", "Updated activities")]
+    })
+
+    assert_patch(editor, ~p"/test-space/wiki/winter-activities")
+    assert [%PageRevision{search_text: "Updated activities"}] = scope |> PageRevision.list!(page)
+
+    monitor = Process.monitor(shared_doc)
+    :ok = Collaboration.close_document(shared_doc)
+    assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
+  end
+
   test "refreshes page references when another page is renamed", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     summer = scope |> Page.ensure!("Summer Activities")

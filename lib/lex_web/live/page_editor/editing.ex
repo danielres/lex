@@ -7,6 +7,7 @@ defmodule LexWeb.Live.PageEditor.Editing do
   alias Lex.Accounts.Membership
   alias Lex.Collaboration
   alias Lex.Wiki.Page
+  alias LexWeb.Router.Path
 
   def button_toggle(assigns), do: __MODULE__.ButtonToggle.render(assigns)
 
@@ -16,12 +17,6 @@ defmodule LexWeb.Live.PageEditor.Editing do
       after_save: nil,
       saving?: false
     })
-  end
-
-  def configure(socket, prepare_page, on_done) do
-    socket
-    |> delegate_assign(:prepare_page, prepare_page)
-    |> delegate_assign(:on_done, on_done)
   end
 
   def save_event, do: delegate_event("save")
@@ -39,9 +34,11 @@ defmodule LexWeb.Live.PageEditor.Editing do
         live_action == :editing ->
           socket
           |> transition(fn socket ->
+            %{scope: scope, host: host} = socket.assigns
+
             socket
             |> assign(:live_action, :show)
-            |> editing.on_done.()
+            |> push_patch(replace: true, to: Path.to(scope, host))
           end)
 
         true ->
@@ -88,13 +85,13 @@ defmodule LexWeb.Live.PageEditor.Editing do
   end
 
   defp start_editing(socket) do
-    %{scope: scope, editing: editing} = socket.assigns
+    %{scope: scope, host: host} = socket.assigns
 
     with {:ok, %Lex.Scope{} = current_scope} <-
            Membership.Access.fetch_scope(scope.user, scope.space.id),
-         socket = socket |> assign(:scope, current_scope),
-         {:ok, %Page{} = page} <- editing.prepare_page.(socket) do
+         {:ok, %Page{} = page} <- current_scope |> Page.Host.prepare_page(host) do
       socket
+      |> assign(:scope, current_scope)
       |> assign(:page, page)
       |> assign(:live_action, :editing)
     else

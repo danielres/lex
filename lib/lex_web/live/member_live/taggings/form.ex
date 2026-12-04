@@ -74,7 +74,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   end
 
   def handle_event("save", %{"tagging" => params}, socket) do
-    profile = socket.assigns.profile
+    profile = socket.assigns.host
     scope = socket.assigns.scope
     tagged_by_membership = socket.assigns.scope.membership
     topic_id = params["topic_id"]
@@ -113,7 +113,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   end
 
   def handle_event("remove", %{"topic-id" => topic_id}, socket) do
-    profile = socket.assigns.profile
+    profile = socket.assigns.host
     scope = socket.assigns.scope
     tagged_by_membership = socket.assigns.scope.membership
     topics = socket.assigns.taggings.form.topics
@@ -263,7 +263,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   end
 
   defp select_topic(socket, topic_id) do
-    profile = socket.assigns.profile
+    profile = socket.assigns.host
     scope = socket.assigns.scope
     tagged_by_membership = socket.assigns.scope.membership
     topics = socket.assigns.taggings.form.topics

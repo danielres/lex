@@ -27,7 +27,7 @@ defmodule LexWeb.PageLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(:page, &prepare_page/1, &return_to_page/1, "Page saved")
+      |> assign(:page_saved_message, "Page updated")
 
     if connected?(socket), do: Wiki.subscribe()
     {:ok, socket}
@@ -55,7 +55,7 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def render(assigns) do
-    can_edit? = Page.can_edit_page?(assigns.scope, assigns.page)
+    can_edit? = Page.Host.can_edit_page?(assigns.scope, assigns.host)
     assigns = assigns |> assign(:can_edit?, can_edit?)
 
     ~H"""
@@ -68,7 +68,7 @@ defmodule LexWeb.PageLive do
     >
       <:page_head>
         <Layouts.page_head
-          :if={@page}
+          :if={@host}
           toolbar?={@live_action == :editing}
           dialog?={dialog?(@live_action)}
           close_event={@live_action == :info && "close_dialog"}
@@ -77,12 +77,12 @@ defmodule LexWeb.PageLive do
           <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
 
           <:title>
-            {@page.name}
+            {@host.name}
 
             <span class="ml-2">
               <Rename.button_edit
                 :if={
-                  @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
+                  @live_action == :info && @host.slug != "home" && Ash.can?({@host, :rename}, @scope)
                 }
                 label="Edit page name"
               />
@@ -103,15 +103,15 @@ defmodule LexWeb.PageLive do
                 form={@rename.form}
                 label="Page title"
                 path_prefix="/wiki/"
-                deletable?={Ash.can?({@page, :destroy}, @scope)}
+                deletable?={Ash.can?({@host, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
+            <Info.render :if={@live_action == :info} page={@host} scope={@scope} info={@info} />
 
             <PageEditor.versions_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
-              host={@page}
+              host={@host}
               revisions={@revisions}
               scope={@scope}
             />
@@ -123,7 +123,7 @@ defmodule LexWeb.PageLive do
         </Layouts.page_head>
       </:page_head>
 
-      <Creation.render :if={@page == nil} creation={@creation} scope={@scope} />
+      <Creation.render :if={@host == nil} creation={@creation} scope={@scope} />
 
       <PageEditor.content
         :if={@page}
@@ -161,7 +161,7 @@ defmodule LexWeb.PageLive do
   def handle_event(
         "rename:open",
         _params,
-        %{assigns: %{live_action: :info, page: %Page{} = page, scope: scope}} = socket
+        %{assigns: %{live_action: :info, host: %Page{} = page, scope: scope}} = socket
       )
       when page.slug != "home" do
     if Ash.can?({page, :rename}, scope) do
@@ -174,20 +174,12 @@ defmodule LexWeb.PageLive do
   def handle_event(
         "rename:delete",
         _params,
-        %{assigns: %{live_action: :rename, page: page, scope: scope}} = socket
+        %{assigns: %{live_action: :rename, host: page, scope: scope}} = socket
       ) do
     {:noreply, Rename.delete(socket, page, "page", Path.wiki(scope))}
   end
 
   def handle_event("close_dialog", _params, socket) do
     {:noreply, socket |> Rename.clear() |> assign(:live_action, :show)}
-  end
-
-  defp return_to_page(%{assigns: %{scope: scope, page: page}} = socket) do
-    socket |> push_patch(replace: true, to: Path.to(scope, page))
-  end
-
-  defp prepare_page(%{assigns: %{scope: scope, page: page}}) do
-    if Page.can_edit_page?(scope, page), do: {:ok, page}, else: {:error, :editing_not_permitted}
   end
 end

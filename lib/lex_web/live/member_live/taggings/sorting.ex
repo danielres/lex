@@ -22,7 +22,7 @@ defmodule LexWeb.MemberLive.Taggings.Sorting do
     case Sorting.change(socket.assigns.taggings.sorting, by) do
       {:ok, sorting} ->
         scope = socket.assigns.scope
-        profile = socket.assigns.profile
+        profile = socket.assigns.host
         {:ok, taggings} = scope |> Tagging.profile(profile, sorting)
 
         socket =

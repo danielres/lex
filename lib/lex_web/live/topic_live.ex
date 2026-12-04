@@ -6,6 +6,7 @@ defmodule LexWeb.TopicLive do
   alias Lex.Topics
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
@@ -34,12 +35,7 @@ defmodule LexWeb.TopicLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(
-        :topic,
-        &prepare_description/1,
-        &return_to_topic/1,
-        "Topic description saved"
-      )
+      |> assign(:page_saved_message, "Topic updated")
 
     {:ok, socket}
   end
@@ -54,13 +50,13 @@ defmodule LexWeb.TopicLive do
 
         socket =
           socket
-          |> assign(:topic, topic)
+          |> assign(:host, topic)
           |> assign(:routed_slug, slug)
           |> assign(:live_action, live_action)
           |> assign(:action_after_slug_patch, nil)
           |> Rename.clear()
           |> Taggings.load_topic()
-          |> PageEditor.load_description(topic)
+          |> PageEditor.load_description()
           |> PageEditor.load_revisions(params["revision_number"])
           |> PageRepository.reload()
 
@@ -82,7 +78,7 @@ defmodule LexWeb.TopicLive do
   @impl true
   def handle_info(
         %{resource: Topic, action: %{name: :rename}, data: %Topic{id: id}} = message,
-        %{assigns: %{topic: %Topic{id: id} = previous, scope: scope}} = socket
+        %{assigns: %{host: %Topic{id: id} = previous, scope: scope}} = socket
       ) do
     {:noreply, socket} = Graph.handle_info(message, socket)
 
@@ -95,7 +91,7 @@ defmodule LexWeb.TopicLive do
 
         socket =
           socket
-          |> assign(:topic, topic)
+          |> assign(:host, topic)
           |> Rename.apply_change(previous, topic, "Topic", path)
 
         {:noreply, socket}
@@ -107,7 +103,7 @@ defmodule LexWeb.TopicLive do
 
   def handle_info(
         %{resource: Topic, action: %{name: :destroy}, data: %Topic{id: id, name: name}},
-        %{assigns: %{topic: %Topic{id: id}, scope: scope}} = socket
+        %{assigns: %{host: %Topic{id: id}, scope: scope}} = socket
       ) do
     socket =
       socket
@@ -158,7 +154,7 @@ defmodule LexWeb.TopicLive do
   def handle_event(
         "rename:open",
         _params,
-        %{assigns: %{live_action: :info, topic: %Topic{} = topic, scope: scope}} = socket
+        %{assigns: %{live_action: :info, host: %Topic{} = topic, scope: scope}} = socket
       ) do
     if Ash.can?({topic, :rename}, scope) do
       {:noreply, Rename.open(socket, topic)}
@@ -170,7 +166,7 @@ defmodule LexWeb.TopicLive do
   def handle_event(
         "rename:delete",
         _params,
-        %{assigns: %{live_action: :rename, topic: topic, scope: scope}} = socket
+        %{assigns: %{live_action: :rename, host: topic, scope: scope}} = socket
       ) do
     {:noreply, Rename.delete(socket, topic, "topic", Path.topics(scope))}
   end
@@ -182,7 +178,7 @@ defmodule LexWeb.TopicLive do
   @impl true
   def render(assigns) do
     show_extras? = assigns.live_action not in [:editing, :revisions]
-    can_edit? = Topic.can_edit_page?(assigns.scope, assigns.topic)
+    can_edit? = Page.Host.can_edit_page?(assigns.scope, assigns.host)
 
     assigns =
       assigns
@@ -209,11 +205,11 @@ defmodule LexWeb.TopicLive do
           </:crumb>
 
           <:title>
-            {@topic.name}
+            {@host.name}
 
             <span class="ml-2">
               <Rename.button_edit
-                :if={@live_action == :info && Ash.can?({@topic, :rename}, @scope)}
+                :if={@live_action == :info && Ash.can?({@host, :rename}, @scope)}
                 label="Edit topic name"
               />
             </span>
@@ -233,15 +229,15 @@ defmodule LexWeb.TopicLive do
                 form={@rename.form}
                 label="Topic name"
                 path_prefix="/topics/"
-                deletable?={Ash.can?({@topic, :destroy}, @scope)}
+                deletable?={Ash.can?({@host, :destroy}, @scope)}
               />
             </div>
-            <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} info={@info} />
+            <Info.render :if={@live_action == :info} topic={@host} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
             <PageEditor.versions_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
-              host={@topic}
+              host={@host}
               revisions={@revisions}
               scope={@scope}
             />
@@ -267,7 +263,7 @@ defmodule LexWeb.TopicLive do
           />
 
           <Taggings.render :if={@show_extras?} scope={@scope} taggings={@taggings} />
-          <%!-- <p>Added: {Utils.Time.relative(@topic.inserted_at)}</p> --%>
+          <%!-- <p>Added: {Utils.Time.relative(@host.inserted_at)}</p> --%>
         </div>
 
         <hr
@@ -278,7 +274,7 @@ defmodule LexWeb.TopicLive do
         <aside :if={@show_extras?} class="text-sm min-w-42">
           <Graph.render
             edit?={false}
-            focus_topic_id={@topic.id}
+            focus_topic_id={@host.id}
             graph={@graph}
             patch?
             scope={@scope}
@@ -322,7 +318,7 @@ defmodule LexWeb.TopicLive do
   end
 
   def sync_slug(socket) do
-    %{live_action: live_action, routed_slug: slug, scope: scope, topic: topic} = socket.assigns
+    %{live_action: live_action, routed_slug: slug, scope: scope, host: topic} = socket.assigns
 
     if topic.slug == slug do
       socket
@@ -330,16 +326,6 @@ defmodule LexWeb.TopicLive do
       socket
       |> assign(:action_after_slug_patch, live_action)
       |> push_patch(to: Path.to(scope, topic), replace: true)
-    end
-  end
-
-  defp return_to_topic(%{assigns: %{scope: scope, topic: topic}} = socket) do
-    socket |> push_patch(to: Path.to(scope, topic), replace: true)
-  end
-
-  defp prepare_description(%{assigns: %{scope: scope, topic: topic}}) do
-    with {:ok, current} <- Ash.get(Topic, topic.id, scope: scope) do
-      scope |> Lex.Wiki.Page.ensure_description(current)
     end
   end
 end

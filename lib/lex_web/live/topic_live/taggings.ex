@@ -19,7 +19,7 @@ defmodule LexWeb.TopicLive.Taggings do
   end
 
   def load_topic(socket) do
-    topic = socket.assigns.topic
+    topic = socket.assigns.host
     previous = socket.assigns.taggings.subscribed_topic
 
     socket =
@@ -38,7 +38,7 @@ defmodule LexWeb.TopicLive.Taggings do
   end
 
   defp reload(socket) do
-    %{topic: topic, scope: scope, taggings: %{sorting: sorting}} = socket.assigns
+    %{host: topic, scope: scope, taggings: %{sorting: sorting}} = socket.assigns
 
     case Tagging.present_for_topic(topic, sorting, scope: scope) do
       {:ok, groups} ->
@@ -71,7 +71,7 @@ defmodule LexWeb.TopicLive.Taggings do
   end
 
   @impl true
-  def handle_info(%{data: %{topic_id: id}}, socket) when id == socket.assigns.topic.id do
+  def handle_info(%{data: %{topic_id: id}}, socket) when id == socket.assigns.host.id do
     {:noreply, reload(socket)}
   end
 

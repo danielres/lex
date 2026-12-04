@@ -26,8 +26,6 @@ defmodule LexWeb.Live.PageEditor.Revisions do
     })
   end
 
-  def configure(socket, host_key), do: delegate_assign(socket, :host_key, host_key)
-
   def reload(%{assigns: %{live_action: :revisions}} = socket, requested_number) do
     %{page: page, scope: scope} = socket.assigns
     requested_number = parse_number!(requested_number)
@@ -55,8 +53,6 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   defp selection!(_scope, nil, number), do: revision_not_found!(number)
 
   defp selection!(scope, page, number), do: scope |> PageRevision.selection!(page, number)
-
-  defp host(socket), do: Map.fetch!(socket.assigns, socket.assigns.revisions.host_key)
 
   defp contributors(_scope, nil), do: []
 
@@ -88,8 +84,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
     socket =
       socket
       |> PageEditor.transition(fn socket ->
-        %{live_action: live_action, scope: scope} = socket.assigns
-        host = host(socket)
+        %{host: host, live_action: live_action, scope: scope} = socket.assigns
 
         path =
           if live_action == :revisions,
@@ -111,7 +106,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
     scope = socket.assigns.scope
 
     socket =
-      if scope |> Page.Host.can_edit_page?(host(socket)) do
+      if scope |> Page.Host.can_edit_page?(socket.assigns.host) do
         socket
         |> delegate_assign(:restoring?, true)
         |> push_event(restore_request_event(), %{
@@ -144,7 +139,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           socket
           |> delegate_assign(:restoring?, false)
           |> put_flash(:info, "Revision restored")
-          |> push_patch(to: Path.to(scope, host(socket)))
+          |> push_patch(to: Path.to(scope, socket.assigns.host))
 
         {:reply, %{ok: true}, socket}
 

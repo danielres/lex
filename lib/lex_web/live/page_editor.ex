@@ -12,13 +12,6 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
 
-  def configure(socket, host_key, prepare_page, on_done, saved_message) do
-    socket
-    |> Editing.configure(prepare_page, on_done)
-    |> Revisions.configure(host_key)
-    |> assign(:page_saved_message, saved_message)
-  end
-
   def load_revisions(socket, requested_number), do: Revisions.reload(socket, requested_number)
 
   def handle_notification(socket, notification) do
@@ -47,8 +40,9 @@ defmodule LexWeb.Live.PageEditor do
 
   def edit_button(assigns), do: Editing.button_toggle(assigns)
 
-  def load_description(socket, owner) do
-    {:ok, page} = socket.assigns.scope |> Page.description(owner)
+  def load_description(socket) do
+    %{scope: scope, host: host} = socket.assigns
+    {:ok, page} = scope |> Page.description(host)
 
     socket
     |> assign(:page, page)
@@ -82,25 +76,25 @@ defmodule LexWeb.Live.PageEditor do
   end
 
   defp refresh_page(
-         %{assigns: %{topic: %Topic{id: id} = topic}} = socket,
+         %{assigns: %{host: %Topic{id: id}}} = socket,
          %Notification{
            resource: Page,
            action: %{name: :create_topic_description},
            data: %Page{topic_id: id}
          }
        ) do
-    socket |> load_description(topic)
+    socket |> load_description()
   end
 
   defp refresh_page(
-         %{assigns: %{profile: %Membership{id: id} = profile}} = socket,
+         %{assigns: %{host: %Membership{id: id}}} = socket,
          %Notification{
            resource: Page,
            action: %{name: :create_member_description},
            data: %Page{membership_id: id}
          }
        ) do
-    socket |> load_description(profile)
+    socket |> load_description()
   end
 
   defp refresh_page(
