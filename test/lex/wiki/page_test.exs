@@ -8,6 +8,14 @@ defmodule Lex.Wiki.PageTest do
     {:ok, scope: create_scope()}
   end
 
+  test "reuses a profile's backing page after the first edit", %{scope: scope} do
+    profile = scope.membership
+
+    assert {:ok, nil} = scope |> Page.description(profile)
+    assert {:ok, %Page{id: page_id}} = scope |> Page.ensure_description(profile)
+    assert {:ok, %Page{id: ^page_id}} = scope |> Page.ensure_description(profile)
+  end
+
   describe "ensure/2" do
     test "creates a page with a slug derived from its title", %{scope: scope} do
       assert {:ok, page} = scope |> Page.ensure("Summer Activities")

@@ -231,24 +231,13 @@ defmodule Lex.Wiki.Page do
 
   defp ensure_description(scope, action, field, id) do
     case scope |> find_description(field, id) do
-      {:ok, nil} -> scope |> create_description(action, field, id)
-      result -> result
-    end
-  end
+      {:ok, nil} ->
+        __MODULE__
+        |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
+        |> Ash.create()
 
-  defp create_description(scope, action, field, id) do
-    __MODULE__
-    |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
-    |> Ash.create()
-    |> case do
-      {:ok, page} ->
-        {:ok, page}
-
-      {:error, error} ->
-        case scope |> find_description(field, id) do
-          {:ok, %{id: _} = page} -> {:ok, page}
-          _ -> {:error, error}
-        end
+      result ->
+        result
     end
   end
 
