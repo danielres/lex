@@ -2,6 +2,7 @@ defmodule LexWeb.MemberLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
   alias Lex.Topics.Tagging
   alias LexWeb.Components.Avatar
@@ -33,7 +34,12 @@ defmodule LexWeb.MemberLive do
           socket
           |> assign(:profile, profile)
           |> delegate_mount(params, session)
-          |> PageEditor.configure(:profile, &prepare_description/1, &return_to_profile/1)
+          |> PageEditor.configure(
+            :profile,
+            &prepare_description/1,
+            &return_to_profile/1,
+            "Member description saved"
+          )
           |> PageEditor.load_description(profile)
           |> PageRepository.reload()
 
@@ -72,7 +78,7 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def handle_info(
-        %Ash.Notifier.Notification{resource: Membership, data: %{id: id, status: status}},
+        %Notification{resource: Membership, data: %{id: id, status: status}},
         %{assigns: %{profile: %{id: id}, scope: scope}} = socket
       )
       when status != :active do
@@ -84,7 +90,7 @@ defmodule LexWeb.MemberLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Ash.Notifier.Notification{resource: Membership}, socket) do
+  def handle_info(%Notification{resource: Membership}, socket) do
     {:noreply, socket}
   end
 
@@ -94,27 +100,8 @@ defmodule LexWeb.MemberLive do
   end
 
   @impl true
-  def handle_info(%Ash.Notifier.Notification{resource: resource} = notification, socket)
-      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument] do
-    profile = socket.assigns.profile
-
-    socket =
-      socket
-      |> PageRepository.refresh(notification)
-      |> PageEditor.refresh_description(profile, notification)
-
-    {:noreply, socket}
-  end
-
-  def handle_info(
-        %Ash.Notifier.Notification{
-          resource: Lex.Wiki.PageRevision,
-          action: %{name: :create},
-          data: revision
-        },
-        socket
-      ) do
-    socket = socket |> PageEditor.page_saved(revision, "Member description saved")
+  def handle_info(%Notification{} = notification, socket) do
+    socket = socket |> PageEditor.handle_notification(notification)
 
     {:noreply, socket}
   end

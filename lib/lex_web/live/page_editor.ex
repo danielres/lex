@@ -12,25 +12,20 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
 
-  def configure(socket, host_key, prepare_page, on_done) do
+  def configure(socket, host_key, prepare_page, on_done, saved_message) do
     socket
     |> Editing.configure(prepare_page, on_done)
     |> Revisions.configure(host_key)
+    |> assign(:page_saved_message, saved_message)
   end
 
   def load_revisions(socket, requested_number), do: Revisions.reload(socket, requested_number)
 
-  def page_saved(
-        %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
-        %PageRevision{page_id: id},
-        message
-      ) do
+  def handle_notification(socket, notification) do
     socket
-    |> Revisions.reload(revisions.requested_number)
-    |> Toast.put_toast(:success, message, duration: 3000)
+    |> PageRepository.refresh(notification)
+    |> refresh_page(notification)
   end
-
-  def page_saved(socket, _revision, _message), do: socket
 
   def host_path(socket, host), do: Revisions.host_path(socket, host)
 
@@ -72,38 +67,56 @@ defmodule LexWeb.Live.PageEditor do
     socket |> assign(:has_description?, has_content?)
   end
 
-  def refresh_description(socket, owner, notification) do
-    page = socket.assigns.page
-
-    case notification do
-      %Notification{
-        resource: Page,
-        action: %{name: :create_topic_description},
-        data: %Page{topic_id: id}
-      }
-      when is_struct(owner, Topic) and owner.id == id ->
-        socket |> load_description(owner)
-
-      %Notification{
-        resource: Page,
-        action: %{name: :create_member_description},
-        data: %Page{membership_id: id}
-      }
-      when is_struct(owner, Membership) and owner.id == id ->
-        socket |> load_description(owner)
-
-      %Notification{
-        resource: PageDocument,
-        action: %{name: :save},
-        data: %{page_id: id, document_key: "main"}
-      }
-      when page.id == id ->
-        socket |> refresh_content()
-
-      _ ->
-        socket
-    end
+  defp refresh_page(
+         %{assigns: %{page: %Page{id: id}, revisions: revisions, page_saved_message: message}} =
+           socket,
+         %Notification{
+           resource: PageRevision,
+           action: %{name: :create},
+           data: %PageRevision{page_id: id}
+         }
+       ) do
+    socket
+    |> Revisions.reload(revisions.requested_number)
+    |> Toast.put_toast(:success, message, duration: 3000)
   end
+
+  defp refresh_page(
+         %{assigns: %{topic: %Topic{id: id} = topic}} = socket,
+         %Notification{
+           resource: Page,
+           action: %{name: :create_topic_description},
+           data: %Page{topic_id: id}
+         }
+       ) do
+    socket |> load_description(topic)
+  end
+
+  defp refresh_page(
+         %{assigns: %{profile: %Membership{id: id} = profile}} = socket,
+         %Notification{
+           resource: Page,
+           action: %{name: :create_member_description},
+           data: %Page{membership_id: id}
+         }
+       ) do
+    socket |> load_description(profile)
+  end
+
+  defp refresh_page(
+         %{assigns: %{page: %Page{id: id, topic_id: topic_id, membership_id: membership_id}}} =
+           socket,
+         %Notification{
+           resource: PageDocument,
+           action: %{name: :save},
+           data: %{page_id: id, document_key: "main"}
+         }
+       )
+       when not is_nil(topic_id) or not is_nil(membership_id) do
+    socket |> refresh_content()
+  end
+
+  defp refresh_page(socket, _notification), do: socket
 
   attr :can_edit?, :boolean, required: true
   attr :class, :string, default: nil

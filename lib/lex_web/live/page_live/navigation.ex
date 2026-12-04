@@ -3,6 +3,7 @@ defmodule LexWeb.PageLive.Navigation do
 
   alias Ash.Error
   alias Ash.Error.Query.NotFound
+  alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
@@ -31,7 +32,62 @@ defmodule LexWeb.PageLive.Navigation do
     end
   end
 
-  def load_page(socket, page, revision_number) do
+  def handle_notification(
+        socket,
+        %Notification{resource: Page, action: %{name: :create}, data: created_page}
+      ) do
+    page = socket.assigns.page
+    space = socket.assigns.scope.space
+    creation = socket.assigns.creation
+
+    if page == nil and created_page.space_id == space.id and created_page.slug == creation.slug do
+      socket |> load_page(created_page, nil)
+    else
+      socket
+    end
+  end
+
+  def handle_notification(
+        socket,
+        %Notification{resource: Page, action: %{name: :rename}, data: renamed_page}
+      ) do
+    %{page: previous, live_action: live_action, scope: scope, page_repository: repository} =
+      socket.assigns
+
+    with true <- renamed_page.space_id == scope.space.id,
+         %Page{id: id} <- previous,
+         true <- id == renamed_page.id,
+         %Page{} = page <- Enum.find(repository.pages, &(&1.id == id)),
+         true <- previous.name != page.name or previous.slug != page.slug do
+      path = if live_action != :editing, do: PageEditor.host_path(socket, page)
+
+      socket
+      |> assign(:page, page)
+      |> Rename.apply_change(previous, page, "Page", path)
+    else
+      _other -> socket
+    end
+  end
+
+  def handle_notification(socket, %Notification{
+        resource: Page,
+        action: %{name: :destroy},
+        data: page
+      }) do
+    %{page: current_page, scope: scope} = socket.assigns
+
+    if current_page && current_page.id == page.id do
+      socket
+      |> Toast.put_toast(:info, "Page #{page.name} was deleted")
+      |> push_navigate(to: Path.wiki(scope), replace: true)
+    else
+      socket
+    end
+  end
+
+  def handle_notification(socket, _notification), do: socket
+
+  defp load_page(socket, page, revision_number) do
     socket
     |> assign(page: page)
     |> Rename.clear()

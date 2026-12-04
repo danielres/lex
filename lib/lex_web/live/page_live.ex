@@ -10,7 +10,6 @@ defmodule LexWeb.PageLive do
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Info
   alias LexWeb.PageLive.Navigation
-  alias LexWeb.PageLive.Notifications
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -28,7 +27,7 @@ defmodule LexWeb.PageLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(:page, &prepare_page/1, &return_to_page/1)
+      |> PageEditor.configure(:page, &prepare_page/1, &return_to_page/1, "Page saved")
 
     if connected?(socket), do: Wiki.subscribe()
     {:ok, socket}
@@ -40,9 +39,12 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def handle_info(%Notification{} = notification, socket) do
-    socket
-    |> PageRepository.refresh(notification)
-    |> Notifications.handle(notification)
+    socket =
+      socket
+      |> PageEditor.handle_notification(notification)
+      |> Navigation.handle_notification(notification)
+
+    {:noreply, socket}
   end
 
   def dialog?(live_action) do

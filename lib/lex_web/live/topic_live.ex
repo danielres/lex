@@ -2,6 +2,7 @@ defmodule LexWeb.TopicLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias Ash.Notifier.Notification
   alias Lex.Topics
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
@@ -33,7 +34,12 @@ defmodule LexWeb.TopicLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(:topic, &prepare_description/1, &return_to_topic/1)
+      |> PageEditor.configure(
+        :topic,
+        &prepare_description/1,
+        &return_to_topic/1,
+        "Topic description saved"
+      )
 
     {:ok, socket}
   end
@@ -122,27 +128,8 @@ defmodule LexWeb.TopicLive do
   end
 
   @impl true
-  def handle_info(%Ash.Notifier.Notification{resource: resource} = notification, socket)
-      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument] do
-    topic = socket.assigns.topic
-
-    socket =
-      socket
-      |> PageRepository.refresh(notification)
-      |> PageEditor.refresh_description(topic, notification)
-
-    {:noreply, socket}
-  end
-
-  def handle_info(
-        %Ash.Notifier.Notification{
-          resource: Lex.Wiki.PageRevision,
-          action: %{name: :create},
-          data: revision
-        },
-        socket
-      ) do
-    socket = socket |> PageEditor.page_saved(revision, "Topic description saved")
+  def handle_info(%Notification{} = notification, socket) do
+    socket = socket |> PageEditor.handle_notification(notification)
 
     {:noreply, socket}
   end
