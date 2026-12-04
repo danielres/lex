@@ -168,11 +168,7 @@ defmodule LexWeb.PageLive do
     ~H"""
     <Info.button_toggle active?={@live_action == :info} />
 
-    <Revisions.button_toggle
-      active?={@live_action == :revisions}
-      page={@page}
-      scope={@scope}
-    />
+    <Revisions.button_toggle active?={@live_action == :revisions} />
 
     <Shortcut.render key="e" direction="bottom">
       <PageEditor.edit_button

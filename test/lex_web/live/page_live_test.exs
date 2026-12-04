@@ -359,6 +359,42 @@ defmodule LexWeb.PageLiveTest do
     assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
   end
 
+  test "saves edits before opening info or versions", %{conn: conn, scope: scope} do
+    page = scope |> Page.ensure!("Home")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
+    {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
+    :ok = SharedDoc.observe(shared_doc)
+
+    enable_editing(view)
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{})
+    refute has_element?(view, "[data-testid='page-author']")
+
+    render_hook(view, "editing:save", %{
+      "documents" => [document_snapshot("main", "Info save")]
+    })
+
+    assert has_element?(view, "[data-testid='page-author']")
+
+    enable_editing(view)
+    view |> element("[data-testid='revisions-toggle']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{})
+    refute_patched(view)
+
+    render_hook(view, "editing:save", %{
+      "documents" => [document_snapshot("main", "Versions save")]
+    })
+
+    assert_patch(view, ~p"/test-space/wiki/home/versions")
+    assert [latest, first] = scope |> PageRevision.list!(page)
+    assert latest.search_text == "Versions save"
+    assert first.search_text == "Info save"
+
+    monitor = Process.monitor(shared_doc)
+    :ok = Collaboration.close_document(shared_doc)
+    assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
+  end
+
   test "restores edit mode when saving fails", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
@@ -366,7 +402,7 @@ defmodule LexWeb.PageLiveTest do
     enable_editing(view)
 
     view
-    |> element("[data-testid='editing-toggle']")
+    |> element("[data-testid='revisions-toggle']")
     |> render_click()
 
     assert_push_event(view, "page_save_requested", %{})
@@ -376,6 +412,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
     assert has_element?(view, "button[aria-label='End editing']")
     assert render(view) =~ "Could not save the document"
+    refute_patched(view)
   end
 
   test "page info links to the author’s space identity", %{conn: conn, scope: scope} do

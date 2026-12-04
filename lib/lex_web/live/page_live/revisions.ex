@@ -8,6 +8,7 @@ defmodule LexWeb.PageLive.Revisions do
   alias Lex.Wiki.PageRevisionContributor
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Tooltip
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Router.Path
 
   def button_toggle(assigns), do: __MODULE__.ButtonToggle.render(assigns)
@@ -64,6 +65,15 @@ defmodule LexWeb.PageLive.Revisions do
   def next_number(_revisions), do: nil
 
   @impl true
+  def handle_event("toggle", _params, socket) do
+    %{live_action: live_action, page: page, scope: scope} = socket.assigns
+    path = if live_action == :revisions, do: Path.to(scope, page), else: Path.revisions(scope, page)
+
+    socket = socket |> PageEditor.transition(&push_patch(&1, to: path))
+
+    {:noreply, socket}
+  end
+
   def handle_event("restore", _params, socket) do
     revision = socket.assigns.revisions.selected
 

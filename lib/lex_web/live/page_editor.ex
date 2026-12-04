@@ -11,8 +11,8 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
 
-  def configure(socket, prepare_page, on_saved),
-    do: Editing.configure(socket, prepare_page, on_saved)
+  def configure(socket, prepare_page, on_done),
+    do: Editing.configure(socket, prepare_page, on_done)
 
   def transition(socket, next), do: Editing.transition(socket, next)
 

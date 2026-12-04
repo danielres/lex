@@ -18,10 +18,10 @@ defmodule LexWeb.Live.PageEditor.Editing do
     })
   end
 
-  def configure(socket, prepare_page, on_saved) do
+  def configure(socket, prepare_page, on_done) do
     socket
     |> delegate_assign(:prepare_page, prepare_page)
-    |> delegate_assign(:on_saved, on_saved)
+    |> delegate_assign(:on_done, on_done)
   end
 
   def save_event, do: delegate_event("save")
@@ -38,7 +38,11 @@ defmodule LexWeb.Live.PageEditor.Editing do
 
         live_action == :editing ->
           socket
-          |> transition(&close_editor/1)
+          |> transition(fn socket ->
+            socket
+            |> assign(:live_action, :show)
+            |> editing.on_done.()
+          end)
 
         true ->
           start_editing(socket)
@@ -112,18 +116,15 @@ defmodule LexWeb.Live.PageEditor.Editing do
   def transition(socket, next), do: next.(socket)
 
   defp finish_editing(socket) do
-    %{after_save: next, on_saved: on_saved} = socket.assigns.editing
+    next = socket.assigns.editing.after_save
 
     socket =
       socket
       |> delegate_assign(:saving?, false)
       |> delegate_assign(:after_save, nil)
-      |> on_saved.()
 
     next.(socket)
   end
-
-  defp close_editor(socket), do: socket |> assign(:live_action, :show)
 
   defp save_failed(socket) do
     socket =

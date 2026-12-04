@@ -5,6 +5,7 @@ defmodule LexWeb.PageLive.Info do
   alias Lex.Accounts.Membership
   alias LexWeb.Components.ResourceInfo
   alias LexWeb.Layouts
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.Router.Path
 
@@ -16,18 +17,17 @@ defmodule LexWeb.PageLive.Info do
         _ -> :info
       end
 
-    %{scope: scope, page: page} = socket.assigns
-
-    author =
-      if live_action == :info do
-        Membership.find_active_by_user!(scope, page.author_id)
-      end
-
     socket =
       socket
-      |> Rename.clear()
-      |> assign(:live_action, live_action)
-      |> delegate_assign(%{author: author})
+      |> PageEditor.transition(fn socket ->
+        %{scope: scope, page: page} = socket.assigns
+        author = if live_action == :info, do: Membership.find_active_by_user!(scope, page.author_id)
+
+        socket
+        |> Rename.clear()
+        |> assign(:live_action, live_action)
+        |> delegate_assign(%{author: author})
+      end)
 
     {:noreply, socket}
   end
