@@ -3,7 +3,10 @@ defmodule LexWeb.TopicLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Lex.Collaboration
   alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
+  alias Lex.Wiki.PageRevision
 
   setup :authenticate
 
@@ -33,6 +36,69 @@ defmodule LexWeb.TopicLiveTest do
       assert has_element?(view, "h2", "Winter Plans")
       refute has_element?(view, "[data-testid='rename-form']")
     end
+  end
+
+  test "keeps editing through a rename and saves before opening versions", %{
+    conn: conn,
+    scope: scope,
+    topic: topic
+  } do
+    {:ok, editor, _html} = live(conn, ~p"/test-space/topics/summer-plans")
+    second_conn = conn |> recycle() |> log_in_user(scope.user)
+    {:ok, renamer, _html} = live(second_conn, ~p"/test-space/topics/summer-plans")
+
+    editor |> element("[data-testid='editing-toggle']") |> render_click()
+    assert {:ok, %Page{} = page} = scope |> Page.description(topic)
+    assert {:ok, document} = scope |> Collaboration.open_document("#{page.id}/main")
+
+    renamer
+    |> open_rename()
+    |> form("[data-testid='rename-form']", rename: %{name: "Winter Plans"})
+    |> render_submit()
+
+    assert has_element?(editor, "h2", "Winter Plans")
+    assert has_element?(editor, "[data-testid='page-editor'][data-editable='true']")
+    refute_patched(editor)
+
+    editor |> element("[data-testid='revisions-toggle']") |> render_click()
+    assert_push_event(editor, "page_save_requested", %{})
+    refute_patched(editor)
+
+    render_hook(editor, "editing:save", %{
+      "documents" => [
+        %{
+          "document_key" => "main",
+          "lexical_state" => %{
+            "root" => %{
+              "children" => [],
+              "text" => "Topic description",
+              "type" => "root",
+              "version" => 1
+            }
+          },
+          "search_text" => "Topic description"
+        }
+      ]
+    })
+
+    assert_patch(editor, ~p"/test-space/topics/winter-plans/versions")
+    assert has_element?(editor, "[phx-hook='LexicalRevisionPreview']")
+    assert [%PageRevision{search_text: "Topic description"}] = scope |> PageRevision.list!(page)
+
+    monitor = Process.monitor(document)
+    :ok = Collaboration.close_document(document)
+    assert_receive {:DOWN, ^monitor, :process, ^document, :normal}
+  end
+
+  test "shows empty versions without creating a description", %{
+    conn: conn,
+    scope: scope,
+    topic: topic
+  } do
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/summer-plans/versions")
+
+    assert has_element?(view, "div", "No versions yet")
+    assert {:ok, nil} = scope |> Page.description(topic)
   end
 
   test "updates a same-slug name in place and closes an unchanged form", %{conn: conn} do

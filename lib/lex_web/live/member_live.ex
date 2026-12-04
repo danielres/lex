@@ -31,10 +31,9 @@ defmodule LexWeb.MemberLive do
 
         socket =
           socket
-          |> assign(:live_action, :show)
           |> assign(:profile, profile)
           |> delegate_mount(params, session)
-          |> PageEditor.configure(:profile, &prepare_description/1, &PageEditor.refresh_content/1)
+          |> PageEditor.configure(:profile, &prepare_description/1, &return_to_profile/1)
           |> PageEditor.load_description(profile)
           |> PageRepository.reload()
 
@@ -47,6 +46,28 @@ defmodule LexWeb.MemberLive do
          |> Toast.put_toast(:error, "Member not found")
          |> push_navigate(to: Path.to(scope.space))}
     end
+  end
+
+  @impl true
+  def handle_params(
+        %{"member_slug" => slug} = params,
+        _uri,
+        %{assigns: %{profile: %{slug: slug}}} = socket
+      ) do
+    socket =
+      socket
+      |> PageEditor.refresh_content()
+      |> PageEditor.load_revisions(params["revision_number"])
+
+    {:noreply, socket}
+  end
+
+  def handle_params(_params, _uri, %{assigns: %{profile: nil}} = socket), do: {:noreply, socket}
+
+  def handle_params(_params, uri, socket) do
+    socket = socket |> push_navigate(to: URI.parse(uri).path)
+
+    {:noreply, socket}
   end
 
   @impl true
@@ -85,7 +106,12 @@ defmodule LexWeb.MemberLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision}, socket) do
+  def handle_info(
+        %Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision} = notification,
+        socket
+      ) do
+    socket = socket |> PageEditor.refresh_revisions(notification)
+
     {:noreply, socket}
   end
 
@@ -98,8 +124,13 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def render(assigns) do
+    show_extras? = assigns.live_action not in [:editing, :revisions]
     can_edit? = Membership.can_edit_page?(assigns.scope, assigns.profile)
-    assigns = assigns |> assign(:can_edit?, can_edit?)
+
+    assigns =
+      assigns
+      |> assign(:can_edit?, can_edit?)
+      |> assign(:show_extras?, show_extras?)
 
     ~H"""
     <Layouts.app
@@ -113,7 +144,7 @@ defmodule LexWeb.MemberLive do
         <Layouts.page_head
           collapse?={@live_action == :editing}
           toolbar?={@live_action == :editing}
-          close_event={dialog?(@live_action) && "close_dialog"}
+          close_event={@show_extras? && dialog?(@live_action) && "close_dialog"}
           dialog?={dialog?(@live_action)}
         >
           <:crumb>
@@ -140,6 +171,13 @@ defmodule LexWeb.MemberLive do
             />
 
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
+            <PageEditor.versions_dialog
+              :if={@live_action == :revisions}
+              can_edit?={@can_edit?}
+              host={@profile}
+              revisions={@revisions}
+              scope={@scope}
+            />
           </:dialog>
 
           <:toolbar>
@@ -150,26 +188,29 @@ defmodule LexWeb.MemberLive do
 
       <div class="space-y-4" inert={@live_action == :sort_taggings}>
         <Avatar.render
-          :if={@live_action != :editing}
+          :if={@show_extras?}
           class="clickable"
           for={@profile}
           size="xl"
         />
 
         <div class={[
-          @live_action != :editing && "max-h-64 overflow-y-auto"
+          @show_extras? && "max-h-64 overflow-y-auto"
         ]}>
-          <PageEditor.render
-            :if={@live_action == :editing || @has_description?}
-            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
+          <PageEditor.content
+            :if={@page && (@live_action in [:editing, :revisions] || @has_description?)}
+            can_edit?={@can_edit?}
+            saving?={@editing.saving?}
+            live_action={@live_action}
             page={@page}
             page_repository={@page_repository}
+            revisions={@revisions}
             scope={@scope}
           />
         </div>
 
         <Taggings.render_list
-          :if={@live_action != :editing}
+          :if={@show_extras?}
           taggings={@taggings.list}
           own_profile?={@taggings.own_profile?}
           scope={@scope}
@@ -189,12 +230,18 @@ defmodule LexWeb.MemberLive do
     ~H"""
     <Taggings.render_actions mode={@live_action} />
 
+    <PageEditor.versions_button active?={@live_action == :revisions} />
+
     <PageEditor.edit_button
       :if={@can_edit?}
       active?={@live_action == :editing}
       saving?={@editing.saving?}
     />
     """
+  end
+
+  defp return_to_profile(%{assigns: %{scope: scope, profile: profile}} = socket) do
+    socket |> push_patch(to: Path.to(scope, profile), replace: true)
   end
 
   defp prepare_description(%{assigns: %{scope: scope, profile: profile}}) do

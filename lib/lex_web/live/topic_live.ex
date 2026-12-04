@@ -39,7 +39,7 @@ defmodule LexWeb.TopicLive do
   end
 
   @impl true
-  def handle_params(%{"topic_slug" => slug}, _uri, socket) do
+  def handle_params(%{"topic_slug" => slug} = params, _uri, socket) do
     scope = socket.assigns.scope
 
     case find_topic(scope, slug) do
@@ -55,6 +55,7 @@ defmodule LexWeb.TopicLive do
           |> Rename.clear()
           |> Taggings.load_topic()
           |> PageEditor.load_description(topic)
+          |> PageEditor.load_revisions(params["revision_number"])
           |> PageRepository.reload()
 
         {:noreply, socket}
@@ -83,7 +84,7 @@ defmodule LexWeb.TopicLive do
       {:ok, topic} when topic.name != previous.name or topic.slug != previous.slug ->
         path =
           if socket.assigns.live_action != :editing do
-            Path.to(scope, topic)
+            PageEditor.host_path(socket, topic)
           end
 
         socket =
@@ -133,7 +134,12 @@ defmodule LexWeb.TopicLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision}, socket) do
+  def handle_info(
+        %Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision} = notification,
+        socket
+      ) do
+    socket = socket |> PageEditor.refresh_revisions(notification)
+
     {:noreply, socket}
   end
 
@@ -184,8 +190,13 @@ defmodule LexWeb.TopicLive do
 
   @impl true
   def render(assigns) do
+    show_extras? = assigns.live_action not in [:editing, :revisions]
     can_edit? = Topic.can_edit_page?(assigns.scope, assigns.topic)
-    assigns = assigns |> assign(:can_edit?, can_edit?)
+
+    assigns =
+      assigns
+      |> assign(:can_edit?, can_edit?)
+      |> assign(:show_extras?, show_extras?)
 
     ~H"""
     <Layouts.app
@@ -199,7 +210,7 @@ defmodule LexWeb.TopicLive do
         <Layouts.page_head
           collapse?={@live_action == :editing}
           toolbar?={@live_action == :editing}
-          close_event={@live_action not in [:show, :editing] && "close_dialog"}
+          close_event={@live_action in [:info, :rename, :sort_taggings] && "close_dialog"}
           dialog?={@live_action not in [:show, :editing]}
         >
           <:crumb>
@@ -236,6 +247,13 @@ defmodule LexWeb.TopicLive do
             </div>
             <Info.render :if={@live_action == :info} topic={@topic} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
+            <PageEditor.versions_dialog
+              :if={@live_action == :revisions}
+              can_edit?={@can_edit?}
+              host={@topic}
+              revisions={@revisions}
+              scope={@scope}
+            />
           </:dialog>
 
           <:toolbar>
@@ -246,24 +264,27 @@ defmodule LexWeb.TopicLive do
 
       <div class="sm:flex gap-3" inert={@live_action == :sort_taggings}>
         <div class="space-y-4 min-w-0 grow">
-          <PageEditor.render
-            :if={@live_action == :editing || @has_description?}
-            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
+          <PageEditor.content
+            :if={@page && (@live_action in [:editing, :revisions] || @has_description?)}
+            can_edit?={@can_edit?}
+            saving?={@editing.saving?}
+            live_action={@live_action}
             page={@page}
             page_repository={@page_repository}
+            revisions={@revisions}
             scope={@scope}
           />
 
-          <Taggings.render :if={@live_action != :editing} scope={@scope} taggings={@taggings} />
+          <Taggings.render :if={@show_extras?} scope={@scope} taggings={@taggings} />
           <%!-- <p>Added: {Utils.Time.relative(@topic.inserted_at)}</p> --%>
         </div>
 
         <hr
-          :if={@live_action != :editing && (@taggings.members |> length() > 0 || @has_description?)}
+          :if={@show_extras? && (@taggings.members |> length() > 0 || @has_description?)}
           class="my-6 sm:hidden border-base-content/20 border-t-2"
         />
 
-        <aside :if={@live_action != :editing} class="text-sm min-w-42">
+        <aside :if={@show_extras?} class="text-sm min-w-42">
           <Graph.render
             edit?={false}
             focus_topic_id={@topic.id}
@@ -298,6 +319,8 @@ defmodule LexWeb.TopicLive do
     />
 
     <Info.button_toggle active?={@live_action == :info || @live_action == :rename} />
+
+    <PageEditor.versions_button active?={@live_action == :revisions} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

@@ -6,6 +6,7 @@ defmodule LexWeb.MemberLiveTest do
   alias Lex.Accounts.Membership
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
 
   setup :authenticate
 
@@ -37,6 +38,39 @@ defmodule LexWeb.MemberLiveTest do
 
     assert {:error, {:live_redirect, %{to: "/test-space"}}} =
              live(conn, ~p"/test-space/members/#{profile_scope.membership.slug}")
+  end
+
+  test "shows a numbered profile revision to a reader and redirects when disabled", %{
+    conn: conn,
+    scope: scope
+  } do
+    reader = create_user("Profile Reader")
+    scope |> add_member(reader, "Profile Reader")
+    profile = create_user("Profile Member")
+    profile_scope = scope |> add_member(profile, "Profile Member")
+    slug = profile_scope.membership.slug
+    assert {:ok, page} = scope |> Page.ensure_description(profile_scope.membership)
+
+    assert :ok =
+             scope
+             |> Lex.DataCase.save_page_revision(
+               page,
+               %{
+                 lexical_state: %{"root" => %{"children" => [], "type" => "root", "version" => 1}},
+                 search_text: "Profile description"
+               },
+               nil
+             )
+
+    conn = conn |> recycle() |> log_in_user(reader)
+    {:ok, view, _html} = live(conn, ~p"/test-space/members/#{slug}/versions/1")
+
+    assert has_element?(view, "[phx-hook='LexicalRevisionPreview']")
+    assert has_element?(view, "#current-page-editor[inert]")
+    refute has_element?(view, "button[aria-label='Restore revision']")
+
+    assert {:ok, _membership} = scope |> Membership.disable(profile_scope.membership)
+    assert_redirect(view, ~p"/test-space/members")
   end
 
   test "active members see active endorsement authors and not disabled ones", %{

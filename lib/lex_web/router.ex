@@ -50,10 +50,14 @@ defmodule LexWeb.Router do
         live "/help", HelpLive
         live "/admin", AdminLive
         live "/members", MembersLive
+        live "/members/:member_slug", MemberLive, :show
+        live "/members/:member_slug/versions", MemberLive, :revisions
+        live "/members/:member_slug/versions/:revision_number", MemberLive, :revisions
         live "/members/former/:number", FormerMemberLive
-        live "/members/:member_slug", MemberLive
         live "/topics", TopicsLive
         live "/topics/:topic_slug", TopicLive, :show
+        live "/topics/:topic_slug/versions", TopicLive, :revisions
+        live "/topics/:topic_slug/versions/:revision_number", TopicLive, :revisions
         live "/wiki", WikiLive
         live "/wiki/:page_slug", PageLive, :show
         live "/wiki/:page_slug/versions", PageLive, :revisions
