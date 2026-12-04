@@ -23,30 +23,34 @@ defmodule LexWeb.Live.PageEditor.Editing do
   def save_request_event, do: "page_save_requested"
 
   @impl true
+  def handle_event("toggle", params, %{assigns: %{live_action: :editing}} = socket) do
+    handle_event("done", params, socket)
+  end
+
+  def handle_event("toggle", _params, %{assigns: %{editing: %{saving?: true}}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("toggle", _params, socket) do
-    %{editing: editing, live_action: live_action} = socket.assigns
-
-    socket =
-      cond do
-        editing.saving? ->
-          socket
-
-        live_action == :editing ->
-          socket
-          |> transition(fn socket ->
-            %{scope: scope, host: host} = socket.assigns
-
-            socket
-            |> assign(:live_action, :show)
-            |> push_patch(replace: true, to: Path.to(scope, host))
-          end)
-
-        true ->
-          start_editing(socket)
-      end
+    socket = socket |> start_editing()
 
     {:noreply, socket}
   end
+
+  def handle_event("done", _params, %{assigns: %{live_action: :editing}} = socket) do
+    socket =
+      socket
+      |> transition(fn socket ->
+        %{scope: scope, host: host} = socket.assigns
+
+        socket
+        |> assign(:live_action, :show)
+        |> push_patch(replace: true, to: Path.to(scope, host))
+      end)
+
+    {:noreply, socket}
+  end
+
+  def handle_event("done", _params, socket), do: {:noreply, socket}
 
   def handle_event("save", _params, %{assigns: %{live_action: action, editing: editing}} = socket)
       when action != :editing or not editing.saving? do

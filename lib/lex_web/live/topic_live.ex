@@ -199,6 +199,7 @@ defmodule LexWeb.TopicLive do
           toolbar?={@live_action == :editing}
           close_event={@live_action in [:info, :rename, :sort_taggings] && "close_dialog"}
           dialog?={@live_action not in [:show, :editing]}
+          done_event={PageEditor.done_event(@live_action)}
         >
           <:crumb>
             <.link navigate={Path.topics(@scope)} class="opacity-80 hover:opacity-100 transition">Topics</.link>
@@ -216,11 +217,7 @@ defmodule LexWeb.TopicLive do
           </:title>
 
           <:actions>
-            <.action_buttons
-              can_edit?={@can_edit?}
-              editing={@editing}
-              live_action={@live_action}
-            />
+            <.action_buttons can_edit?={@can_edit?} />
           </:actions>
 
           <:dialog>
@@ -293,26 +290,24 @@ defmodule LexWeb.TopicLive do
   end
 
   attr :can_edit?, :boolean, required: true
-  attr :editing, :map, required: true
-  attr :live_action, :atom, required: true
 
   defp action_buttons(assigns) do
     ~H"""
     <Layouts.action_button
-      active?={@live_action == :sort_taggings}
+      active?={false}
       icon="hero-arrows-up-down"
       phx-click="toggle_sort_taggings"
       title="Sort"
     />
 
-    <Info.button_toggle active?={@live_action == :info || @live_action == :rename} />
+    <Info.button_toggle active?={false} />
 
-    <PageEditor.versions_button active?={@live_action == :revisions} />
+    <PageEditor.versions_button active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}
-      active?={@live_action == :editing}
-      saving?={@editing.saving?}
+      active?={false}
+      saving?={false}
     />
     """
   end

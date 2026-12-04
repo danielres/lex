@@ -73,6 +73,7 @@ defmodule LexWeb.PageLive do
           dialog?={dialog?(@live_action)}
           close_event={@live_action == :info && "close_dialog"}
           collapse?={@live_action == :editing}
+          done_event={PageEditor.done_event(@live_action)}
         >
           <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
 
@@ -90,11 +91,7 @@ defmodule LexWeb.PageLive do
           </:title>
 
           <:actions>
-            <.action_buttons
-              can_edit?={@can_edit?}
-              editing={@editing}
-              live_action={@live_action}
-            />
+            <.action_buttons can_edit?={@can_edit?} />
           </:actions>
 
           <:dialog>
@@ -106,6 +103,7 @@ defmodule LexWeb.PageLive do
                 deletable?={Ash.can?({@host, :destroy}, @scope)}
               />
             </div>
+
             <Info.render :if={@live_action == :info} page={@host} scope={@scope} info={@info} />
 
             <PageEditor.versions_dialog
@@ -141,19 +139,17 @@ defmodule LexWeb.PageLive do
   end
 
   attr :can_edit?, :boolean, required: true
-  attr :editing, :map, required: true
-  attr :live_action, :atom, required: true
 
   defp action_buttons(assigns) do
     ~H"""
-    <Info.button_toggle active?={@live_action == :info} />
+    <Info.button_toggle active?={false} />
 
-    <PageEditor.versions_button active?={@live_action == :revisions} />
+    <PageEditor.versions_button active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}
-      saving?={@editing.saving?}
-      active?={@live_action == :editing}
+      saving?={false}
+      active?={false}
     />
     """
   end

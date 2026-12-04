@@ -9,7 +9,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def cards(assigns) do
     ~H"""
-    <div id="taggings-list" class="space-y-3 relative" phx-hook="AutoAnimate">
+    <div id="taggings-list" class="space-y-2 relative" phx-hook="AutoAnimate">
       {render_slot(@inner_block)}
     </div>
     """
@@ -22,9 +22,9 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def card(assigns) do
     ~H"""
-    <div id={@id} class="p-4 bg-card rounded-lg">
+    <div id={@id} class="p-4 bg-card">
       <div class="flex items-start gap-3">
-        <span class="text-lg small-caps font-bold leading-none">{render_slot(@title)}</span>
+        <span class="small-caps font-bold leading-none">{render_slot(@title)}</span>
         {render_slot(@action_buttons)}
       </div>
       {render_slot(@inner_block)}

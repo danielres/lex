@@ -40,6 +40,11 @@ defmodule LexWeb.Live.PageEditor do
 
   def edit_button(assigns), do: Editing.button_toggle(assigns)
 
+  def done_event(:show), do: nil
+  def done_event(:editing), do: "editing:done"
+  def done_event(:revisions), do: "revisions:done"
+  def done_event(_live_action), do: "close_dialog"
+
   def load_description(socket) do
     %{scope: scope, host: host} = socket.assigns
     {:ok, page} = scope |> Page.description(host)
@@ -79,7 +84,7 @@ defmodule LexWeb.Live.PageEditor do
          %{assigns: %{host: %Topic{id: id}}} = socket,
          %Notification{
            resource: Page,
-           action: %{name: :create_topic_description},
+           action: %{type: :create},
            data: %Page{topic_id: id}
          }
        ) do
@@ -90,7 +95,7 @@ defmodule LexWeb.Live.PageEditor do
          %{assigns: %{host: %Membership{id: id}}} = socket,
          %Notification{
            resource: Page,
-           action: %{name: :create_member_description},
+           action: %{type: :create},
            data: %Page{membership_id: id}
          }
        ) do

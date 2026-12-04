@@ -38,7 +38,7 @@ defmodule LexWeb.TopicLiveTest do
     end
   end
 
-  test "keeps editing through a rename and saves before opening versions", %{
+  test "keeps editing through a rename and saves when Done is clicked", %{
     conn: conn,
     scope: scope,
     topic: topic
@@ -60,7 +60,7 @@ defmodule LexWeb.TopicLiveTest do
     assert has_element?(editor, "[data-testid='page-editor'][data-editable='true']")
     refute_patched(editor)
 
-    editor |> element("[data-testid='revisions-toggle']") |> render_click()
+    editor |> element("[data-testid='page-done']") |> render_click()
     assert_push_event(editor, "page_save_requested", %{})
     refute_patched(editor)
 
@@ -81,8 +81,7 @@ defmodule LexWeb.TopicLiveTest do
       ]
     })
 
-    assert_patch(editor, ~p"/test-space/topics/winter-plans/versions")
-    assert has_element?(editor, "[phx-hook='LexicalRevisionPreview']")
+    assert_patch(editor, ~p"/test-space/topics/winter-plans")
     assert [%PageRevision{search_text: "Topic description"}] = scope |> PageRevision.list!(page)
 
     monitor = Process.monitor(document)
@@ -98,6 +97,10 @@ defmodule LexWeb.TopicLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/topics/summer-plans/versions")
 
     assert has_element?(view, "div", "No versions yet")
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    assert_patch(view, ~p"/test-space/topics/summer-plans")
     assert {:ok, nil} = scope |> Page.description(topic)
   end
 

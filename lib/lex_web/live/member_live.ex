@@ -9,6 +9,7 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.Components.Avatar
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
+  alias LexWeb.MemberLive.Info
   alias LexWeb.MemberLive.Taggings
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.Router.Path
@@ -18,6 +19,7 @@ defmodule LexWeb.MemberLive do
   delegate(:revisions, PageEditor.Revisions, info: false)
   delegate(:ui, UI)
   delegate(:editing, PageEditor.Editing, info: false)
+  delegate(:info, Info, info: false, mount: false)
   delegate(:page_repository, PageRepository, info: false)
 
   @impl true
@@ -133,6 +135,7 @@ defmodule LexWeb.MemberLive do
           toolbar?={@live_action == :editing}
           close_event={@show_extras? && dialog?(@live_action) && "close_dialog"}
           dialog?={dialog?(@live_action)}
+          done_event={PageEditor.done_event(@live_action)}
         >
           <:crumb>
             <.link navigate={Path.members(@scope)} class="opacity-80 hover:opacity-100 transition">Members</.link>
@@ -143,14 +146,12 @@ defmodule LexWeb.MemberLive do
           </:title>
 
           <:actions>
-            <.action_buttons
-              can_edit?={@can_edit?}
-              editing={@editing}
-              live_action={@live_action}
-            />
+            <.action_buttons can_edit?={@can_edit?} />
           </:actions>
 
           <:dialog>
+            <Info.render :if={@live_action == :info} member={@host} />
+
             <Taggings.render_form
               :if={@live_action == :add_tagging || @live_action == :edit_tagging}
               mode={@live_action}
@@ -174,16 +175,38 @@ defmodule LexWeb.MemberLive do
         </Layouts.page_head>
       </:page_head>
 
-      <div class="space-y-4" inert={@live_action == :sort_taggings}>
+      <div class="" inert={@live_action == :sort_taggings}>
         <Avatar.render
           :if={@show_extras?}
-          class="clickable"
+          class="clickable mt-4"
           for={@host}
-          size="xl"
+          size="2xl"
+        />
+
+        <div :if={@show_extras?} class="flex mb-2">
+          <%= if @taggings.list.groups |> length() > 0 do %>
+            <div class="ml-auto">
+              <Taggings.button_sort mode={@live_action} />
+              <Taggings.button_add mode={@live_action} />
+            </div>
+          <% else %>
+            <div class="ml-auto bg-base-100 rounded-box pl-4 pr-2 py-2 flex items-center gap-2">
+              <span :if={@taggings.own_profile?}>Add interests</span>
+              <span :if={!@taggings.own_profile?}>Endorse</span>
+              <Taggings.button_add mode={@live_action} />
+            </div>
+          <% end %>
+        </div>
+
+        <Taggings.render_list
+          :if={@show_extras?}
+          taggings={@taggings.list}
+          own_profile?={@taggings.own_profile?}
+          scope={@scope}
         />
 
         <div class={[
-          @show_extras? && "max-h-64 overflow-y-auto"
+          @show_extras? && "mt-4 max-h-64 overflow-y-auto"
         ]}>
           <PageEditor.content
             :if={@page && (@live_action in [:editing, :revisions] || @has_description?)}
@@ -196,34 +219,23 @@ defmodule LexWeb.MemberLive do
             scope={@scope}
           />
         </div>
-
-        <Taggings.render_list
-          :if={@show_extras?}
-          taggings={@taggings.list}
-          own_profile?={@taggings.own_profile?}
-          scope={@scope}
-        />
-
-        <div>Member for: {Utils.Time.relative(@host.inserted_at)}</div>
       </div>
     </Layouts.app>
     """
   end
 
   attr :can_edit?, :boolean, required: true
-  attr :editing, :map, required: true
-  attr :live_action, :atom, required: true
 
   defp action_buttons(assigns) do
     ~H"""
-    <Taggings.render_actions mode={@live_action} />
+    <Info.button_toggle active?={false} />
 
-    <PageEditor.versions_button active?={@live_action == :revisions} />
+    <PageEditor.versions_button active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}
-      active?={@live_action == :editing}
-      saving?={@editing.saving?}
+      active?={false}
+      saving?={false}
     />
     """
   end

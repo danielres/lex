@@ -40,6 +40,20 @@ defmodule LexWeb.MemberLiveTest do
              live(conn, ~p"/test-space/members/#{profile_scope.membership.slug}")
   end
 
+  test "shows membership age in the info dialog", %{conn: conn, scope: scope} do
+    {:ok, view, _html} = live(conn, ~p"/test-space/members/#{scope.membership.slug}")
+
+    refute has_element?(view, "[data-testid='member-info']")
+
+    view |> element("[data-testid='member-info-toggle']") |> render_click()
+
+    assert has_element?(view, "[data-testid='member-info']", "Member for:")
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    refute has_element?(view, "[data-testid='member-info']")
+  end
+
   test "shows a numbered profile revision to a reader and redirects when disabled", %{
     conn: conn,
     scope: scope
@@ -68,6 +82,13 @@ defmodule LexWeb.MemberLiveTest do
     assert has_element?(view, "[phx-hook='LexicalRevisionPreview']")
     assert has_element?(view, "#current-page-editor[inert]")
     refute has_element?(view, "button[aria-label='Restore revision']")
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    assert_patch(view, ~p"/test-space/members/#{slug}")
+    refute has_element?(view, "[phx-hook='LexicalRevisionPreview']")
+
+    render_patch(view, ~p"/test-space/members/#{slug}/versions/1")
 
     assert {:ok, _membership} = scope |> Membership.disable(profile_scope.membership)
     assert_redirect(view, ~p"/test-space/members")

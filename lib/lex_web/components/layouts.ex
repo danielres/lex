@@ -5,6 +5,7 @@ defmodule LexWeb.Layouts do
   """
   use LexWeb, :html
 
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts.Drawer
   alias LexWeb.Layouts.Navbar
 
@@ -82,6 +83,7 @@ defmodule LexWeb.Layouts do
   attr :dialog?, :boolean, default: false
   attr :toolbar?, :boolean, default: false
   attr :close_event, :string, required: false
+  attr :done_event, :string, default: nil
 
   slot :actions, required: false
   slot :dialog, required: false
@@ -143,7 +145,18 @@ defmodule LexWeb.Layouts do
             </h2>
             <div class="flex gap-2">
               <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
-              {render_slot(@actions)}
+              <%= if @done_event do %>
+                <Shortcut.render key="x" direction="left">
+                  <.action_button
+                    data-testid="page-done"
+                    icon="hero-x-mark-micro"
+                    phx-click={@done_event}
+                    title="Done"
+                  />
+                </Shortcut.render>
+              <% else %>
+                {render_slot(@actions)}
+              <% end %>
             </div>
           </div>
 

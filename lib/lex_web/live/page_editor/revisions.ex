@@ -80,22 +80,30 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   def next_number(_revisions), do: nil
 
   @impl true
+  def handle_event("toggle", params, %{assigns: %{live_action: :revisions}} = socket) do
+    handle_event("done", params, socket)
+  end
+
   def handle_event("toggle", _params, socket) do
     socket =
       socket
       |> PageEditor.transition(fn socket ->
-        %{host: host, live_action: live_action, scope: scope} = socket.assigns
+        %{host: host, scope: scope} = socket.assigns
 
-        path =
-          if live_action == :revisions,
-            do: Path.to(scope, host),
-            else: Path.revisions(scope, host)
-
-        socket |> push_patch(to: path)
+        socket |> push_patch(to: Path.revisions(scope, host))
       end)
 
     {:noreply, socket}
   end
+
+  def handle_event("done", _params, %{assigns: %{live_action: :revisions}} = socket) do
+    %{host: host, scope: scope} = socket.assigns
+    socket = socket |> push_patch(to: Path.to(scope, host))
+
+    {:noreply, socket}
+  end
+
+  def handle_event("done", _params, socket), do: {:noreply, socket}
 
   def handle_event(
         "restore",

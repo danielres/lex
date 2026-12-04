@@ -41,6 +41,7 @@ defmodule LexWeb.Components.Avatar do
   def frame(assigns) do
     size_class =
       case assigns.size do
+        "2xl" -> "size-18"
         "xl" -> "size-14"
         "lg" -> "size-10"
         "md" -> "size-6"

@@ -70,14 +70,14 @@ defmodule LexWeb.PageLiveTest do
   test "preserves revision routes when canonicalizing a page URL", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
 
-    revisions_path = ~p"/test-space/wiki/Home/revisions"
-    canonical_revisions_path = ~p"/test-space/wiki/home/revisions"
+    revisions_path = ~p"/test-space/wiki/Home/versions"
+    canonical_revisions_path = ~p"/test-space/wiki/home/versions"
 
     assert {:error, {:live_redirect, %{to: ^canonical_revisions_path}}} =
              live(conn, revisions_path)
 
-    revision_path = ~p"/test-space/wiki/Home/revisions/3"
-    canonical_revision_path = ~p"/test-space/wiki/home/revisions/3"
+    revision_path = ~p"/test-space/wiki/Home/versions/3"
+    canonical_revision_path = ~p"/test-space/wiki/home/versions/3"
 
     assert {:error, {:live_redirect, %{to: ^canonical_revision_path}}} =
              live(conn, revision_path)
@@ -86,12 +86,12 @@ defmodule LexWeb.PageLiveTest do
   test "revision routes require an existing page", %{conn: conn, scope: scope} do
     canonical_error =
       assert_raise Ash.Error.Query.NotFound, fn ->
-        get(conn, "/test-space/wiki/missing/revisions")
+        get(conn, "/test-space/wiki/missing/versions")
       end
 
     noncanonical_error =
       assert_raise Ash.Error.Query.NotFound, fn ->
-        get(conn, "/test-space/wiki/Missing/revisions")
+        get(conn, "/test-space/wiki/Missing/versions")
       end
 
     assert Plug.Exception.status(canonical_error) == 404
@@ -318,7 +318,7 @@ defmodule LexWeb.PageLiveTest do
     assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
   end
 
-  test "the lock button toggles whether the editor is editable", %{conn: conn, scope: scope} do
+  test "Done saves the editor and returns to the page", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
     [page] = Ash.read!(Page, scope: scope)
@@ -331,64 +331,33 @@ defmodule LexWeb.PageLiveTest do
     enable_editing(view)
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
-    assert has_element?(view, "button[aria-label='End editing']")
-    assert has_element?(view, "[data-testid='revisions-toggle']")
+    assert has_element?(view, "[data-testid='page-done']")
+    refute has_element?(view, "[data-testid='revisions-toggle']")
 
     view
-    |> element("[data-testid='editing-toggle']")
+    |> element("[data-testid='page-done']")
     |> render_click()
 
     assert_push_event(view, "page_save_requested", %{})
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Saving document'][disabled]")
+    view |> element("[data-testid='page-done']") |> render_click()
+    refute_push_event(view, "page_save_requested", %{})
 
     render_hook(view, "editing:save", %{
       "documents" => [document_snapshot("main", "Home content")]
     })
 
     assert_patch(view, ~p"/test-space/wiki/home")
+
+    render_click(view, "editing:done")
+    refute_patched(view)
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
     assert has_element?(view, "button[aria-label='Enable editing']")
     assert [page_document] = Ash.read!(PageDocument, scope: scope)
     assert page_document.search_text == "Home content"
     assert [revision] = Ash.read!(PageRevision, scope: scope)
     assert revision.lexical_state == document_snapshot("main", "Home content")["lexical_state"]
     assert revision.search_text == "Home content"
-
-    monitor = Process.monitor(shared_doc)
-    :ok = Collaboration.close_document(shared_doc)
-    assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
-  end
-
-  test "saves edits before opening info or versions", %{conn: conn, scope: scope} do
-    page = scope |> Page.ensure!("Home")
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
-    {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
-    :ok = SharedDoc.observe(shared_doc)
-
-    enable_editing(view)
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
-    assert_push_event(view, "page_save_requested", %{})
-    refute has_element?(view, "[data-testid='page-author']")
-
-    render_hook(view, "editing:save", %{
-      "documents" => [document_snapshot("main", "Info save")]
-    })
-
-    assert has_element?(view, "[data-testid='page-author']")
-
-    enable_editing(view)
-    view |> element("[data-testid='revisions-toggle']") |> render_click()
-    assert_push_event(view, "page_save_requested", %{})
-    refute_patched(view)
-
-    render_hook(view, "editing:save", %{
-      "documents" => [document_snapshot("main", "Versions save")]
-    })
-
-    assert_patch(view, ~p"/test-space/wiki/home/versions")
-    assert [latest, first] = scope |> PageRevision.list!(page)
-    assert latest.search_text == "Versions save"
-    assert first.search_text == "Info save"
 
     monitor = Process.monitor(shared_doc)
     :ok = Collaboration.close_document(shared_doc)
@@ -402,7 +371,7 @@ defmodule LexWeb.PageLiveTest do
     enable_editing(view)
 
     view
-    |> element("[data-testid='revisions-toggle']")
+    |> element("[data-testid='page-done']")
     |> render_click()
 
     assert_push_event(view, "page_save_requested", %{})
@@ -410,7 +379,7 @@ defmodule LexWeb.PageLiveTest do
     render_hook(view, "editing:save", %{"error" => "snapshot_failed"})
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
-    assert has_element?(view, "button[aria-label='End editing']")
+    assert has_element?(view, "[data-testid='page-done']")
     assert render(view) =~ "Could not save the document"
     refute_patched(view)
   end
@@ -496,7 +465,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(editor, "[data-testid='page-editor'][data-editable=true]")
     refute_patched(editor)
 
-    editor |> element("[data-testid='editing-toggle']") |> render_click()
+    editor |> element("[data-testid='page-done']") |> render_click()
     assert_push_event(editor, "page_save_requested", %{})
 
     render_hook(editor, "editing:save", %{
@@ -592,11 +561,11 @@ defmodule LexWeb.PageLiveTest do
     first_revision = scope |> create_revision(page, "First version")
     second_revision = scope |> create_revision(page, "Second version")
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(view, "#revision-preview-#{second_revision.id}")
     assert render(view) =~ "First version"
-    assert has_element?(view, "[aria-label='Enable editing']")
+    assert has_element?(view, "[data-testid='page-done']")
     assert has_element?(view, "a#previous-revision")
     assert has_element?(view, "button#next-revision[disabled]")
 
@@ -604,7 +573,7 @@ defmodule LexWeb.PageLiveTest do
     |> element("a#previous-revision")
     |> render_click()
 
-    assert_patch(view, ~p"/test-space/wiki/home/revisions/1")
+    assert_patch(view, ~p"/test-space/wiki/home/versions/1")
     assert has_element?(view, "#revision-preview-#{first_revision.id}")
 
     assert has_element?(
@@ -614,12 +583,20 @@ defmodule LexWeb.PageLiveTest do
 
     assert has_element?(view, "button#previous-revision[disabled]")
     assert has_element?(view, "a#next-revision")
-    assert has_element?(view, "#current-page-editor.hidden #lexical-editor-#{page.id}")
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    assert_patch(view, ~p"/test-space/wiki/home")
+
+    render_click(view, "revisions:done")
+    refute_patched(view)
+    refute has_element?(view, "[phx-hook='LexicalRevisionPreview']")
   end
 
   test "shows an empty history before the first version", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert render(view) =~ "No versions yet"
     refute has_element?(view, "button[aria-label='Restore revision']")
@@ -629,7 +606,7 @@ defmodule LexWeb.PageLiveTest do
     page = scope |> Page.ensure!("Home")
     revision = scope |> create_revision(page, "First version")
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(
              view,
@@ -670,7 +647,7 @@ defmodule LexWeb.PageLiveTest do
     _revision = scope |> create_revision(other_page, "Other content")
 
     assert_raise Ash.Error.Query.NotFound, fn ->
-      live(conn, ~p"/test-space/wiki/home/revisions/1")
+      live(conn, ~p"/test-space/wiki/home/versions/1")
     end
   end
 
@@ -684,7 +661,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
     :ok = SharedDoc.observe(shared_doc)
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions/1")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions/1")
 
     view
     |> element("button[aria-label='Restore revision']")

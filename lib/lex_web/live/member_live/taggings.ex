@@ -76,26 +76,6 @@ defmodule LexWeb.MemberLive.Taggings do
     end
   end
 
-  attr(:mode, :atom, required: true)
-
-  def render_actions(assigns) do
-    ~H"""
-    <Layouts.action_button
-      active?={@mode == :add_tagging}
-      icon="hero-plus-micro"
-      phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
-      title="Add assessment"
-    />
-
-    <Layouts.action_button
-      active?={@mode == :sort_taggings}
-      icon="hero-arrows-up-down"
-      phx-click={delegate_event((@mode == :sort_taggings && "mode:reset") || "sorting:start")}
-      title="Sort"
-    />
-    """
-  end
-
   attr(:taggings, :map, required: true)
 
   def render_sorting(assigns) do
@@ -178,6 +158,32 @@ defmodule LexWeb.MemberLive.Taggings do
     >
       <.icon name="hero-pencil-micro" />
     </button>
+    """
+  end
+
+  attr(:mode, :atom, required: true)
+
+  def button_sort(assigns) do
+    ~H"""
+    <Layouts.action_button
+      active?={@mode == :sort_taggings}
+      icon="hero-arrows-up-down"
+      phx-click={delegate_event((@mode == :sort_taggings && "mode:reset") || "sorting:start")}
+      title="Sort"
+    />
+    """
+  end
+
+  attr(:mode, :atom, required: true)
+
+  def button_add(assigns) do
+    ~H"""
+    <Layouts.action_button
+      active?={@mode == :add_tagging}
+      icon="hero-plus-micro"
+      phx-click={delegate_event((@mode == :add_tagging && "mode:reset") || "form:new")}
+      title="Add assessment"
+    />
     """
   end
 end
