@@ -32,7 +32,7 @@ defmodule LexWeb.TopicLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(&prepare_description/1, &PageEditor.refresh_content/1)
+      |> PageEditor.configure(&prepare_description/1, &return_to_topic/1)
 
     {:ok, socket}
   end
@@ -43,9 +43,14 @@ defmodule LexWeb.TopicLive do
 
     case find_topic(scope, slug) do
       {:ok, topic} ->
+        live_action = socket.assigns[:action_after_slug_patch] || socket.assigns.live_action
+
         socket =
           socket
-          |> assign(topic: topic)
+          |> assign(:topic, topic)
+          |> assign(:routed_slug, slug)
+          |> assign(:live_action, live_action)
+          |> assign(:action_after_slug_patch, nil)
           |> Rename.clear()
           |> Taggings.load_topic()
           |> PageEditor.load_description(topic)
@@ -75,10 +80,15 @@ defmodule LexWeb.TopicLive do
 
     case Ash.get(Topic, id, load: [:author], scope: scope) do
       {:ok, topic} when topic.name != previous.name or topic.slug != previous.slug ->
+        path =
+          if socket.assigns.live_action != :editing do
+            Path.to(scope, topic)
+          end
+
         socket =
           socket
           |> assign(:topic, topic)
-          |> Rename.apply_change(previous, topic, "Topic", Path.to(scope, topic))
+          |> Rename.apply_change(previous, topic, "Topic", path)
 
         {:noreply, socket}
 
@@ -137,7 +147,10 @@ defmodule LexWeb.TopicLive do
     socket =
       socket
       |> PageEditor.transition(fn socket ->
-        socket |> Rename.clear() |> assign(:live_action, live_action)
+        socket
+        |> Rename.clear()
+        |> assign(:live_action, live_action)
+        |> sync_slug()
       end)
 
     {:noreply, socket}
@@ -291,6 +304,22 @@ defmodule LexWeb.TopicLive do
       saving?={@editing.saving?}
     />
     """
+  end
+
+  def sync_slug(socket) do
+    %{live_action: live_action, routed_slug: slug, scope: scope, topic: topic} = socket.assigns
+
+    if topic.slug == slug do
+      socket
+    else
+      socket
+      |> assign(:action_after_slug_patch, live_action)
+      |> push_patch(to: Path.to(scope, topic), replace: true)
+    end
+  end
+
+  defp return_to_topic(%{assigns: %{scope: scope, topic: topic}} = socket) do
+    socket |> push_patch(to: Path.to(scope, topic), replace: true)
   end
 
   defp prepare_description(%{assigns: %{scope: scope, topic: topic}}) do

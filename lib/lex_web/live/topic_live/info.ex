@@ -8,6 +8,7 @@ defmodule LexWeb.TopicLive.Info do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.Router.Path
+  alias LexWeb.TopicLive
 
   @impl true
   def handle_event("toggle", _, socket) do
@@ -31,6 +32,7 @@ defmodule LexWeb.TopicLive.Info do
         |> Rename.clear()
         |> assign(:live_action, live_action)
         |> delegate_assign(%{author: author})
+        |> TopicLive.sync_slug()
       end)
 
     {:noreply, socket}
