@@ -34,69 +34,53 @@ defmodule Lex.Wiki.Page.Save do
            {:ok, host} <- current_scope |> Page.host(current_page),
            true <- current_scope |> Page.Host.can_edit_page?(host),
            :ok <- validate_source(current_scope, current_page, metadata.restored_from_revision_id),
-           {:ok, counts} <- save_documents(current_scope, current_page, snapshots),
-           {:ok, revision} <-
-             record(current_scope, current_page, metadata, metadata.restored_from_revision_id) do
-        Map.put(counts, :revision, revision)
+           :ok <- save_documents(current_scope, current_page, snapshots) do
+        current_scope |> record(current_page, metadata)
       else
         {:ok, nil} -> {:error, :editing_not_permitted}
         false -> {:error, :editing_not_permitted}
         {:error, _reason} = error -> error
       end
     end, tenant: space_id)
+    |> case do
+      {:ok, :ok} -> :ok
+      {:error, _reason} = error -> error
+    end
   end
 
   defp save_documents(scope, page, snapshots) do
-    Enum.reduce_while(snapshots, {:ok, %{saved: 0, unchanged: 0}}, fn snapshot, {:ok, counts} ->
+    Enum.reduce_while(snapshots, :ok, fn snapshot, :ok ->
       case save_document(scope, page, snapshot) do
-        {:ok, status} -> {:cont, {:ok, Map.update!(counts, status, &(&1 + 1))}}
+        :ok -> {:cont, :ok}
         {:error, reason} -> {:halt, {:error, {:document_save_failed, snapshot.document_key, reason}}}
       end
     end)
   end
 
   defp save_document(scope, page, snapshot) do
-    %{document_key: key, lexical_state: state, search_text: text, yjs_state: yjs} = snapshot
-    hash = content_hash(state)
+    key = snapshot.document_key
+    hash = content_hash(snapshot.lexical_state)
 
-    with {:ok, content} <- PageDocument.get_content(scope, page, key) do
-      if match?(%{content_hash: ^hash}, content) do
-        {:ok, :unchanged}
-      else
-        with {:ok, _document} <- write_document(scope, page, key, yjs, state, text, hash) do
-          {:ok, :saved}
-        end
-      end
+    case scope |> PageDocument.get_content(page, key) do
+      {:ok, %{content_hash: ^hash}} -> :ok
+      {:ok, _content} -> scope |> write_document(page, snapshot, hash)
+      {:error, _reason} = error -> error
     end
   end
 
-  defp record(
-        scope,
-        page,
-        %{lexical_state: lexical_state, search_text: search_text} = content,
-        restored_from_revision_id
-      ) do
-    content_hash = content_hash(lexical_state)
-    contributor_membership_ids = Map.get(content, :contributor_membership_ids, [])
+  defp record(scope, page, metadata) do
+    hash = content_hash(metadata.lexical_state)
 
-    with {:ok, latest_revision} <- scope |> latest(page) do
-      if latest_revision != nil and latest_revision.content_hash == content_hash do
-        {:ok, :unchanged}
-      else
-        scope
-        |> create(
-          page,
-          lexical_state,
-          search_text,
-          content_hash,
-          restored_from_revision_id,
-          contributor_membership_ids
-        )
-        |> case do
-          {:ok, _revision} -> {:ok, :saved}
-          {:error, error} -> {:error, error}
-        end
-      end
+    case scope |> latest(page) do
+      {:ok, %{content_hash: ^hash}} ->
+        :ok
+
+      {:ok, revision} ->
+        number = if revision, do: revision.number + 1, else: 1
+        scope |> create_revision(page, metadata, hash, number)
+
+      {:error, _reason} = error ->
+        error
     end
   end
 
@@ -104,6 +88,7 @@ defmodule Lex.Wiki.Page.Save do
     PageRevision
     |> Ash.Query.filter(page_id == ^page.id)
     |> Ash.Query.sort(number: :desc)
+    |> Ash.Query.select([:number, :content_hash])
     |> Ash.read_first(scope: scope)
   end
 
@@ -130,54 +115,43 @@ defmodule Lex.Wiki.Page.Save do
     {:error, Ash.Error.to_error_class(error)}
   end
 
-  defp write_document(
-         scope,
-         page,
-         document_key,
-         yjs_state,
-         lexical_state,
-         search_text,
-         content_hash
-       ) do
+  defp write_document(scope, page, snapshot, hash) do
+    changes = %{
+      content_hash: hash,
+      document_key: snapshot.document_key,
+      lexical_state: snapshot.lexical_state,
+      page_id: page.id,
+      search_text: snapshot.search_text,
+      yjs_state: snapshot.yjs_state
+    }
+
     PageDocument
-    |> Ash.Changeset.for_create(
-      :save,
-      %{
-        content_hash: content_hash,
-        document_key: document_key,
-        lexical_state: lexical_state,
-        page_id: page.id,
-        search_text: search_text,
-        yjs_state: yjs_state
-      },
-      scope: scope
-    )
+    |> Ash.Changeset.for_create(:save, changes, scope: scope)
     |> Ash.create(authorize?: false)
+    |> case do
+      {:ok, _document} -> :ok
+      {:error, _reason} = error -> error
+    end
   end
 
-  defp create(
-         scope,
-         page,
-         lexical_state,
-         search_text,
-         content_hash,
-         restored_from_revision_id,
-         contributor_membership_ids
-       ) do
+  defp create_revision(scope, page, metadata, hash, number) do
+    changes = %{
+      contributor_membership_ids: Map.get(metadata, :contributor_membership_ids, []),
+      content_hash: hash,
+      lexical_state: metadata.lexical_state,
+      number: number,
+      page_id: page.id,
+      restored_from_revision_id: metadata.restored_from_revision_id,
+      search_text: metadata.search_text
+    }
+
     PageRevision
-    |> Ash.Changeset.for_create(
-      :create,
-      %{
-        contributor_membership_ids: contributor_membership_ids,
-        content_hash: content_hash,
-        lexical_state: lexical_state,
-        page_id: page.id,
-        restored_from_revision_id: restored_from_revision_id,
-        search_text: search_text
-      },
-      scope: scope
-    )
+    |> Ash.Changeset.for_create(:create, changes, scope: scope)
     |> Ash.create(authorize?: false)
+    |> case do
+      {:ok, _revision} -> :ok
+      {:error, _reason} = error -> error
+    end
   end
 
   defp content_hash(lexical_state) do

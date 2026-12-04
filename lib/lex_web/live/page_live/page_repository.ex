@@ -124,8 +124,8 @@ defmodule LexWeb.PageLive.PageRepository do
     scope = socket.assigns.scope
 
     with {:ok, page} <- Page.get(page_id, scope: scope),
-         {:ok, result} <- scope |> Collaboration.save(page, documents) do
-      {:reply, %{ok: true, result: result}, socket}
+         :ok <- scope |> Collaboration.save(page, documents) do
+      {:reply, %{ok: true}, socket}
     else
       {:error, reason} -> {:reply, %{ok: false, error: inspect(reason)}, socket}
     end

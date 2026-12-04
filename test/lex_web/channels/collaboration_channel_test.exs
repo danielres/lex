@@ -185,10 +185,10 @@ defmodule LexWeb.CollaborationChannelTest do
       document_snapshot("caption-1", "Caption")
     ]
 
-    assert {:ok, %{revision: :saved, saved: 2, unchanged: 0}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
-    assert {:ok, %{revision: :unchanged, saved: 0, unchanged: 2}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
     page_documents =
@@ -433,7 +433,7 @@ defmodule LexWeb.CollaborationChannelTest do
       document_snapshot("caption-1", "Caption")
     ]
 
-    assert {:ok, %{revision: :saved}} = scope |> Collaboration.save(page, documents)
+    assert :ok = scope |> Collaboration.save(page, documents)
 
     [revision] = scope |> PageRevision.list!(page)
     contributor_membership_ids = Enum.map(revision.contributors, & &1.id)
@@ -444,7 +444,7 @@ defmodule LexWeb.CollaborationChannelTest do
 
     :ok = Contributors.record(main_room, main_editor_scope.membership.id)
 
-    assert {:ok, %{revision: :unchanged}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
     assert Contributors.capture([main_room]).contributor_membership_ids == []

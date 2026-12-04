@@ -5,7 +5,6 @@ defmodule Lex.Wiki.PageRevision do
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Validations.RelationshipInSpace
-  alias Lex.Wiki.PageRevision.Changes.SetNumber
 
   use Ash.Resource,
     domain: Lex.Wiki,
@@ -35,12 +34,12 @@ defmodule Lex.Wiki.PageRevision do
       accept [
         :content_hash,
         :lexical_state,
+        :number,
         :page_id,
         :restored_from_revision_id,
         :search_text
       ]
 
-      change SetNumber
       change {Lex.Changes.RelateActorMembership, attribute: :saved_by_membership_id}
       change manage_relationship(:contributor_membership_ids, :contributors,
                type: :append,

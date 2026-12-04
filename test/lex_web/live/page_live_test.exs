@@ -247,7 +247,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
     snapshot = document_snapshot("main", "Reusable content")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                embedded_page,
@@ -278,7 +278,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
     snapshot = document_snapshot("main", "Private content")
 
-    assert {:ok, :saved} =
+    assert :ok =
              other_scope
              |> Lex.DataCase.save_page_document(
                other_page,
@@ -746,7 +746,7 @@ defmodule LexWeb.PageLiveTest do
   end
 
   defp create_revision(scope, page, text, contributor_membership_ids \\ []) do
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,

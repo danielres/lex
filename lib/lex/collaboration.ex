@@ -70,9 +70,8 @@ defmodule Lex.Collaboration do
         restored_from_revision_id: restored_from_revision_id
       }
 
-      with {:ok, _counts} = result <- scope |> Page.save(page, prepared, metadata) do
-        :ok = Contributors.acknowledge(contributions)
-        result
+      with :ok <- scope |> Page.save(page, prepared, metadata) do
+        Contributors.acknowledge(contributions)
       end
     end
   end

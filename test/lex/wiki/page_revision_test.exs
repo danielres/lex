@@ -14,7 +14,7 @@ defmodule Lex.Wiki.PageRevisionTest do
     first_state = lexical_state("First version")
     second_state = lexical_state("Second version")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,
@@ -22,7 +22,7 @@ defmodule Lex.Wiki.PageRevisionTest do
                nil
              )
 
-    assert {:ok, :unchanged} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,
@@ -30,7 +30,7 @@ defmodule Lex.Wiki.PageRevisionTest do
                nil
              )
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,
@@ -55,7 +55,7 @@ defmodule Lex.Wiki.PageRevisionTest do
     contributor_scope = %{scope | user: user, membership: invitation}
     {:ok, contributor} = contributor_scope |> Membership.accept(invitation, "Contributor")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,
@@ -77,7 +77,7 @@ defmodule Lex.Wiki.PageRevisionTest do
     first_page = scope |> Page.ensure!("First Page")
     second_page = scope |> Page.ensure!("Second Page")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                first_page,
@@ -85,7 +85,7 @@ defmodule Lex.Wiki.PageRevisionTest do
                nil
              )
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                second_page,
@@ -107,7 +107,7 @@ defmodule Lex.Wiki.PageRevisionTest do
     other_page = scope |> Page.ensure!("Other Page")
     first_state = lexical_state("First version")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,
@@ -117,7 +117,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     [source_revision] = scope |> PageRevision.list!(page)
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_revision(
                page,

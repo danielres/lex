@@ -100,7 +100,7 @@ defmodule LexWeb.PageLive.Revisions do
     scope
     |> Collaboration.save(page, documents, revision_id)
     |> case do
-      {:ok, _result} ->
+      :ok ->
         socket =
           socket
           |> delegate_assign(:restoring?, false)
@@ -124,7 +124,7 @@ defmodule LexWeb.PageLive.Revisions do
     scope
     |> Collaboration.save(page, documents)
     |> case do
-      {:ok, _result} ->
+      :ok ->
         {:reply, %{ok: true}, socket}
 
       {:error, _reason} ->

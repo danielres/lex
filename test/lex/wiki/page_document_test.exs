@@ -27,7 +27,7 @@ defmodule Lex.Wiki.PageDocumentTest do
     page = scope |> Page.ensure!("Home")
     lexical_state = lexical_state("First version", format: 0)
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,
@@ -51,7 +51,7 @@ defmodule Lex.Wiki.PageDocumentTest do
     page = scope |> Page.ensure!("Home")
     lexical_state = lexical_state("", format: 0)
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,
@@ -77,7 +77,7 @@ defmodule Lex.Wiki.PageDocumentTest do
       }
     }
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,
@@ -171,12 +171,12 @@ defmodule Lex.Wiki.PageDocumentTest do
     lexical_state = lexical_state("Same content", format: 0)
     content = %{lexical_state: lexical_state, search_text: "Same content"}
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope |> Lex.DataCase.save_page_document(page, "main", document("first state"), content)
 
     [first_document] = Ash.read!(PageDocument, scope: scope)
 
-    assert {:ok, :unchanged} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(page, "main", document("different yjs state"), content)
 
@@ -189,7 +189,7 @@ defmodule Lex.Wiki.PageDocumentTest do
   test "persists formatting changes when searchable text is unchanged", %{scope: scope} do
     page = scope |> Page.ensure!("Home")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,
@@ -200,7 +200,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     [first_document] = Ash.read!(PageDocument, scope: scope)
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,
@@ -218,7 +218,7 @@ defmodule Lex.Wiki.PageDocumentTest do
     page = scope |> Page.ensure!("Home")
     lexical_state = lexical_state("Searchable", format: 0)
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
              |> Lex.DataCase.save_page_document(
                page,

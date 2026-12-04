@@ -61,10 +61,10 @@ defmodule LexWeb.Live.PageEditor.Editing do
     scope = socket.assigns.scope
 
     with %Page{} = page <- socket.assigns[:page],
-         {:ok, counts} <- scope |> Collaboration.save(page, documents) do
+         :ok <- scope |> Collaboration.save(page, documents) do
       socket = socket |> finish_editing()
 
-      {:reply, %{ok: true, result: counts}, socket}
+      {:reply, %{ok: true}, socket}
     else
       nil ->
         save_failed(socket)
