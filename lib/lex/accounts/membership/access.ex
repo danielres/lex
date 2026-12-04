@@ -4,26 +4,38 @@ defmodule Lex.Accounts.Membership.Access do
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Privilege
   alias Lex.Accounts.Space
+  alias Lex.Scope
 
   def available_privileges, do: Privilege.values()
 
-  def effective_privileges(%Lex.Scope{
-        user: %{id: user_id},
-        membership: %Membership{
-          status: :active,
-          privileges: privileges,
-          space_id: space_id,
-          user_id: user_id
-        },
-        space: %Space{id: space_id, owner_id: owner_id}
-      }) do
-    if user_id == owner_id, do: Privilege.values(), else: privileges
+  def effective_privileges(%Scope{} = scope) do
+    cond do
+      !Scope.active_member?(scope) -> []
+      Scope.space_owner?(scope) -> available_privileges()
+      true -> scope.membership.privileges
+    end
   end
 
   def effective_privileges(_scope), do: []
 
   def can?(scope, privilege) do
     privilege in effective_privileges(scope)
+  end
+
+  def can_edit_page?(%Scope{} = scope, %Membership{} = membership) do
+    Scope.active_member?(scope) and
+      membership.status == :active and
+      membership.space_id == scope.space.id and
+      (membership.user_id == scope.user.id or Scope.space_owner?(scope))
+  end
+
+  def can_edit_page?(%Scope{}, _membership), do: false
+
+  def active_scope(user, space_id) do
+    with {:ok, %Membership{} = membership} <- get_active_membership(user.id, space_id),
+         {:ok, space} <- Space |> Ash.get(space_id, authorize?: false) do
+      {:ok, %Scope{user: user, membership: membership, space: space}}
+    end
   end
 
   def check_active_member(actor_id, space_id) do

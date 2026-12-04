@@ -111,9 +111,18 @@ defmodule LexWeb.TopicLive do
 
   @impl true
   def handle_info(%Ash.Notifier.Notification{resource: resource} = notification, socket)
-      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument, Lex.Wiki.PageRevision] do
-    socket = socket |> PageEditor.refresh_description(socket.assigns.topic, notification)
+      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument] do
+    topic = socket.assigns.topic
 
+    socket =
+      socket
+      |> PageRepository.refresh(notification)
+      |> PageEditor.refresh_description(topic, notification)
+
+    {:noreply, socket}
+  end
+
+  def handle_info(%Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision}, socket) do
     {:noreply, socket}
   end
 
@@ -193,6 +202,7 @@ defmodule LexWeb.TopicLive do
           <:actions>
             <.action_buttons
               editing={@editing}
+              topic={@topic}
               scope={@scope}
               live_action={@live_action}
               sortable?={@taggings.status == :ready}
@@ -260,6 +270,7 @@ defmodule LexWeb.TopicLive do
 
   attr :editing, :map, required: true
   attr :scope, Lex.Scope, required: true
+  attr :topic, Topic, required: true
   attr :sortable?, :boolean, required: true
   attr :live_action, :atom, required: true
 
@@ -276,7 +287,7 @@ defmodule LexWeb.TopicLive do
 
     <Shortcut.render key="e" direction="bottom">
       <PageEditor.edit_button
-        :if={can?(@scope, :edit_topics)}
+        :if={Topic.can_edit_page?(@scope, @topic)}
         active?={@live_action == :editing}
         saving?={@editing.saving?}
       />
@@ -284,7 +295,9 @@ defmodule LexWeb.TopicLive do
     """
   end
   defp prepare_description(%{assigns: %{scope: scope, topic: topic}}) do
-    scope |> Lex.Wiki.Page.ensure_description(topic)
+    with {:ok, current} <- Ash.get(Topic, topic.id, scope: scope) do
+      scope |> Lex.Wiki.Page.ensure_description(current)
+    end
   end
 
 end

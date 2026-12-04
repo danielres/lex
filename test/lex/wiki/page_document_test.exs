@@ -1,6 +1,7 @@
 defmodule Lex.Wiki.PageDocumentTest do
   use Lex.DataCase
 
+  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
 
@@ -28,7 +29,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "main",
                document("first version"),
@@ -52,14 +53,14 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "caption-1",
                document(""),
                %{lexical_state: lexical_state, search_text: ""}
              )
 
-    [page_document] = Ash.read!(PageDocument, scope: scope)
+    page_document = Enum.find(Ash.read!(PageDocument, scope: scope), &(&1.document_key == "caption-1"))
 
     assert page_document.lexical_state == lexical_state
     assert page_document.search_text == ""
@@ -78,7 +79,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "main",
                document(""),
@@ -89,7 +90,54 @@ defmodule Lex.Wiki.PageDocumentTest do
     assert page_document.search_text == ""
   end
 
-  test "rejects page content without searchable text", %{scope: scope} do
+  test "rolls back earlier documents when a later document is invalid", %{scope: scope} do
+    page = scope |> Page.ensure!("Home")
+    {:ok, yjs_state} = document("Text") |> Yex.encode_state_as_update()
+
+    main = %{
+      document_key: "main",
+      lexical_state: lexical_state("Text", format: 0),
+      search_text: "Text",
+      yjs_state: yjs_state
+    }
+
+    invalid = %{main | document_key: ""}
+    metadata = %{contributor_membership_ids: [], restored_from_revision_id: nil}
+
+    assert {:error, _error} = scope |> Page.save(page, [main, invalid], metadata)
+    assert {:ok, nil} = scope |> PageDocument.get_content(page, "main")
+    assert [] = scope |> Lex.Wiki.PageRevision.list!(page)
+  end
+
+  test "checks the current privileges when saving with a stale editor scope", %{scope: owner} do
+    page = owner |> Page.ensure!("Home")
+    user = create_user("Editor")
+    {:ok, invited} = owner |> Membership.invite(user.id)
+    editor = %{owner | user: user, membership: invited}
+    {:ok, membership} = editor |> Membership.accept(invited, "Editor")
+    editor = %{editor | membership: membership}
+    assert {:ok, _membership} = owner |> Membership.set_privileges(membership, [])
+
+    content = %{lexical_state: lexical_state("Edit", format: 0), search_text: "Edit"}
+
+    assert {:error, _error} =
+             Lex.DataCase.save_page_document(editor, page, "main", document("Edit"), content)
+
+    assert {:ok, nil} = owner |> PageDocument.get_content(page, "main")
+  end
+
+  test "rejects a page from another space", %{scope: scope} do
+    page = scope |> Page.ensure!("Home")
+    other_scope = create_scope("Other Space")
+    content = %{lexical_state: lexical_state("Edit", format: 0), search_text: "Edit"}
+
+    assert {:error, _error} =
+             Lex.DataCase.save_page_document(other_scope, page, "main", document("Edit"), content)
+
+    assert {:ok, nil} = scope |> PageDocument.get_content(page, "main")
+  end
+
+  test "denies direct document writes", %{scope: scope} do
     page = scope |> Page.ensure!("Home")
 
     result =
@@ -101,18 +149,14 @@ defmodule Lex.Wiki.PageDocumentTest do
           document_key: "main",
           lexical_state: lexical_state("Text", format: 0),
           page_id: page.id,
+          search_text: "Text",
           yjs_state: <<0>>
         },
         scope: scope
       )
       |> Ash.create()
 
-    assert {:error, %Ash.Error.Invalid{errors: errors}} = result
-
-    assert Enum.any?(
-             errors,
-             &match?(%Ash.Error.Changes.Required{field: :search_text}, &1)
-           )
+    assert {:error, %Ash.Error.Forbidden{}} = result
   end
 
   test "returns no page content before a document is saved", %{scope: scope} do
@@ -127,13 +171,13 @@ defmodule Lex.Wiki.PageDocumentTest do
     content = %{lexical_state: lexical_state, search_text: "Same content"}
 
     assert {:ok, :saved} =
-             scope |> PageDocument.save(page, "main", document("first state"), content)
+             scope |> Lex.DataCase.save_page_document(page, "main", document("first state"), content)
 
     [first_document] = Ash.read!(PageDocument, scope: scope)
 
     assert {:ok, :unchanged} =
              scope
-             |> PageDocument.save(page, "main", document("different yjs state"), content)
+             |> Lex.DataCase.save_page_document(page, "main", document("different yjs state"), content)
 
     [second_document] = Ash.read!(PageDocument, scope: scope)
 
@@ -146,7 +190,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "main",
                document("text"),
@@ -157,7 +201,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "main",
                document("text"),
@@ -175,7 +219,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                page,
                "main",
                document("first"),

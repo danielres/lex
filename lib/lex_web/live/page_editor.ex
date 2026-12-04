@@ -42,17 +42,31 @@ defmodule LexWeb.Live.PageEditor do
   end
 
   def refresh_description(socket, owner, notification) do
+    page = socket.assigns.page
+
     case notification do
-      %Notification{resource: Page, data: %Page{topic_id: id}}
+      %Notification{
+        resource: Page,
+        action: %{name: :create_topic_description},
+        data: %Page{topic_id: id}
+      }
       when is_struct(owner, Topic) and owner.id == id ->
         socket |> load_description(owner)
 
-      %Notification{resource: Page, data: %Page{membership_id: id}}
+      %Notification{
+        resource: Page,
+        action: %{name: :create_member_description},
+        data: %Page{membership_id: id}
+      }
       when is_struct(owner, Membership) and owner.id == id ->
         socket |> load_description(owner)
 
-      %Notification{resource: PageDocument, action: %{name: :save}, data: %{page_id: id}}
-      when socket.assigns.page.id == id ->
+      %Notification{
+        resource: PageDocument,
+        action: %{name: :save},
+        data: %{page_id: id, document_key: "main"}
+      }
+      when page.id == id ->
         socket |> refresh_content()
 
       _ ->
@@ -93,7 +107,7 @@ defmodule LexWeb.Live.PageEditor do
       class="lexical-editor"
       data-testid="page-editor"
       data-save-event={Editing.save_event()}
-      data-collaborator-display-name={@scope.user.display_name}
+      data-collaborator-display-name={@scope.membership.display_name}
       data-collaborator-hue={@scope.user.hue}
       data-document-id={@page.id}
       data-toolbar-target-id={toolbar_id(@page)}

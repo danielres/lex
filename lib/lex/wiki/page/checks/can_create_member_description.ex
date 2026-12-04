@@ -3,6 +3,7 @@ defmodule Lex.Wiki.Page.Checks.CanCreateMemberDescription do
 
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Membership.Access
+  alias Lex.Scope
 
   @impl true
   def describe(_options), do: "the active profile belongs to the actor or the actor owns the space"
@@ -11,20 +12,17 @@ defmodule Lex.Wiki.Page.Checks.CanCreateMemberDescription do
   def match?(nil, _context, _options), do: {:ok, false}
 
   def match?(actor, %{changeset: changeset} = context, _options) do
-    membership_id = Ash.Changeset.get_attribute(changeset, :membership_id)
+    profile_id = changeset |> Ash.Changeset.get_attribute(:membership_id)
 
     with {:ok, space_id} <- Ash.Scope.ToOpts.get_tenant(context),
-         {:ok, membership} <-
-           Ash.get(Membership, membership_id,
-             tenant: space_id,
-             authorize?: false,
-             not_found_error?: false
-           ) do
-      case membership do
-        %{status: :active, user_id: user_id} when user_id == actor.id -> {:ok, true}
-        %{status: :active} -> actor.id |> Access.check_owner(space_id)
-        _ -> {:ok, false}
-      end
+         {:ok, %Scope{} = scope} <- Access.active_scope(actor, space_id),
+         {:ok, %Membership{} = profile} <-
+           Ash.get(Membership, profile_id, scope: scope, not_found_error?: false) do
+      {:ok, Membership.can_edit_page?(scope, profile)}
+    else
+      :error -> {:ok, false}
+      {:ok, nil} -> {:ok, false}
+      {:error, _reason} = error -> error
     end
   end
 end

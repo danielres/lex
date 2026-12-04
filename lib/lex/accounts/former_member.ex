@@ -9,6 +9,7 @@ defmodule Lex.Accounts.FormerMember do
   """
 
   alias Lex.Accounts.Membership
+  alias Lex.Scope
 
   use Ash.Resource,
     otp_app: :lex,
@@ -100,7 +101,7 @@ defmodule Lex.Accounts.FormerMember do
   def get_membership(_scope, nil), do: nil
 
   def get_membership(scope, %{id: id}) do
-    with true <- scope.user.id == scope.space.owner_id,
+    with true <- Scope.space_owner?(scope),
          {:ok, %Membership{status: status, slug: slug} = membership}
          when status != :active and is_binary(slug) <- scope |> Membership.get(id) do
       membership |> Ash.load!(:hue, scope: scope)

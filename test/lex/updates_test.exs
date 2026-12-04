@@ -5,7 +5,6 @@ defmodule Lex.UpdatesTest do
   alias Lex.Topics.Topic
   alias Lex.Updates
   alias Lex.Wiki.Page
-  alias Lex.Wiki.PageRevision
 
   test "groups renames and keeps wiki creation separate from later revisions" do
     scope = create_scope()
@@ -17,10 +16,10 @@ defmodule Lex.UpdatesTest do
     page = Ash.create!(Page, %{name: "Guide"}, action: :create, scope: scope)
 
     assert {:ok, :saved} =
-             PageRevision.record(scope, page, %{lexical_state: %{}, search_text: ""}, nil)
+             Lex.DataCase.save_page_revision(scope, page, %{lexical_state: %{}, search_text: ""}, nil)
 
     assert {:ok, :saved} =
-             PageRevision.record(
+             Lex.DataCase.save_page_revision(
                scope,
                page,
                %{lexical_state: %{"root" => %{}}, search_text: ""},

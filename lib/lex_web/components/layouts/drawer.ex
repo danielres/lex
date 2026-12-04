@@ -2,6 +2,7 @@ defmodule LexWeb.Layouts.Drawer do
   use LexWeb, :html
 
   alias LexWeb.Components
+  alias Lex.Scope
   alias LexWeb.Components.Shortcut
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -49,7 +50,7 @@ defmodule LexWeb.Layouts.Drawer do
         />
 
         <.aside_link
-          :if={@scope.space.owner_id == @scope.user.id}
+          :if={Scope.space_owner?(@scope)}
           active?={@active == "admin"}
           expand?={@open?}
           icon="hero-shield-exclamation-mini"

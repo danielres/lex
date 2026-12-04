@@ -250,7 +250,7 @@ defmodule LexWeb.PageLiveTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                embedded_page,
                "main",
                document("Reusable content"),
@@ -281,7 +281,7 @@ defmodule LexWeb.PageLiveTest do
 
     assert {:ok, :saved} =
              other_scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                other_page,
                "main",
                document("Private content"),
@@ -711,7 +711,7 @@ defmodule LexWeb.PageLiveTest do
   defp create_revision(scope, page, text, contributor_membership_ids \\ []) do
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{
                  contributor_membership_ids: contributor_membership_ids,

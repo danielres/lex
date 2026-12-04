@@ -2,6 +2,7 @@ defmodule LexWeb.PageLive.PageRepository do
   use LexWeb, :live_view
   use LiveDelegate, path: [:page_repository]
 
+  alias Ash.Notifier.Notification
   alias Lex.Collaboration
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
@@ -17,6 +18,42 @@ defmodule LexWeb.PageLive.PageRepository do
 
     socket |> delegate_assign(:pages, pages)
   end
+
+  def refresh(
+        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,
+        %Notification{
+          resource: Page,
+          action: %{name: action},
+          data: %Page{space_id: space_id, topic_id: nil, membership_id: nil}
+        }
+      )
+      when action in [:create, :rename, :destroy] do
+    socket |> reload()
+  end
+
+  def refresh(
+        socket,
+        %Notification{
+          resource: PageDocument,
+          action: %{name: :save},
+          data: %{document_key: "main"} = document
+        }
+      ) do
+    page_repository = socket.assigns.page_repository
+
+    if page_repository |> includes?(document.page_id) do
+      socket
+      |> push_event(content_updated_event(), %{
+        content_hash: document.content_hash,
+        lexical_state: document.lexical_state,
+        page_id: document.page_id
+      })
+    else
+      socket
+    end
+  end
+
+  def refresh(socket, _notification), do: socket
 
   def encode(page_repository, scope) do
     page_repository.pages

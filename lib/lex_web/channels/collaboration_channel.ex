@@ -7,7 +7,6 @@ defmodule LexWeb.CollaborationChannel do
   alias Lex.Accounts.Membership
   alias Lex.Collaboration
   alias Lex.Wiki.Page
-  alias Lex.Wiki.Page.Access, as: PageAccess
   alias Yex.Sync
   alias Yex.Sync.SharedDoc
 
@@ -74,11 +73,11 @@ defmodule LexWeb.CollaborationChannel do
 
   def handle_in("yjs", message, socket) when is_binary(message) do
     with {:ok, socket} <- refresh_scope(socket) do
-      scope = socket.assigns.scope
+      %{scope: scope, page: page} = socket.assigns
+      document_update? = Collaboration.document_update?(message)
 
-      if !Collaboration.document_update?(message) or
-           PageAccess.can_edit?(scope.user, socket.assigns.page) == {:ok, true} do
-        membership = socket.assigns.scope.membership
+      if !document_update? or can_edit_page?(scope, page) do
+        membership = scope.membership
 
         :ok = SharedDoc.send_yjs_message(socket.assigns.shared_doc, message)
         :ok = Collaboration.record_update(socket.assigns.room, membership.id, message)
@@ -148,6 +147,13 @@ defmodule LexWeb.CollaborationChannel do
 
   def terminate(_reason, _socket), do: :ok
 
+  defp can_edit_page?(scope, page) do
+    case scope |> Page.host(page) do
+      {:ok, host} -> Page.Host.can_edit_page?(scope, host)
+      {:error, _reason} -> false
+    end
+  end
+
   defp refresh_scope(socket) do
     scope = socket.assigns.scope
 
@@ -201,7 +207,7 @@ defmodule LexWeb.CollaborationChannel do
       if user_id == scope.user.id do
         :ok
       else
-        Phoenix.PubSub.subscribe(Lex.PubSub, "membership:#{page.space_id}:#{user_id}")
+        scope |> Membership.subscribe(user_id)
       end
     end
   end

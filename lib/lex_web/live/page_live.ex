@@ -30,7 +30,7 @@ defmodule LexWeb.PageLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(&{:ok, &1.assigns.page}, &return_to_page/1)
+      |> PageEditor.configure(&prepare_page/1, &return_to_page/1)
 
     if connected?(socket), do: Wiki.subscribe()
     {:ok, socket}
@@ -41,8 +41,11 @@ defmodule LexWeb.PageLive do
     do: Navigation.handle_params(socket, params)
 
   @impl true
-  def handle_info(%Notification{} = notification, socket),
-    do: Notifications.handle(socket, notification)
+  def handle_info(%Notification{} = notification, socket) do
+    socket
+    |> PageRepository.refresh(notification)
+    |> Notifications.handle(notification)
+  end
 
   def dialog?(live_action) do
     live_action == :info ||
@@ -208,5 +211,9 @@ defmodule LexWeb.PageLive do
 
   defp return_to_page(%{assigns: %{scope: scope, page: page}} = socket) do
     socket |> push_patch(replace: true, to: Path.to(scope, page))
+  end
+
+  defp prepare_page(%{assigns: %{scope: scope, page: page}}) do
+    if Page.can_edit_page?(scope, page), do: {:ok, page}, else: {:error, :editing_not_permitted}
   end
 end

@@ -74,9 +74,18 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def handle_info(%Ash.Notifier.Notification{resource: resource} = notification, socket)
-      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument, Lex.Wiki.PageRevision] do
-    socket = socket |> PageEditor.refresh_description(socket.assigns.profile, notification)
+      when resource in [Lex.Wiki.Page, Lex.Wiki.PageDocument] do
+    profile = socket.assigns.profile
 
+    socket =
+      socket
+      |> PageRepository.refresh(notification)
+      |> PageEditor.refresh_description(profile, notification)
+
+    {:noreply, socket}
+  end
+
+  def handle_info(%Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision}, socket) do
     {:noreply, socket}
   end
 
@@ -180,7 +189,7 @@ defmodule LexWeb.MemberLive do
 
     <Shortcut.render key="e" direction="bottom">
       <PageEditor.edit_button
-        :if={@scope.membership.id == @profile.id || @scope.user.id == @scope.space.owner_id}
+        :if={Membership.can_edit_page?(@scope, @profile)}
         active?={@live_action == :editing}
         saving?={@editing.saving?}
       />
@@ -188,7 +197,9 @@ defmodule LexWeb.MemberLive do
     """
   end
   defp prepare_description(%{assigns: %{scope: scope, profile: profile}}) do
-    scope |> Lex.Wiki.Page.ensure_description(profile)
+    with {:ok, current} <- Ash.get(Membership, profile.id, scope: scope) do
+      scope |> Lex.Wiki.Page.ensure_description(current)
+    end
   end
 
 end

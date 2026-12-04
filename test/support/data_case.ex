@@ -71,4 +71,39 @@ defmodule Lex.DataCase do
       end)
     end)
   end
+
+  def save_page_document(scope, page, key, doc, content) do
+    {:ok, yjs_state} = Yex.encode_state_as_update(doc)
+    snapshot = Map.merge(content, %{document_key: key, yjs_state: yjs_state})
+
+    snapshots =
+      if key == "main" do
+        [snapshot]
+      else
+        [%{snapshot | document_key: "main", lexical_state: %{}, search_text: ""}, snapshot]
+      end
+
+    case Lex.Wiki.Page.save(scope, page, snapshots, page_save_metadata(%{}, nil)) do
+      {:ok, %{saved: 0}} -> {:ok, :unchanged}
+      {:ok, _counts} -> {:ok, :saved}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def save_page_revision(scope, page, content, restored_from_revision_id) do
+    {:ok, yjs_state} = Yex.Doc.new() |> Yex.encode_state_as_update()
+    snapshot = Map.merge(content, %{document_key: "main", yjs_state: yjs_state})
+
+    case Lex.Wiki.Page.save(scope, page, [snapshot], page_save_metadata(content, restored_from_revision_id)) do
+      {:ok, %{revision: status}} -> {:ok, status}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  defp page_save_metadata(content, restored_from_revision_id) do
+    %{
+      contributor_membership_ids: Map.get(content, :contributor_membership_ids, []),
+      restored_from_revision_id: restored_from_revision_id
+    }
+  end
 end

@@ -16,7 +16,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{lexical_state: first_state, search_text: "First version"},
                nil
@@ -24,7 +24,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :unchanged} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{lexical_state: first_state, search_text: "First version"},
                nil
@@ -32,7 +32,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{lexical_state: second_state, search_text: "Second version"},
                nil
@@ -57,7 +57,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{
                  contributor_membership_ids: [contributor.id],
@@ -79,7 +79,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                first_page,
                %{lexical_state: lexical_state("First"), search_text: "First"},
                nil
@@ -87,7 +87,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                second_page,
                %{lexical_state: lexical_state("Second"), search_text: "Second"},
                nil
@@ -109,7 +109,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{lexical_state: first_state, search_text: "First version"},
                nil
@@ -119,7 +119,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:ok, :saved} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{
                  lexical_state: lexical_state("Restored version"),
@@ -133,7 +133,7 @@ defmodule Lex.Wiki.PageRevisionTest do
 
     assert {:error, _error} =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                other_page,
                %{lexical_state: lexical_state("Invalid"), search_text: "Invalid"},
                source_revision.id

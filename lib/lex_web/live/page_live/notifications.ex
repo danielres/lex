@@ -3,41 +3,11 @@ defmodule LexWeb.PageLive.Notifications do
 
   alias Ash.Notifier.Notification
   alias Lex.Wiki.Page
-  alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Navigation
-  alias LexWeb.PageLive.PageRepository
   alias LexWeb.PageLive.Revisions
   alias LexWeb.Router.Path
-
-  def handle(
-        socket,
-        %Notification{
-          resource: PageDocument,
-          action: %{name: :save},
-          data: %{document_key: "main"} = page_document
-        }
-      ) do
-    page_repository = socket.assigns.page_repository
-    page_id = page_document.page_id
-
-    socket =
-      if page_repository |> PageRepository.includes?(page_id) do
-        socket
-        |> push_event(PageRepository.content_updated_event(), %{
-          content_hash: page_document.content_hash,
-          lexical_state: page_document.lexical_state,
-          page_id: page_document.page_id
-        })
-      else
-        socket
-      end
-
-    {:noreply, socket}
-  end
-
-  def handle(socket, %Notification{resource: PageDocument}), do: {:noreply, socket}
 
   def handle(
         socket,
@@ -48,7 +18,10 @@ defmodule LexWeb.PageLive.Notifications do
     socket =
       case page do
         %{id: page_id} = page when revision.page_id == page_id ->
-          revision_number = requested_revision_number(socket)
+          live_action = socket.assigns.live_action
+          requested_number = socket.assigns.revisions.requested_number
+
+          revision_number = if live_action == :revisions, do: requested_number
 
           socket
           |> Revisions.reload(page, revision_number)
@@ -73,7 +46,7 @@ defmodule LexWeb.PageLive.Notifications do
       if page == nil and created_page.space_id == space.id and created_page.slug == creation.slug do
         socket |> Navigation.load_page(created_page, nil)
       else
-        socket |> PageRepository.reload()
+        socket
       end
 
     {:noreply, socket}
@@ -83,18 +56,13 @@ defmodule LexWeb.PageLive.Notifications do
         socket,
         %Notification{resource: Page, action: %{name: :rename}, data: renamed_page}
       ) do
-    %{page: previous, live_action: live_action, scope: scope} = socket.assigns
+    %{page: previous, live_action: live_action, scope: scope, page_repository: repository} =
+      socket.assigns
 
-    socket =
-      if renamed_page.space_id == scope.space.id do
-        socket |> PageRepository.reload()
-      else
-        socket
-      end
-
-    with %Page{id: id} <- previous,
+    with true <- renamed_page.space_id == scope.space.id,
+         %Page{id: id} <- previous,
          true <- id == renamed_page.id,
-         %Page{} = page <- Enum.find(socket.assigns.page_repository.pages, &(&1.id == id)),
+         %Page{} = page <- Enum.find(repository.pages, &(&1.id == id)),
          true <- previous.name != page.name or previous.slug != page.slug do
       path = if live_action != :editing, do: Navigation.page_path(socket, page)
 
@@ -118,17 +86,11 @@ defmodule LexWeb.PageLive.Notifications do
         |> Toast.put_toast(:info, "Page #{page.name} was deleted")
         |> push_navigate(to: Path.wiki(scope), replace: true)
       else
-        PageRepository.reload(socket)
+        socket
       end
 
     {:noreply, socket}
   end
 
-  defp requested_revision_number(%{
-         assigns: %{live_action: :revisions, revisions: revisions}
-       }) do
-    revisions.requested_number
-  end
-
-  defp requested_revision_number(_socket), do: nil
+  def handle(socket, %Notification{}), do: {:noreply, socket}
 end

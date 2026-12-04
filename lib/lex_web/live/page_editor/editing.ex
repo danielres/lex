@@ -4,6 +4,7 @@ defmodule LexWeb.Live.PageEditor.Editing do
 
   require Logger
 
+  alias Lex.Accounts.Membership
   alias Lex.Collaboration
   alias Lex.Wiki.Page
 
@@ -28,22 +29,27 @@ defmodule LexWeb.Live.PageEditor.Editing do
 
   @impl true
   def handle_event("toggle", _params, socket) do
-    editing = socket.assigns.editing
+    %{editing: editing, live_action: live_action} = socket.assigns
 
     socket =
       cond do
         editing.saving? ->
           socket
 
-        socket.assigns.live_action == :editing ->
+        live_action == :editing ->
           socket
-          |> transition(nil)
+          |> transition(&close_editor/1)
 
         true ->
           start_editing(socket)
       end
 
     {:noreply, socket}
+  end
+
+  def handle_event("save", _params, %{assigns: %{live_action: action, editing: editing}} = socket)
+      when action != :editing or not editing.saving? do
+    {:reply, %{ok: false}, socket}
   end
 
   def handle_event("save", %{"documents" => documents}, socket)
@@ -78,14 +84,17 @@ defmodule LexWeb.Live.PageEditor.Editing do
   end
 
   defp start_editing(socket) do
-    case socket.assigns.editing.prepare_page.(socket) do
-      {:ok, page} ->
-        socket
-        |> assign(:page, page)
-        |> assign(:live_action, :editing)
+    %{scope: scope, editing: editing} = socket.assigns
 
-      {:error, _error} ->
-        socket |> put_flash(:error, "Could not open the document for editing")
+    with {:ok, %Lex.Scope{} = active_scope} <-
+           Membership.Access.active_scope(scope.user, scope.space.id),
+         socket = socket |> assign(:scope, active_scope),
+         {:ok, %Page{} = page} <- editing.prepare_page.(socket) do
+      socket
+      |> assign(:page, page)
+      |> assign(:live_action, :editing)
+    else
+      _ -> socket |> put_flash(:error, "Could not open the document for editing")
     end
   end
 
@@ -111,7 +120,7 @@ defmodule LexWeb.Live.PageEditor.Editing do
       |> delegate_assign(:after_save, nil)
       |> on_saved.()
 
-    if next, do: next.(socket), else: close_editor(socket)
+    next.(socket)
   end
 
   defp close_editor(socket), do: socket |> assign(:live_action, :show)

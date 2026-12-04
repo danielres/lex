@@ -7,6 +7,7 @@ defmodule Lex.Wiki.Page do
   alias Lex.Accounts.User
   alias Lex.Topics.Topic
   alias Lex.Validations.RelationshipInSpace
+  alias Lex.Wiki.Page.Access
   alias Lex.Wiki.Page.Changes.SetNameAndSlug
   alias Lex.Wiki.PageSlug
   alias Lex.Wiki.PageName
@@ -17,6 +18,10 @@ defmodule Lex.Wiki.Page do
     extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  def save(scope, page, snapshots, metadata), do: __MODULE__.Save.run(scope, page, snapshots, metadata)
+
+  def can_edit_page?(scope, page), do: Access.can_edit_page?(scope, page)
 
   paper_trail do
     primary_key_type :uuid_v7
@@ -99,7 +104,6 @@ defmodule Lex.Wiki.Page do
     end
 
     policy action(:create_member_description) do
-      forbid_unless ActiveMember
       authorize_if Lex.Wiki.Page.Checks.CanCreateMemberDescription
     end
 
@@ -187,48 +191,64 @@ defmodule Lex.Wiki.Page do
       message: "Not available"
   end
 
+  def host(
+        %Lex.Scope{space: %{id: space_id}} = scope,
+        %{__struct__: __MODULE__, space_id: space_id} = page
+      ) do
+    case page do
+      %{membership_id: id} when not is_nil(id) ->
+        Membership |> Ash.get(id, scope: scope, not_found_error?: false)
+
+      %{topic_id: id} when not is_nil(id) ->
+        Topic |> Ash.get(id, scope: scope, not_found_error?: false)
+
+      _page ->
+        {:ok, page}
+    end
+  end
+
+  def host(%Lex.Scope{}, _page), do: {:ok, nil}
+
   def description(scope, %Topic{id: id}), do: find_description(scope, :topic_id, id)
 
   def description(scope, %Membership{id: id}), do: find_description(scope, :membership_id, id)
 
-  def ensure_description(scope, %Topic{id: id}) do
-    scope |> ensure_description(:create_topic_description, :topic_id, id)
+  def ensure_description(scope, %Topic{id: id} = topic) do
+    if scope |> Topic.can_edit_page?(topic) do
+      scope |> ensure_description(:create_topic_description, :topic_id, id)
+    else
+      {:error, :editing_not_permitted}
+    end
   end
 
-  def ensure_description(scope, %Membership{id: id}) do
-    scope |> ensure_description(:create_member_description, :membership_id, id)
+  def ensure_description(scope, %Membership{id: id} = membership) do
+    if scope |> Membership.can_edit_page?(membership) do
+      scope |> ensure_description(:create_member_description, :membership_id, id)
+    else
+      {:error, :editing_not_permitted}
+    end
   end
 
   defp ensure_description(scope, action, field, id) do
     case scope |> find_description(field, id) do
-      {:ok, nil} ->
-        __MODULE__
-        |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
-        |> Ash.create()
-        |> case do
-          {:ok, page} ->
-            {:ok, page}
+      {:ok, nil} -> scope |> create_description(action, field, id)
+      result -> result
+    end
+  end
 
-          {:error, error} ->
-            case scope |> find_description(field, id) do
-              {:ok, %{id: _} = page} ->
-                case Lex.Wiki.Page.Access.can_edit?(scope.user, page) do
-                  {:ok, true} -> {:ok, page}
-                  _ -> {:error, error}
-                end
-              _ -> {:error, error}
-            end
-        end
-
+  defp create_description(scope, action, field, id) do
+    __MODULE__
+    |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
+    |> Ash.create()
+    |> case do
       {:ok, page} ->
-        case Lex.Wiki.Page.Access.can_edit?(scope.user, page) do
-          {:ok, true} -> {:ok, page}
-          {:ok, false} -> {:error, :editing_not_permitted}
-          {:error, error} -> {:error, error}
-        end
+        {:ok, page}
 
       {:error, error} ->
-        {:error, error}
+        case scope |> find_description(field, id) do
+          {:ok, %{id: _} = page} -> {:ok, page}
+          _ -> {:error, error}
+        end
     end
   end
 
