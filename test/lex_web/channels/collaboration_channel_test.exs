@@ -301,7 +301,7 @@ defmodule LexWeb.CollaborationChannelTest do
     page = scope |> Page.ensure!(unique_slug())
     room = "#{page.id}/main"
     editor = create_user("Editor")
-    editor_scope = scope |> member_scope(editor, "Editor")
+    editor_scope = scope |> member_scope(editor, "Editor") |> grant_page_editing(scope)
     socket = editor_scope |> join_channel(room)
 
     {:ok, _membership} = scope |> Membership.set_privileges(editor_scope.membership, [])
@@ -400,8 +400,12 @@ defmodule LexWeb.CollaborationChannelTest do
     caption_room = "#{page.id}/caption-1"
     main_editor = create_user("Main Editor")
     caption_editor = create_user("Caption Editor")
-    main_editor_scope = scope |> member_scope(main_editor, "Main Editor")
-    caption_editor_scope = scope |> member_scope(caption_editor, "Caption Editor")
+    main_editor_scope =
+      scope |> member_scope(main_editor, "Main Editor") |> grant_page_editing(scope)
+
+    caption_editor_scope =
+      scope |> member_scope(caption_editor, "Caption Editor") |> grant_page_editing(scope)
+
     saver_socket = scope |> join_channel(main_room)
     main_socket = main_editor_scope |> join_channel(main_room)
     caption_socket = caption_editor_scope |> join_channel(caption_room)
@@ -538,6 +542,13 @@ defmodule LexWeb.CollaborationChannelTest do
     member = create_user("Reader")
     member_scope = scope |> member_scope(member, "Reader")
     {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [])
+
+    %{member_scope | membership: membership}
+  end
+
+  defp grant_page_editing(member_scope, owner_scope) do
+    {:ok, membership} =
+      owner_scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
 
     %{member_scope | membership: membership}
   end

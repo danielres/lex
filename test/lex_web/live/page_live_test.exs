@@ -106,8 +106,6 @@ defmodule LexWeb.PageLiveTest do
     page = scope |> Page.ensure!("Existing Page")
     member = create_user("Reader")
     member_scope = scope |> add_member(member, "Reader")
-    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [])
-    member_scope = %{member_scope | membership: membership}
     conn = conn |> recycle() |> log_in_user(member)
 
     assert {:ok, fetched_page} = member_scope |> Page.fetch_by_slug(page.slug)
@@ -165,6 +163,7 @@ defmodule LexWeb.PageLiveTest do
     scope |> Page.ensure!("Home")
     member = create_user("Connected Editor")
     member_scope = scope |> add_member(member, "Connected Editor")
+    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
     conn = conn |> recycle() |> log_in_user(member)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
@@ -173,7 +172,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-editable='true']")
 
     assert {:ok, _membership} =
-             scope |> Membership.set_privileges(member_scope.membership, [])
+             scope |> Membership.set_privileges(membership, [])
 
     refute has_element?(view, "[data-testid='editing-toggle']")
     assert has_element?(view, "[data-testid='page-editor'][data-editable='false']")
@@ -384,6 +383,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, invitation} = Membership.invite(scope, author.id)
     author_scope = %{scope | user: author, membership: invitation}
     {:ok, membership} = Membership.accept(author_scope, invitation, "Space Author")
+    {:ok, membership} = scope |> Membership.set_privileges(membership, [:edit_pages])
     Page.ensure!(%{author_scope | membership: membership}, "Shared Page")
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/shared-page")

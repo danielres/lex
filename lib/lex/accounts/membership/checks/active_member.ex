@@ -7,11 +7,10 @@ defmodule Lex.Accounts.Membership.Checks.ActiveMember do
   def describe(_options), do: "actor is an active member"
 
   @impl true
-  def match?(nil, _context, _options), do: {:ok, false}
-
-  def match?(actor, context, _options) do
-    with {:ok, space_id} <- Ash.Scope.ToOpts.get_tenant(context) do
-      actor.id |> Access.check_active_member(space_id)
-    end
+  def match?(%{id: actor_id}, %{subject: %{tenant: space_id}}, _options)
+      when not is_nil(space_id) do
+    actor_id |> Access.check_active_member(space_id)
   end
+
+  def match?(_actor, _context, _options), do: {:ok, false}
 end

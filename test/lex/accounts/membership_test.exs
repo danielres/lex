@@ -20,7 +20,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.status == :invited
     assert membership.display_name == nil
     assert membership.slug == nil
-    assert membership.privileges == [:edit_pages]
+    assert membership.privileges == [:edit_own_member_page]
   end
 
   test "reaccepting without a display name retains the normalized identity", %{scope: scope} do
@@ -146,6 +146,40 @@ defmodule Lex.Accounts.MembershipTest do
     assert {:error, _error} =
              scope
              |> Membership.set_privileges(owner_membership, [:edit_pages])
+  end
+
+  test "profile editing can be delegated for active members in the same space", %{scope: scope} do
+    owner = scope |> activate_owner()
+    editor = create_user("Editor")
+    profile_user = create_user("Profile")
+    {:ok, editor_invitation} = owner |> Membership.invite(editor.id)
+    {:ok, profile_invitation} = owner |> Membership.invite(profile_user.id)
+    editor_scope = owner |> membership_scope(editor, editor_invitation)
+    profile_scope = owner |> membership_scope(profile_user, profile_invitation)
+    {:ok, editor_membership} = editor_scope |> Membership.accept(editor_invitation, "Editor")
+    {:ok, profile} = profile_scope |> Membership.accept(profile_invitation, "Profile")
+    editor_scope = %{editor_scope | membership: editor_membership}
+
+    assert editor_scope |> Membership.can_edit_page?(editor_membership)
+    assert owner |> Membership.can_edit_page?(profile)
+    refute editor_scope |> Membership.can_edit_page?(profile)
+
+    {:ok, editor_membership} =
+      owner |> Membership.set_privileges(editor_membership, [:edit_all_member_pages])
+
+    editor_scope = %{editor_scope | membership: editor_membership}
+
+    assert editor_scope |> Membership.can_edit_page?(profile)
+
+    other_space = create_scope("Other Space")
+    refute editor_scope |> Membership.can_edit_page?(other_space.membership)
+
+    {:ok, disabled_profile} = owner |> Membership.disable(profile)
+    refute editor_scope |> Membership.can_edit_page?(disabled_profile)
+
+    {:ok, disabled_editor} = owner |> Membership.disable(editor_membership)
+    editor_scope = %{editor_scope | membership: disabled_editor}
+    refute editor_scope |> Membership.can_edit_page?(owner.membership)
   end
 
   test "privilege management can be delegated without granting a role", %{scope: scope} do

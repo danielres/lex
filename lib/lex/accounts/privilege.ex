@@ -1,12 +1,14 @@
 defmodule Lex.Accounts.Privilege do
   use Ash.Type.Enum,
     values: [
-      edit_topics: "Edit topic descriptions",
-      edit_pages: "Create and edit wiki pages",
-      manage_members: "Invite, reinvite, and disable members",
-      manage_privileges: "Change other members' privileges",
-      manage_space: "Change space settings",
-      view_disabled_memberships: "View disabled memberships",
-      view_pending_memberships: "View pending memberships"
+      edit_own_member_page: "Edit own profile",
+      edit_all_member_pages: "Edit any profile",
+      edit_topics: "Topics: edit any description",
+      edit_pages: "Wiki: create / edit any page",
+      manage_members: "Members: invite / disable",
+      manage_privileges: "Members: delegate own privileges",
+      manage_space: "Space: change settings",
+      view_pending_memberships: "Members: view invited",
+      view_disabled_memberships: "Members: view suspended"
     ]
 end

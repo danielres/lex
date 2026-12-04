@@ -86,9 +86,9 @@ defmodule LexWeb.Live.PageEditor.Editing do
   defp start_editing(socket) do
     %{scope: scope, editing: editing} = socket.assigns
 
-    with {:ok, %Lex.Scope{} = active_scope} <-
-           Membership.Access.active_scope(scope.user, scope.space.id),
-         socket = socket |> assign(:scope, active_scope),
+    with {:ok, %Lex.Scope{} = current_scope} <-
+           Membership.Access.fetch_scope(scope.user, scope.space.id),
+         socket = socket |> assign(:scope, current_scope),
          {:ok, %Page{} = page} <- editing.prepare_page.(socket) do
       socket
       |> assign(:page, page)

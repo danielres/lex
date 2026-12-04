@@ -20,7 +20,7 @@ defmodule Lex.Accounts.Membership.Checks.CanSetPrivileges do
           {:ok, false}
 
         {:ok, false} ->
-          actor.id |> Access.check_privilege(membership.space_id, :manage_privileges)
+          actor |> Access.check_privilege(membership.space_id, :manage_privileges)
 
         {:error, error} ->
           {:error, error}

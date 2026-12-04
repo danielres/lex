@@ -211,7 +211,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :privileges, {:array, Privilege} do
       allow_nil? false
-      default [:edit_pages]
+      default [:edit_own_member_page]
       public? true
     end
   end
@@ -330,10 +330,8 @@ defmodule Lex.Accounts.Membership do
     Ash.Query.load(__MODULE__, [:hue, :invited_name])
   end
 
-  def list_invitable_users!(
-        %Lex.Scope{space: %Space{id: space_id}, user: %User{id: user_id}} = scope
-      ) do
-    case Access.check_privilege(user_id, space_id, :manage_members) do
+  def list_invitable_users!(%Lex.Scope{space: %Space{id: space_id}, user: %User{} = user} = scope) do
+    case user |> Access.check_privilege(space_id, :manage_members) do
       {:ok, true} -> :ok
       {:ok, false} -> raise Ash.Error.Forbidden
       {:error, error} -> raise error

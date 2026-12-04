@@ -27,16 +27,16 @@ defmodule Lex.Wiki.Page.Save do
     space_id = scope.space.id
 
     Ash.transact(Page, fn ->
-      with {:ok, %Lex.Scope{} = active_scope} <-
-             Membership.Access.active_scope(scope.user, space_id),
+      with {:ok, %Lex.Scope{} = current_scope} <-
+             Membership.Access.fetch_scope(scope.user, space_id),
            {:ok, %Page{} = current_page} <-
-             Page.get(page.id, scope: active_scope, lock: :for_update, not_found_error?: false),
-           {:ok, host} <- active_scope |> Page.host(current_page),
-           true <- active_scope |> Page.Host.can_edit_page?(host),
-           :ok <- validate_source(active_scope, current_page, metadata.restored_from_revision_id),
-           {:ok, counts} <- save_documents(active_scope, current_page, snapshots),
+             Page.get(page.id, scope: current_scope, lock: :for_update, not_found_error?: false),
+           {:ok, host} <- current_scope |> Page.host(current_page),
+           true <- current_scope |> Page.Host.can_edit_page?(host),
+           :ok <- validate_source(current_scope, current_page, metadata.restored_from_revision_id),
+           {:ok, counts} <- save_documents(current_scope, current_page, snapshots),
            {:ok, revision} <-
-             record(active_scope, current_page, metadata, metadata.restored_from_revision_id) do
+             record(current_scope, current_page, metadata, metadata.restored_from_revision_id) do
         Map.put(counts, :revision, revision)
       else
         {:ok, nil} -> {:error, :editing_not_permitted}

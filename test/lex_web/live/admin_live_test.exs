@@ -4,6 +4,7 @@ defmodule LexWeb.AdminLiveTest do
   import Phoenix.LiveViewTest
 
   alias Lex.Accounts.Membership
+  alias Lex.Accounts.Privilege
 
   setup :authenticate
 
@@ -32,6 +33,18 @@ defmodule LexWeb.AdminLiveTest do
     assert membership.status == :invited
   end
 
+  test "the owner sees all effective privileges as selected and read-only", %{conn: conn, scope: scope} do
+    {:ok, view, _html} = live(conn, ~p"/test-space/admin")
+    owner_row = "#memberships-list-#{scope.membership.id}"
+
+    for privilege <- Privilege.values() do
+      selector =
+        ~s(#{owner_row} [data-testid="membership-privilege"][phx-value-privilege="#{privilege}"][aria-pressed="true"][disabled])
+
+      assert has_element?(view, selector)
+    end
+  end
+
   test "the owner can change privileges and membership lifecycle", %{conn: conn, scope: scope} do
     member = create_user("Managed Member")
     {:ok, invitation} = scope |> Membership.invite(member.id)
@@ -42,12 +55,13 @@ defmodule LexWeb.AdminLiveTest do
 
     view
     |> element(
-      "[data-testid='membership-privilege'][phx-value-membership_id='#{membership.id}'][phx-value-privilege='edit_pages']"
+      "[data-testid='membership-privilege'][phx-value-membership_id='#{membership.id}'][phx-value-privilege='edit_own_member_page']"
     )
     |> render_click()
 
     assert {:ok, membership} = scope |> Membership.get(membership.id)
     assert membership.privileges == []
+    refute Membership.can_edit_page?(%{member_scope | membership: membership}, membership)
 
     view
     |> element("[data-testid='disable-member'][phx-value-membership_id='#{membership.id}']")
