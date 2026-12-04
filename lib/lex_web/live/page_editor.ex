@@ -10,6 +10,7 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
+  alias Lex.Wiki.PageRevision
 
   def configure(socket, host_key, prepare_page, on_done) do
     socket
@@ -19,7 +20,17 @@ defmodule LexWeb.Live.PageEditor do
 
   def load_revisions(socket, requested_number), do: Revisions.reload(socket, requested_number)
 
-  def refresh_revisions(socket, notification), do: Revisions.refresh(socket, notification)
+  def page_saved(
+        %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
+        %PageRevision{page_id: id},
+        message
+      ) do
+    socket
+    |> Revisions.reload(revisions.requested_number)
+    |> Toast.put_toast(:success, message, duration: 3000)
+  end
+
+  def page_saved(socket, _revision, _message), do: socket
 
   def host_path(socket, host), do: Revisions.host_path(socket, host)
 

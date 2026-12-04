@@ -11,21 +11,9 @@ defmodule LexWeb.PageLive.Notifications do
 
   def handle(
         socket,
-        %Notification{resource: PageRevision, action: %{name: :create}, data: revision} =
-          notification
+        %Notification{resource: PageRevision, action: %{name: :create}, data: revision}
       ) do
-    page = socket.assigns.page
-
-    socket =
-      case page do
-        %{id: page_id} when revision.page_id == page_id ->
-          socket
-          |> PageEditor.refresh_revisions(notification)
-          |> Toast.put_toast(:success, "Page saved", duration: 3000)
-
-        _page ->
-          socket
-      end
+    socket = socket |> PageEditor.page_saved(revision, "Page saved")
 
     {:noreply, socket}
   end

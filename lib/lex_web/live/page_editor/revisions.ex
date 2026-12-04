@@ -2,7 +2,6 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   use LexWeb, :live_view
   use LiveDelegate, path: [:revisions]
 
-  alias Ash.Notifier.Notification
   alias Lex.Accounts.MemberProfile
   alias Lex.Collaboration
   alias Lex.Wiki.Page
@@ -44,15 +43,6 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   end
 
   def reload(socket, _requested_number), do: socket
-
-  def refresh(
-        %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
-        %Notification{resource: PageRevision, action: %{name: :create}, data: %{page_id: id}}
-      ) do
-    socket |> reload(revisions.requested_number)
-  end
-
-  def refresh(socket, _notification), do: socket
 
   def host_path(%{assigns: %{scope: scope, live_action: :revisions, revisions: revisions}}, host),
     do: Path.revisions(scope, host, revisions.requested_number)

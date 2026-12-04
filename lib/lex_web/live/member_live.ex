@@ -107,10 +107,14 @@ defmodule LexWeb.MemberLive do
   end
 
   def handle_info(
-        %Ash.Notifier.Notification{resource: Lex.Wiki.PageRevision} = notification,
+        %Ash.Notifier.Notification{
+          resource: Lex.Wiki.PageRevision,
+          action: %{name: :create},
+          data: revision
+        },
         socket
       ) do
-    socket = socket |> PageEditor.refresh_revisions(notification)
+    socket = socket |> PageEditor.page_saved(revision, "Member description saved")
 
     {:noreply, socket}
   end
