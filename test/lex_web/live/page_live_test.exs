@@ -670,7 +670,7 @@ defmodule LexWeb.PageLiveTest do
     lexical_state = source_revision.lexical_state
     revision_id = source_revision.id
 
-    assert_push_event(view, "revision_restore_requested", %{
+    assert_push_event(view, "revision_restore_started", %{
       lexical_state: ^lexical_state,
       revision_id: ^revision_id
     })
@@ -683,7 +683,7 @@ defmodule LexWeb.PageLiveTest do
     assert preserved_revision.restored_from_revision_id == nil
     assert preserved_revision.search_text == "Unsaved collaborative edits"
 
-    render_hook(view, "revisions:commit_restore", %{
+    render_hook(view, "revisions:save_restored", %{
       "documents" => [document_snapshot("main", "First version restored")],
       "revision_id" => source_revision.id
     })

@@ -45,13 +45,22 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/join"
   end
 
-  def revisions(%Scope{} = scope, host, number \\ nil) do
-    path = (scope |> to(host)) <> "/versions"
+  def base_page(path, :show, _number), do: path
+  def base_page(path, :revisions, nil), do: Elixir.Path.dirname(path)
 
-    if number,
-      do: path <> "/" <> URI.encode(to_string(number), &URI.char_unreserved?/1),
-      else: path
+  def base_page(path, :revisions, _number),
+    do: path |> Elixir.Path.dirname() |> Elixir.Path.dirname()
+
+  def revisions(page_path), do: String.trim_trailing(page_path, "/") <> "/versions"
+
+  def revisions(%Scope{} = scope, host, number \\ nil) do
+    scope |> to(host) |> revisions() |> revision(number)
   end
+
+  def revision(revisions_path, nil), do: revisions_path
+
+  def revision(revisions_path, number),
+    do: revisions_path <> "/" <> URI.encode(to_string(number), &URI.char_unreserved?/1)
 
   def topics(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/topics"

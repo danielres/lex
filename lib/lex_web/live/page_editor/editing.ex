@@ -31,7 +31,8 @@ defmodule LexWeb.Live.PageEditor.Editing do
     do: {:noreply, socket}
 
   def handle_event("toggle", _params, socket) do
-    socket = socket |> start_editing()
+    host = socket.assigns.host
+    socket = socket |> start_editing(&Page.Host.prepare_page(&1, host))
 
     {:noreply, socket}
   end
@@ -88,12 +89,12 @@ defmodule LexWeb.Live.PageEditor.Editing do
     save_failed(socket)
   end
 
-  defp start_editing(socket) do
-    %{scope: scope, host: host} = socket.assigns
+  def start_editing(socket, prepare_page) do
+    scope = socket.assigns.scope
 
     with {:ok, %Lex.Scope{} = current_scope} <-
            Membership.Access.fetch_scope(scope.user, scope.space.id),
-         {:ok, %Page{} = page} <- current_scope |> Page.Host.prepare_page(host) do
+         {:ok, %Page{} = page} <- current_scope |> prepare_page.() do
       socket
       |> assign(:scope, current_scope)
       |> assign(:page, page)

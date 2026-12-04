@@ -106,12 +106,12 @@ defmodule LexWeb.PageLive do
 
             <Info.render :if={@live_action == :info} page={@host} scope={@scope} info={@info} />
 
-            <PageEditor.versions_dialog
+            <PageEditor.revisions_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
-              host={@host}
               revisions={@revisions}
               scope={@scope}
+              revisions_path={Path.revisions(@scope, @host)}
             />
           </:dialog>
 
@@ -144,7 +144,7 @@ defmodule LexWeb.PageLive do
     ~H"""
     <Info.button_toggle active?={false} />
 
-    <PageEditor.versions_button active?={false} />
+    <PageEditor.revisions_button active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

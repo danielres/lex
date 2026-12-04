@@ -62,6 +62,30 @@ defmodule LexWeb.Router do
         live "/wiki/:page_slug", PageLive, :show
         live "/wiki/:page_slug/versions", PageLive, :revisions
         live "/wiki/:page_slug/versions/:revision_number", PageLive, :revisions
+
+        live "/2/wiki/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Wiki}
+
+        live "/2/wiki/:slug/versions", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Wiki}
+
+        live "/2/wiki/:slug/versions/:revision_number", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Wiki}
+
+        live "/2/topics/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Topic}
+
+        live "/2/topics/:slug/versions", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Topic}
+
+        live "/2/topics/:slug/versions/:revision_number", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Topic}
+
+        live "/2/members/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Member}
+
+        live "/2/members/:slug/versions", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Member}
+
+        live "/2/members/:slug/versions/:revision_number", PageLive2, :revisions,
+          metadata: %{variant: LexWeb.PageLive2.Member}
       end
     end
   end

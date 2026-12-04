@@ -89,7 +89,7 @@ defmodule LexWeb.TopicLiveTest do
     assert_receive {:DOWN, ^monitor, :process, ^document, :normal}
   end
 
-  test "shows empty versions without creating a description", %{
+  test "shows empty revision history without creating a description", %{
     conn: conn,
     scope: scope,
     topic: topic

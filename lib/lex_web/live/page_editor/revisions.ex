@@ -64,9 +64,9 @@ defmodule LexWeb.Live.PageEditor.Revisions do
     Enum.flat_map(membership_ids, &List.wrap(identities[&1]))
   end
 
-  def commit_restore_event, do: delegate_event("commit_restore")
+  def save_restored_event, do: delegate_event("save_restored")
   def preserve_event, do: delegate_event("preserve")
-  def restore_request_event, do: "revision_restore_requested"
+  def restore_started_event, do: "revision_restore_started"
 
   def previous_number(%{selected_number: number}) when is_integer(number) and number > 1,
     do: number - 1
@@ -105,58 +105,20 @@ defmodule LexWeb.Live.PageEditor.Revisions do
 
   def handle_event("done", _params, socket), do: {:noreply, socket}
 
-  def handle_event(
-        "restore",
-        _params,
-        %{assigns: %{live_action: :revisions, revisions: %{selected: %PageRevision{} = revision}}} =
-          socket
-      ) do
-    scope = socket.assigns.scope
-
-    socket =
-      if scope |> Page.Host.can_edit_page?(socket.assigns.host) do
-        socket
-        |> delegate_assign(:restoring?, true)
-        |> push_event(restore_request_event(), %{
-          lexical_state: revision.lexical_state,
-          revision_id: revision.id
-        })
-      else
-        socket
-      end
+  def handle_event("start_restore", _params, socket) do
+    %{scope: scope, host: host} = socket.assigns
+    socket = socket |> start_restore(scope |> Page.Host.can_edit_page?(host))
 
     {:noreply, socket}
   end
 
-  def handle_event("restore", _params, socket), do: {:noreply, socket}
-
-  def handle_event(
-        "commit_restore",
-        %{"documents" => documents, "revision_id" => revision_id},
-        socket
-      )
-      when is_list(documents) do
-    page = socket.assigns.page
-    scope = socket.assigns.scope
-
-    scope
-    |> Collaboration.save(page, documents, revision_id)
-    |> case do
-      :ok ->
-        socket =
-          socket
-          |> delegate_assign(:restoring?, false)
-          |> put_flash(:info, "Revision restored")
-          |> push_patch(to: Path.to(scope, socket.assigns.host))
-
-        {:reply, %{ok: true}, socket}
-
-      {:error, _reason} ->
-        restore_failed(socket)
-    end
+  def handle_event("save_restored", params, socket) do
+    socket
+    |> save_restored(params, fn socket ->
+      %{scope: scope, host: host} = socket.assigns
+      socket |> push_patch(to: Path.to(scope, host))
+    end)
   end
-
-  def handle_event("commit_restore", _params, socket), do: restore_failed(socket)
 
   def handle_event("preserve", %{"documents" => documents}, socket)
       when is_list(documents) do
@@ -175,6 +137,44 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   end
 
   def handle_event("preserve", _params, socket), do: restore_failed(socket)
+
+  def start_restore(
+        %{assigns: %{live_action: :revisions, revisions: %{selected: %PageRevision{} = revision}}} =
+          socket,
+        true
+      ) do
+    socket
+    |> delegate_assign(:restoring?, true)
+    |> push_event(restore_started_event(), %{
+      lexical_state: revision.lexical_state,
+      revision_id: revision.id
+    })
+  end
+
+  def start_restore(socket, _can_edit?), do: socket
+
+  def save_restored(socket, %{"documents" => documents, "revision_id" => revision_id}, next)
+      when is_list(documents) do
+    %{page: page, scope: scope} = socket.assigns
+
+    scope
+    |> Collaboration.save(page, documents, revision_id)
+    |> case do
+      :ok ->
+        socket =
+          socket
+          |> delegate_assign(:restoring?, false)
+          |> put_flash(:info, "Revision restored")
+          |> next.()
+
+        {:reply, %{ok: true}, socket}
+
+      {:error, _reason} ->
+        restore_failed(socket)
+    end
+  end
+
+  def save_restored(socket, _params, _next), do: restore_failed(socket)
 
   defp restore_failed(socket) do
     socket =
@@ -202,9 +202,9 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   end
 
   attr :can_edit?, :boolean, required: true
-  attr :host, :any, required: true
   attr :revisions, :map, required: true
   attr :scope, Lex.Scope, required: true
+  attr :revisions_path, :string, required: true
 
   def render_dialog(assigns) do
     ~H"""
@@ -263,7 +263,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           aria-label="Previous revision"
           class="btn btn-square hover:btn-info"
           id="previous-revision"
-          patch={Path.revisions(@scope, @host, previous_number(@revisions))}
+          patch={Path.revision(@revisions_path, previous_number(@revisions))}
         >
           <.icon name="hero-chevron-left-micro" class="size-4" />
         </.link>
@@ -282,7 +282,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           aria-label="Next revision"
           class="btn btn-square hover:btn-info"
           id="next-revision"
-          patch={Path.revisions(@scope, @host, next_number(@revisions))}
+          patch={Path.revision(@revisions_path, next_number(@revisions))}
         >
           <.icon name="hero-chevron-right-micro" class="size-4" />
         </.link>
@@ -301,7 +301,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           aria-label="Restore revision"
           class="btn btn-info rounded"
           disabled={@revisions.restoring?}
-          phx-click="revisions:restore"
+          phx-click="revisions:start_restore"
           type="button"
         >
           <span :if={@revisions.restoring?} class="loading loading-spinner loading-xs"></span> Restore

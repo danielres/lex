@@ -93,7 +93,7 @@ defmodule LexWeb.PageLive.Navigation do
     |> assign(:host, page)
     |> assign(:page, page)
     |> Rename.clear()
-    |> PageEditor.load_revisions(revision_number)
+    |> PageEditor.reload_revisions(revision_number)
     |> PageRepository.reload()
   end
 
