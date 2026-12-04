@@ -111,7 +111,7 @@ defmodule LexWeb.SpaceLive.Updates do
   defp target_path(_scope, %{target: %Membership{}}), do: nil
 
   defp target_path(scope, %{target: target, revision: number}) when is_integer(number),
-    do: Path.to(scope, target, number)
+    do: Path.revisions(scope, target, number)
 
   defp target_path(scope, %{target: target}), do: Path.to(scope, target)
 

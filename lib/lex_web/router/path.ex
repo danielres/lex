@@ -32,11 +32,6 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/#{page.slug}"
   end
 
-  def to(%Scope{} = scope, %Page{} = page, revision_number)
-      when is_integer(revision_number) or is_binary(revision_number) do
-    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{revision_number}"
-  end
-
   def spaces, do: ~p"/"
   def sign_in, do: ~p"/sign-in"
   def dev_sign_in, do: ~p"/dev/auth/sign-in"
@@ -50,8 +45,12 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/join"
   end
 
-  def revisions(%Scope{} = scope, %Page{} = page) do
-    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions"
+  def revisions(%Scope{} = scope, host, number \\ nil) do
+    path = (scope |> to(host)) <> "/versions"
+
+    if number,
+      do: path <> "/" <> URI.encode(to_string(number), &URI.char_unreserved?/1),
+      else: path
   end
 
   def topics(%Scope{} = scope) do

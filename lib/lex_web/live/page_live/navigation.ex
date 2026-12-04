@@ -5,12 +5,11 @@ defmodule LexWeb.PageLive.Navigation do
   alias Ash.Error.Query.NotFound
   alias Lex.Accounts.Membership.Access
   alias Lex.Wiki.Page
-  alias Lex.Wiki.PageRevision
   alias Lex.Wiki.PageName
   alias LexWeb.PageLive.Creation
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.PageRepository
-  alias LexWeb.PageLive.Revisions
   alias LexWeb.Router.Path
   alias Utils.Slugify
 
@@ -36,33 +35,9 @@ defmodule LexWeb.PageLive.Navigation do
     socket
     |> assign(page: page)
     |> Rename.clear()
-    |> Revisions.reload(page, revision_number)
+    |> PageEditor.load_revisions(revision_number)
     |> PageRepository.reload()
   end
-
-  def page_path(
-        %{
-          assigns: %{
-            live_action: :revisions,
-            revisions: %{
-              requested_number: revision_number,
-              selected: %PageRevision{}
-            },
-            scope: scope
-          }
-        },
-        page
-      )
-      when revision_number != nil,
-      do: Path.to(scope, page, revision_number)
-
-  def page_path(
-        %{assigns: %{live_action: :revisions, scope: scope}},
-        page
-      ),
-      do: Path.revisions(scope, page)
-
-  def page_path(%{assigns: %{scope: scope}}, page), do: Path.to(scope, page)
 
   defp redirect_to_canonical_slug(socket, scope, params, slug, canonical_slug) do
     path =
@@ -77,10 +52,7 @@ defmodule LexWeb.PageLive.Navigation do
               {:error, error} -> raise error
             end
 
-          case params["revision_number"] do
-            nil -> Path.revisions(scope, page)
-            revision_number -> Path.to(scope, page, revision_number)
-          end
+          Path.revisions(scope, page, params["revision_number"])
 
         _live_action ->
           scope |> Path.wiki(canonical_slug)

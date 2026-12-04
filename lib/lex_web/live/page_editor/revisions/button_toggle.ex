@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive.Revisions.ButtonToggle do
+defmodule LexWeb.Live.PageEditor.Revisions.ButtonToggle do
   use LexWeb, :html
   use LiveDelegate, path: [:revisions]
 

@@ -19,6 +19,7 @@ defmodule LexWeb.TopicLive do
   delegate(:graph, Graph)
   delegate(:info, Info, info: false, mount: false)
   delegate(:taggings, Taggings)
+  delegate(:revisions, PageEditor.Revisions, info: false)
   delegate(:ui, UI)
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, info: false)
@@ -32,7 +33,7 @@ defmodule LexWeb.TopicLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(&prepare_description/1, &return_to_topic/1)
+      |> PageEditor.configure(:topic, &prepare_description/1, &return_to_topic/1)
 
     {:ok, socket}
   end

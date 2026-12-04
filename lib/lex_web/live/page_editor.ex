@@ -2,8 +2,8 @@ defmodule LexWeb.Live.PageEditor do
   use LexWeb, :html
 
   alias LexWeb.Live.PageEditor.Editing
+  alias LexWeb.Live.PageEditor.Revisions
   alias LexWeb.PageLive.PageRepository
-  alias LexWeb.PageLive.Revisions
 
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
@@ -11,8 +11,28 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
 
-  def configure(socket, prepare_page, on_done),
-    do: Editing.configure(socket, prepare_page, on_done)
+  def configure(socket, host_key, prepare_page, on_done) do
+    socket
+    |> Editing.configure(prepare_page, on_done)
+    |> Revisions.configure(host_key)
+  end
+
+  def load_revisions(socket, requested_number), do: Revisions.reload(socket, requested_number)
+
+  def refresh_revisions(socket, notification), do: Revisions.refresh(socket, notification)
+
+  def host_path(socket, host), do: Revisions.host_path(socket, host)
+
+  attr :active?, :boolean, required: true
+
+  def versions_button(assigns), do: Revisions.button_toggle(assigns)
+
+  attr :can_edit?, :boolean, required: true
+  attr :host, :any, required: true
+  attr :revisions, :map, required: true
+  attr :scope, Lex.Scope, required: true
+
+  def versions_dialog(assigns), do: Revisions.render_dialog(assigns)
 
   def transition(socket, next), do: Editing.transition(socket, next)
 
@@ -74,12 +94,51 @@ defmodule LexWeb.Live.PageEditor do
     end
   end
 
+  attr :can_edit?, :boolean, required: true
+  attr :class, :string, default: nil
+  attr :live_action, :atom, required: true
+  attr :page, Lex.Wiki.Page, required: true
+  attr :page_repository, :map, required: true
+  attr :revisions, :map, required: true
+  attr :saving?, :boolean, required: true
+  attr :scope, Lex.Scope, required: true
+
+  def content(assigns) do
+    editable? = assigns.can_edit? && assigns.live_action == :editing && !assigns.saving?
+    assigns = assigns |> assign(:editable?, editable?)
+
+    ~H"""
+    <div class={["stacked", @class]}>
+      <section
+        class={["flex min-w-0 flex-col", @live_action == :revisions && "invisible"]}
+        id="current-page-editor"
+        inert={@live_action == :revisions}
+      >
+        <.render
+          editable?={@editable?}
+          page={@page}
+          page_repository={@page_repository}
+          scope={@scope}
+        />
+      </section>
+      <section :if={@live_action == :revisions} class="w-full min-w-0" id="page-revisions">
+        <.render_revision
+          page={@page}
+          page_repository={@page_repository}
+          revisions={@revisions}
+          scope={@scope}
+        />
+      </section>
+    </div>
+    """
+  end
+
   attr :page, Lex.Wiki.Page, required: true
   attr :page_repository, :map, required: true
   attr :revisions, :map, required: true
   attr :scope, Lex.Scope, required: true
 
-  def render_revision(assigns) do
+  defp render_revision(assigns) do
     ~H"""
     <Revisions.render
       data-save-page-event={PageRepository.save_event()}

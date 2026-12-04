@@ -13,6 +13,7 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.UI
 
   delegate(:taggings, Taggings)
+  delegate(:revisions, PageEditor.Revisions, info: false)
   delegate(:ui, UI)
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, info: false)
@@ -33,7 +34,7 @@ defmodule LexWeb.MemberLive do
           |> assign(:live_action, :show)
           |> assign(:profile, profile)
           |> delegate_mount(params, session)
-          |> PageEditor.configure(&prepare_description/1, &PageEditor.refresh_content/1)
+          |> PageEditor.configure(:profile, &prepare_description/1, &PageEditor.refresh_content/1)
           |> PageEditor.load_description(profile)
           |> PageRepository.reload()
 

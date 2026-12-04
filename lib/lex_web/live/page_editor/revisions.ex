@@ -1,9 +1,11 @@
-defmodule LexWeb.PageLive.Revisions do
+defmodule LexWeb.Live.PageEditor.Revisions do
   use LexWeb, :live_view
   use LiveDelegate, path: [:revisions]
 
+  alias Ash.Notifier.Notification
   alias Lex.Accounts.MemberProfile
   alias Lex.Collaboration
+  alias Lex.Wiki.Page
   alias Lex.Wiki.PageRevision
   alias Lex.Wiki.PageRevisionContributor
   alias LexWeb.Components.Avatar
@@ -25,10 +27,12 @@ defmodule LexWeb.PageLive.Revisions do
     })
   end
 
-  def reload(socket, page, requested_number \\ nil) do
-    scope = socket.assigns.scope
+  def configure(socket, host_key), do: delegate_assign(socket, :host_key, host_key)
+
+  def reload(%{assigns: %{live_action: :revisions}} = socket, requested_number) do
+    %{page: page, scope: scope} = socket.assigns
     requested_number = parse_number!(requested_number)
-    selection = scope |> PageRevision.selection!(page, requested_number)
+    selection = selection!(scope, page, requested_number)
 
     socket
     |> delegate_assign(:contributors, contributors(scope, selection.selected))
@@ -38,6 +42,31 @@ defmodule LexWeb.PageLive.Revisions do
     |> delegate_assign(:selected, selection.selected)
     |> delegate_assign(:selected_number, selection.selected_number)
   end
+
+  def reload(socket, _requested_number), do: socket
+
+  def refresh(
+        %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
+        %Notification{resource: PageRevision, action: %{name: :create}, data: %{page_id: id}}
+      ) do
+    socket |> reload(revisions.requested_number)
+  end
+
+  def refresh(socket, _notification), do: socket
+
+  def host_path(%{assigns: %{scope: scope, live_action: :revisions, revisions: revisions}}, host),
+    do: Path.revisions(scope, host, revisions.requested_number)
+
+  def host_path(%{assigns: %{scope: scope}}, host), do: Path.to(scope, host)
+
+  defp selection!(_scope, nil, nil),
+    do: %{latest_number: nil, previous_lexical_state: nil, selected: nil, selected_number: nil}
+
+  defp selection!(_scope, nil, number), do: revision_not_found!(number)
+
+  defp selection!(scope, page, number), do: scope |> PageRevision.selection!(page, number)
+
+  defp host(socket), do: Map.fetch!(socket.assigns, socket.assigns.revisions.host_key)
 
   defp contributors(_scope, nil), do: []
 
@@ -66,27 +95,47 @@ defmodule LexWeb.PageLive.Revisions do
 
   @impl true
   def handle_event("toggle", _params, socket) do
-    %{live_action: live_action, page: page, scope: scope} = socket.assigns
-    path = if live_action == :revisions, do: Path.to(scope, page), else: Path.revisions(scope, page)
-
-    socket = socket |> PageEditor.transition(&push_patch(&1, to: path))
-
-    {:noreply, socket}
-  end
-
-  def handle_event("restore", _params, socket) do
-    revision = socket.assigns.revisions.selected
-
     socket =
       socket
-      |> delegate_assign(:restoring?, true)
-      |> push_event(restore_request_event(), %{
-        lexical_state: revision.lexical_state,
-        revision_id: revision.id
-      })
+      |> PageEditor.transition(fn socket ->
+        %{live_action: live_action, scope: scope} = socket.assigns
+        host = host(socket)
+
+        path =
+          if live_action == :revisions,
+            do: Path.to(scope, host),
+            else: Path.revisions(scope, host)
+
+        socket |> push_patch(to: path)
+      end)
 
     {:noreply, socket}
   end
+
+  def handle_event(
+        "restore",
+        _params,
+        %{assigns: %{live_action: :revisions, revisions: %{selected: %PageRevision{} = revision}}} =
+          socket
+      ) do
+    scope = socket.assigns.scope
+
+    socket =
+      if scope |> Page.Host.can_edit_page?(host(socket)) do
+        socket
+        |> delegate_assign(:restoring?, true)
+        |> push_event(restore_request_event(), %{
+          lexical_state: revision.lexical_state,
+          revision_id: revision.id
+        })
+      else
+        socket
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event("restore", _params, socket), do: {:noreply, socket}
 
   def handle_event(
         "commit_restore",
@@ -105,7 +154,7 @@ defmodule LexWeb.PageLive.Revisions do
           socket
           |> delegate_assign(:restoring?, false)
           |> put_flash(:info, "Revision restored")
-          |> push_patch(to: Path.to(scope, page))
+          |> push_patch(to: Path.to(scope, host(socket)))
 
         {:reply, %{ok: true}, socket}
 
@@ -159,6 +208,11 @@ defmodule LexWeb.PageLive.Revisions do
       primary_key: %{number: revision_number}
   end
 
+  attr :can_edit?, :boolean, required: true
+  attr :host, :any, required: true
+  attr :revisions, :map, required: true
+  attr :scope, Lex.Scope, required: true
+
   def render_dialog(assigns) do
     ~H"""
     <div :if={@revisions.selected}>
@@ -198,7 +252,10 @@ defmodule LexWeb.PageLive.Revisions do
               :for={contributor <- @revisions.contributors}
               alignment="start"
             >
-              <.link navigate={Path.to(@scope, contributor)} aria-label={MemberProfile.label(contributor)}>
+              <.link
+                navigate={Path.to(@scope, contributor)}
+                aria-label={MemberProfile.label(contributor)}
+              >
                 <Avatar.render for={contributor} />
               </.link>
               <:tooltip>{MemberProfile.label(contributor)}</:tooltip>
@@ -213,7 +270,7 @@ defmodule LexWeb.PageLive.Revisions do
           aria-label="Previous revision"
           class="btn btn-square hover:btn-info"
           id="previous-revision"
-          patch={Path.to(@scope, @page, previous_number(@revisions))}
+          patch={Path.revisions(@scope, @host, previous_number(@revisions))}
         >
           <.icon name="hero-chevron-left-micro" class="size-4" />
         </.link>
@@ -232,7 +289,7 @@ defmodule LexWeb.PageLive.Revisions do
           aria-label="Next revision"
           class="btn btn-square hover:btn-info"
           id="next-revision"
-          patch={Path.to(@scope, @page, next_number(@revisions))}
+          patch={Path.revisions(@scope, @host, next_number(@revisions))}
         >
           <.icon name="hero-chevron-right-micro" class="size-4" />
         </.link>
@@ -247,7 +304,7 @@ defmodule LexWeb.PageLive.Revisions do
           <.icon name="hero-chevron-right-micro" class="size-4" />
         </button>
         <button
-          :if={can?(@scope, :edit_pages)}
+          :if={@can_edit?}
           aria-label="Restore revision"
           class="btn btn-info rounded"
           disabled={@revisions.restoring?}

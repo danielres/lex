@@ -6,25 +6,21 @@ defmodule LexWeb.PageLive.Notifications do
   alias Lex.Wiki.PageRevision
   alias LexWeb.Live.Rename
   alias LexWeb.PageLive.Navigation
-  alias LexWeb.PageLive.Revisions
+  alias LexWeb.Live.PageEditor
   alias LexWeb.Router.Path
 
   def handle(
         socket,
-        %Notification{resource: PageRevision, action: %{name: :create}, data: revision}
+        %Notification{resource: PageRevision, action: %{name: :create}, data: revision} =
+          notification
       ) do
     page = socket.assigns.page
 
     socket =
       case page do
-        %{id: page_id} = page when revision.page_id == page_id ->
-          live_action = socket.assigns.live_action
-          requested_number = socket.assigns.revisions.requested_number
-
-          revision_number = if live_action == :revisions, do: requested_number
-
+        %{id: page_id} when revision.page_id == page_id ->
           socket
-          |> Revisions.reload(page, revision_number)
+          |> PageEditor.refresh_revisions(notification)
           |> Toast.put_toast(:success, "Page saved", duration: 3000)
 
         _page ->
@@ -64,7 +60,7 @@ defmodule LexWeb.PageLive.Notifications do
          true <- id == renamed_page.id,
          %Page{} = page <- Enum.find(repository.pages, &(&1.id == id)),
          true <- previous.name != page.name or previous.slug != page.slug do
-      path = if live_action != :editing, do: Navigation.page_path(socket, page)
+      path = if live_action != :editing, do: PageEditor.host_path(socket, page)
 
       socket =
         socket

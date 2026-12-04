@@ -12,7 +12,6 @@ defmodule LexWeb.PageLive do
   alias LexWeb.PageLive.Navigation
   alias LexWeb.PageLive.Notifications
   alias LexWeb.PageLive.PageRepository
-  alias LexWeb.PageLive.Revisions
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -21,7 +20,7 @@ defmodule LexWeb.PageLive do
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:info, Info, info: false, mount: false)
   delegate(:page_repository, PageRepository, info: false)
-  delegate(:revisions, Revisions, info: false)
+  delegate(:revisions, PageEditor.Revisions, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -29,7 +28,7 @@ defmodule LexWeb.PageLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> PageEditor.configure(&prepare_page/1, &return_to_page/1)
+      |> PageEditor.configure(:page, &prepare_page/1, &return_to_page/1)
 
     if connected?(socket), do: Wiki.subscribe()
     {:ok, socket}
@@ -107,9 +106,10 @@ defmodule LexWeb.PageLive do
             </div>
             <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
 
-            <Revisions.render_dialog
+            <PageEditor.versions_dialog
               :if={@live_action == :revisions}
-              page={@page}
+              can_edit?={@can_edit?}
+              host={@page}
               revisions={@revisions}
               scope={@scope}
             />
@@ -123,39 +123,17 @@ defmodule LexWeb.PageLive do
 
       <Creation.render :if={@page == nil} creation={@creation} scope={@scope} />
 
-      <div
+      <PageEditor.content
         :if={@page}
-        class={["stacked flex-1"]}
-      >
-        <section
-          class={[
-            "flex min-w-0 flex-col",
-            @live_action == :revisions && "invisible"
-          ]}
-          id="current-page-editor"
-          inert={@live_action == :revisions}
-        >
-          <PageEditor.render
-            editable?={@can_edit? && @live_action == :editing && !@editing.saving?}
-            page={@page}
-            page_repository={@page_repository}
-            scope={@scope}
-          />
-        </section>
-
-        <section
-          :if={@live_action == :revisions}
-          class="w-full min-w-0"
-          id="page-revisions"
-        >
-          <PageEditor.render_revision
-            page={@page}
-            page_repository={@page_repository}
-            revisions={@revisions}
-            scope={@scope}
-          />
-        </section>
-      </div>
+        class="flex-1"
+        can_edit?={@can_edit?}
+        saving?={@editing.saving?}
+        live_action={@live_action}
+        page={@page}
+        page_repository={@page_repository}
+        revisions={@revisions}
+        scope={@scope}
+      />
     </Layouts.app>
     """
   end
@@ -168,7 +146,7 @@ defmodule LexWeb.PageLive do
     ~H"""
     <Info.button_toggle active?={@live_action == :info} />
 
-    <Revisions.button_toggle active?={@live_action == :revisions} />
+    <PageEditor.versions_button active?={@live_action == :revisions} />
 
     <PageEditor.edit_button
       :if={@can_edit?}
