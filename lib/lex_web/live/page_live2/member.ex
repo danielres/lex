@@ -108,24 +108,24 @@ defmodule LexWeb.PageLive2.Member do
 
   def handle_event(
         "tagging:start_edit",
-        %{"topic-id" => topic_id},
+        %{"id" => id},
         %{assigns: %{live_action: :show, variant_data: %{tagging_form: nil}}} = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
 
     socket =
-      with true <- own_profile?(scope, data.member),
-           %{topic: topic, self_assessment: assessment} <-
-             assessment_group(data.taggings, topic_id) do
+      with %Topics.Tagging{} = tagging <- find_tagging(data.taggings, id),
+           true <- Ash.can?({tagging, :update}, scope) do
         form =
-          [topic]
-          |> Form.build(true)
-          |> Form.with_params(assessment)
-          |> Map.put(:tagging_id, assessment.id)
+          [tagging.topic]
+          |> Form.build(own_profile?(scope, data.member))
+          |> Form.with_params(tagging)
+          |> Map.put(:tagging_id, tagging.id)
 
         socket |> put_tagging_form(form)
       else
-        _ -> socket
+        _ ->
+          socket
       end
 
     {:noreply, socket}
@@ -185,23 +185,39 @@ defmodule LexWeb.PageLive2.Member do
 
   def handle_event(
         "tagging:remove",
-        %{"topic-id" => topic_id},
+        %{"topic-id" => _topic_id},
         %{
           assigns: %{live_action: :show, variant_data: %{tagging_form: %{tagging_id: id}}}
         } = socket
+      ) do
+    taggings = socket.assigns.variant_data.taggings
+
+    socket =
+      case find_tagging(taggings, id) do
+        %Topics.Tagging{} = tagging ->
+          socket |> remove_tagging(tagging)
+
+        _ ->
+          socket
+      end
+
+    {:noreply, socket}
+  end
+
+  def handle_event(
+        "tagging:remove",
+        %{"id" => id},
+        %{assigns: %{live_action: :show, variant_data: %{tagging_form: nil}}} = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
 
     socket =
       with true <- own_profile?(scope, data.member),
-           %{self_assessment: %Topics.Tagging{id: ^id} = assessment} <-
-             assessment_group(data.taggings, topic_id),
-           {:ok, _assessment} <- Topics.Tagging.remove(assessment, scope: scope) do
-        socket
-        |> put_tagging_form(nil)
-        |> Toast.put_toast(:info, "Assessment removed")
+           %Topics.Tagging{} = endorsement <- find_tagging(data.taggings, id),
+           false <- Topics.Tagging.self_assessment?(endorsement) do
+        socket |> remove_tagging(endorsement)
       else
-        _error -> Toast.put_toast(socket, :error, "Could not remove assessment")
+        _ -> socket
       end
 
     {:noreply, socket}
@@ -233,11 +249,13 @@ defmodule LexWeb.PageLive2.Member do
   def body(assigns) do
     own_profile? = own_profile?(assigns.scope, assigns.variant_data.member)
     show_tagging_actions? = assigns.live_action == :show
+    show_card_actions? = show_tagging_actions? and is_nil(assigns.variant_data.tagging_form)
     editing_tagging? = match?(%{tagging_id: _}, assigns.variant_data.tagging_form)
 
     assigns =
       assigns
       |> assign(:own_profile?, own_profile?)
+      |> assign(:show_card_actions?, show_card_actions?)
       |> assign(:show_tagging_actions?, show_tagging_actions?)
       |> assign(:editing_tagging?, editing_tagging?)
 
@@ -287,16 +305,38 @@ defmodule LexWeb.PageLive2.Member do
           scope={@scope}
           taggings={@variant_data.taggings}
         >
-          <:assessment_actions :let={group} :if={@show_tagging_actions? and @own_profile?}>
+          <:assessment_actions :let={group} :if={@show_card_actions? and @own_profile?}>
             <Layouts.action_button
-              :if={group.self_assessment && is_nil(@variant_data.tagging_form)}
+              :if={group.self_assessment}
               data-testid="assessment-edit"
               icon="hero-pencil-micro"
               phx-click="variant:tagging:start_edit"
-              phx-value-topic-id={group.topic.id}
+              phx-value-id={group.self_assessment.id}
               title={"Edit #{group.topic.name} assessment"}
             />
           </:assessment_actions>
+          <:endorsement_actions :let={entry} :if={@show_card_actions?}>
+            <Layouts.action_button
+              :if={entry.endorsement.tagged_by_membership_id == @scope.membership.id}
+              data-testid="endorsement-edit"
+              icon="hero-pencil-micro"
+              phx-click="variant:tagging:start_edit"
+              phx-value-id={entry.endorsement.id}
+              title={"Edit #{entry.topic.name} endorsement"}
+            />
+            <button
+              :if={@own_profile?}
+              aria-label={"Remove #{entry.topic.name} endorsement"}
+              class="btn btn-circle btn-ghost btn-xs hover:btn-error"
+              data-confirm="Remove this endorsement from your profile?"
+              data-testid="endorsement-remove"
+              phx-click="variant:tagging:remove"
+              phx-value-id={entry.endorsement.id}
+              type="button"
+            >
+              <.icon name="hero-x-mark" class="size-4" />
+            </button>
+          </:endorsement_actions>
         </Tagging.ProfileTaggings.render>
       </section>
 
@@ -328,8 +368,11 @@ defmodule LexWeb.PageLive2.Member do
   defp tagging_by(group, author_id),
     do: Enum.find(group.endorsements, &(&1.tagged_by_membership_id == author_id))
 
-  defp assessment_group(taggings, topic_id) do
-    Enum.find(taggings.groups, &(&1.topic.id == topic_id and not is_nil(&1.self_assessment)))
+  defp find_tagging(taggings, id) do
+    Enum.find_value(taggings.groups, fn
+      %{self_assessment: %{id: ^id} = assessment} -> assessment
+      group -> Enum.find(group.endorsements, &(&1.id == id))
+    end)
   end
 
   defp tagging_content(params, false) do
@@ -360,6 +403,21 @@ defmodule LexWeb.PageLive2.Member do
 
   defp put_tagging_form(socket, form) do
     socket |> update(:variant_data, &%{&1 | tagging_form: form})
+  end
+
+  defp remove_tagging(socket, tagging) do
+    scope = socket.assigns.scope
+    label = if Topics.Tagging.self_assessment?(tagging), do: "Assessment", else: "Endorsement"
+
+    case Topics.Tagging.remove(tagging, scope: scope) do
+      {:ok, _tagging} ->
+        socket
+        |> put_tagging_form(nil)
+        |> Toast.put_toast(:info, "#{label} removed")
+
+      {:error, _error} ->
+        Toast.put_toast(socket, :error, "Could not remove #{String.downcase(label)}")
+    end
   end
 
   defp reload_taggings(socket, sorting) do

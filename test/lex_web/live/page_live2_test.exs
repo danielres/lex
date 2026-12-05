@@ -52,7 +52,7 @@ defmodule LexWeb.PageLive2Test do
     refute has_element?(second, "a", "Gardening")
   end
 
-  test "endorses another member and refreshes their open profile", %{
+  test "edits an endorsement as its author and removes it as the recipient across tabs", %{
     conn: conn,
     current_user: user
   } do
@@ -83,6 +83,22 @@ defmodule LexWeb.PageLive2Test do
     refute has_element?(visitor, selector)
     assert has_element?(profile, "a", "Gardening")
     assert render(profile) =~ "A thoughtful mentor"
+
+    refute has_element?(profile, "[data-testid='endorsement-edit']")
+    refute has_element?(visitor, "[data-testid='endorsement-remove']")
+
+    visitor |> element("[data-testid='endorsement-edit']") |> render_click()
+    assert has_element?(visitor, "#{selector} [role='combobox']", "Gardening")
+    assert has_element?(visitor, "#{selector} textarea", "A thoughtful mentor")
+
+    endorsement = %{endorsement | text: "A thoughtful mentor who makes gardening fun"}
+    visitor |> form(selector, tagging: endorsement) |> render_submit()
+    assert render(profile) =~ endorsement.text
+    assert render(visitor) =~ endorsement.text
+
+    profile |> element("[data-testid='endorsement-remove']") |> render_click()
+    refute has_element?(profile, "a", "Gardening")
+    refute has_element?(visitor, "a", "Gardening")
   end
 
   test "renaming a topic redirects both tabs and preserves the versions view", %{
