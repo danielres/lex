@@ -35,7 +35,8 @@ defmodule LexWeb.PageLive2.Wiki do
 
   @impl true
   def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
-    %{scope: scope, variant_data: %{resource: page}} = socket.assigns
+    scope = socket.assigns.scope
+    page = socket.assigns.variant_data.resource
     socket = if can_rename?(scope, page), do: socket |> Rename.start(page), else: socket
 
     {:noreply, socket}
@@ -43,7 +44,8 @@ defmodule LexWeb.PageLive2.Wiki do
 
   @impl true
   def handle_info(notification, socket) do
-    %{resource: previous} = data = socket.assigns.variant_data
+    data = socket.assigns.variant_data
+    previous = data.resource
 
     socket =
       socket

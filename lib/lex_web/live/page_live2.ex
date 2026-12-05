@@ -13,8 +13,11 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.UI
 
   def sync_path(socket, resource) do
-    %{scope: scope, live_action: live_action, page_path: page_path} = socket.assigns
-    path = Path.prototype(scope, resource)
+    live_action = socket.assigns.live_action
+    page_path = socket.assigns.page_path
+    scope = socket.assigns.scope
+
+    path = scope |> Path.prototype(resource)
 
     cond do
       live_action == :editing ->
@@ -54,7 +57,8 @@ defmodule LexWeb.PageLive2 do
   def handle_params(%{"slug" => slug} = params, uri, socket) do
     uri = URI.parse(uri)
     %{variant: variant} = Phoenix.Router.route_info(socket.router, "GET", uri.path, uri.host)
-    %{scope: scope, live_action: live_action} = socket.assigns
+    live_action = socket.assigns.live_action
+    scope = socket.assigns.scope
     revision_number = params["revision_number"]
 
     case scope |> variant.load(slug) do
@@ -87,7 +91,9 @@ defmodule LexWeb.PageLive2 do
 
   @impl true
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
-    %{page: page, variant: variant, variant_data: variant_data} = socket.assigns
+    page = socket.assigns.page
+    variant = socket.assigns.variant
+    variant_data = socket.assigns.variant_data
 
     socket =
       socket
@@ -121,8 +127,9 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
-    %{scope: scope, variant_data: data} = socket.assigns
-    path = Path.prototype_revisions(scope, data.resource)
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+    path = Path.prototype_revisions(scope, resource)
     socket = socket |> push_patch(to: path)
 
     {:noreply, socket}
@@ -277,8 +284,13 @@ defmodule LexWeb.PageLive2 do
       else: socket
   end
 
-  defp can_edit?(%{scope: scope, variant: variant, variant_data: variant_data}),
-    do: scope |> variant.can_edit?(variant_data)
+  defp can_edit?(assigns) do
+    scope = assigns.scope
+    variant = assigns.variant
+    variant_data = assigns.variant_data
+
+    scope |> variant.can_edit?(variant_data)
+  end
 
   attr :module, :atom, required: true
   attr :function, :atom, required: true

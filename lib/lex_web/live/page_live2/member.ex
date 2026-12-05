@@ -48,7 +48,9 @@ defmodule LexWeb.PageLive2.Member do
         %Notification{resource: Topics.Tagging, data: %{taggable_id: taggable_id}},
         socket
       ) do
-    %{resource: member, sorting: sorting} = socket.assigns.variant_data
+    data = socket.assigns.variant_data
+    member = data.resource
+    sorting = data.sorting
 
     socket =
       if taggable_id == member.id do
@@ -75,7 +77,8 @@ defmodule LexWeb.PageLive2.Member do
   end
 
   def handle_event("tagging:start", _params, socket) do
-    %{scope: scope, variant_data: data} = socket.assigns
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
 
     socket =
       case Ash.read(Topics.Topic, scope: scope) do
@@ -93,7 +96,8 @@ defmodule LexWeb.PageLive2.Member do
   end
 
   def handle_event("tagging:start_edit", %{"id" => id}, socket) do
-    %{scope: scope, variant_data: data} = socket.assigns
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
 
     socket =
       with %Topics.Tagging{} = tagging <- find_tagging(data.taggings, id),
@@ -133,7 +137,8 @@ defmodule LexWeb.PageLive2.Member do
         %{"tagging" => params},
         %{assigns: %{variant_data: %{tagging_form: %{} = form}}} = socket
       ) do
-    %{scope: scope, variant_data: data} = socket.assigns
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
     topic_id = params["topic_id"]
     topic = Enum.find(form.topics, &(&1.id == topic_id))
     label = if form.own_profile?, do: "Assessment", else: "Endorsement"
@@ -209,7 +214,10 @@ defmodule LexWeb.PageLive2.Member do
   slot(:editor, required: true)
 
   def body(assigns) do
-    %{resource: member, tagging_form: form, taggings: taggings} = assigns.variant_data
+    data = assigns.variant_data
+    member = data.resource
+    form = data.tagging_form
+    taggings = data.taggings
     own_profile? = own_profile?(assigns.scope, member)
     show_taggings? = assigns.live_action not in [:editing, :revisions]
     show_tagging_actions? = assigns.live_action == :show
@@ -374,7 +382,8 @@ defmodule LexWeb.PageLive2.Member do
   end
 
   defp reload_taggings(socket, sorting) do
-    %{scope: scope, variant_data: data} = socket.assigns
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
 
     case scope |> Topics.Tagging.profile(data.resource, sorting) do
       {:ok, taggings} ->

@@ -46,7 +46,8 @@ defmodule LexWeb.PageLive2.Topic do
 
   @impl true
   def handle_event("sort_members", %{"by" => by}, socket) do
-    %{scope: scope, variant_data: data} = socket.assigns
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
 
     with {:ok, sorting} <- Sorting.change(data.sorting, by),
          {:ok, members} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
@@ -59,7 +60,8 @@ defmodule LexWeb.PageLive2.Topic do
   end
 
   def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
-    %{scope: scope, variant_data: %{resource: topic}} = socket.assigns
+    scope = socket.assigns.scope
+    topic = socket.assigns.variant_data.resource
     socket = if Ash.can?({topic, :rename}, scope), do: socket |> Rename.start(topic), else: socket
 
     {:noreply, socket}
@@ -67,7 +69,8 @@ defmodule LexWeb.PageLive2.Topic do
 
   @impl true
   def handle_info(notification, socket) do
-    %{resource: previous} = data = socket.assigns.variant_data
+    data = socket.assigns.variant_data
+    previous = data.resource
 
     socket =
       socket

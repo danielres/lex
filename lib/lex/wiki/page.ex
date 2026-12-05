@@ -197,13 +197,15 @@ defmodule Lex.Wiki.Page do
 
   def host(%Lex.Scope{}, _page), do: {:ok, nil}
 
-  def description(scope, %Topic{id: id}), do: find_description(scope, :topic_id, id)
+  def description(scope, resource) do
+    filter =
+      case resource do
+        %Topic{id: id} -> %{topic_id: id}
+        %Membership{id: id} -> %{membership_id: id}
+      end
 
-  def description(scope, %Membership{id: id}), do: find_description(scope, :membership_id, id)
-
-  defp find_description(scope, field, id) do
     __MODULE__
-    |> Ash.Query.filter_input(%{field => id})
+    |> Ash.Query.filter_input(filter)
     |> Ash.read_one(scope: scope)
   end
 
