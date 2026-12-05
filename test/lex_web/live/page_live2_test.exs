@@ -3,6 +3,7 @@ defmodule LexWeb.PageLive2Test do
 
   import Phoenix.LiveViewTest
 
+  alias Lex.Accounts.Membership
   alias Lex.Topics.Topic
 
   setup :authenticate
@@ -49,6 +50,39 @@ defmodule LexWeb.PageLive2Test do
     first |> element("[data-testid='assessment-remove']") |> render_click()
     refute has_element?(first, "a", "Gardening")
     refute has_element?(second, "a", "Gardening")
+  end
+
+  test "endorses another member and refreshes their open profile", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    author = create_user("Sandra")
+    {:ok, membership} = scope |> Membership.invite(author.id)
+    author_scope = %{scope | user: author, membership: membership}
+    {:ok, _membership} = author_scope |> Membership.accept(membership, author.display_name)
+
+    topic =
+      Topic
+      |> Ash.Changeset.for_create(:create, %{name: "Gardening"}, scope: scope)
+      |> Ash.create!()
+
+    path = ~p"/test-space/2/members/#{scope.membership.slug}"
+    {:ok, profile, _html} = live(conn, path)
+    author_conn = conn |> recycle() |> log_in_user(author)
+    {:ok, visitor, _html} = live(author_conn, path)
+
+    visitor |> element("[data-testid='endorsement-start']") |> render_click()
+    selector = "[data-testid='profile-tagging-form']"
+    refute has_element?(visitor, "#{selector} input[type='range']")
+
+    endorsement = %{topic_id: topic.id, text: "A thoughtful mentor"}
+    visitor |> form(selector, tagging: endorsement) |> render_change()
+    visitor |> form(selector, tagging: endorsement) |> render_submit()
+
+    refute has_element?(visitor, selector)
+    assert has_element?(profile, "a", "Gardening")
+    assert render(profile) =~ "A thoughtful mentor"
   end
 
   test "renaming a topic redirects both tabs and preserves the versions view", %{

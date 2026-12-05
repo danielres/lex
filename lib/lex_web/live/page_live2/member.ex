@@ -35,7 +35,7 @@ defmodule LexWeb.PageLive2.Member do
          title: member.display_name,
          active_section: "members",
          variant_data: %{
-           assessment_form: nil,
+           tagging_form: nil,
            member: member,
            sorting: sorting,
            taggings: taggings
@@ -85,31 +85,31 @@ defmodule LexWeb.PageLive2.Member do
   end
 
   def handle_event(
-        "assessment:start",
+        "tagging:start",
         _params,
-        %{assigns: %{live_action: :show, variant_data: %{assessment_form: nil}}} = socket
+        %{assigns: %{live_action: :show, variant_data: %{tagging_form: nil}}} = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
 
     socket =
-      with true <- own_profile?(scope, data.member),
-           {:ok, topics} <- Ash.read(Topics.Topic, scope: scope) do
-        assessed = assessed_topic_ids(data.taggings)
-        topics = Enum.reject(topics, &(&1.id in assessed))
-        form = Form.build(topics, true)
-        socket |> put_assessment_form(form)
-      else
-        false -> socket
-        {:error, _error} -> Toast.put_toast(socket, :error, "Could not load topics")
+      case Ash.read(Topics.Topic, scope: scope) do
+        {:ok, topics} ->
+          tagging_ids = tagging_ids_by_topic(data.taggings, scope.membership.id)
+          topics = Enum.reject(topics, &Map.has_key?(tagging_ids, &1.id))
+          form = Form.build(topics, own_profile?(scope, data.member))
+          socket |> put_tagging_form(form)
+
+        {:error, _error} ->
+          Toast.put_toast(socket, :error, "Could not load topics")
       end
 
     {:noreply, socket}
   end
 
   def handle_event(
-        "assessment:start_edit",
+        "tagging:start_edit",
         %{"topic-id" => topic_id},
-        %{assigns: %{live_action: :show, variant_data: %{assessment_form: nil}}} = socket
+        %{assigns: %{live_action: :show, variant_data: %{tagging_form: nil}}} = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
 
@@ -121,9 +121,9 @@ defmodule LexWeb.PageLive2.Member do
           [topic]
           |> Form.build(true)
           |> Form.with_params(assessment)
-          |> Map.put(:assessment_id, assessment.id)
+          |> Map.put(:tagging_id, assessment.id)
 
-        socket |> put_assessment_form(form)
+        socket |> put_tagging_form(form)
       else
         _ -> socket
       end
@@ -132,54 +132,62 @@ defmodule LexWeb.PageLive2.Member do
   end
 
   def handle_event(
-        "assessment:validate",
+        "tagging:validate",
         %{"tagging" => params},
-        %{assigns: %{live_action: :show, variant_data: %{assessment_form: %{} = form}}} = socket
+        %{assigns: %{live_action: :show, variant_data: %{tagging_form: %{} = form}}} = socket
       ) do
-    socket = socket |> put_assessment_form(Form.with_params(form, params))
+    socket = socket |> put_tagging_form(Form.with_params(form, params))
 
     {:noreply, socket}
   end
 
-  def handle_event("assessment:cancel", _params, socket) do
-    socket = socket |> put_assessment_form(nil)
+  def handle_event("tagging:cancel", _params, socket) do
+    socket = socket |> put_tagging_form(nil)
 
     {:noreply, socket}
   end
 
   def handle_event(
-        "assessment:save",
+        "tagging:save",
         %{"tagging" => params},
-        %{assigns: %{live_action: :show, variant_data: %{assessment_form: %{} = form}}} = socket
+        %{assigns: %{live_action: :show, variant_data: %{tagging_form: %{} = form}}} = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
-    topic = Enum.find(form.topics, &(&1.id == params["topic_id"]))
-    group = assessment_group(data.taggings, params["topic_id"])
-    assessment_id = if group, do: group.self_assessment.id
+    topic_id = params["topic_id"]
+    topic = Enum.find(form.topics, &(&1.id == topic_id))
+    tagging_ids = tagging_ids_by_topic(data.taggings, scope.membership.id)
+    label = if form.own_profile?, do: "Assessment", else: "Endorsement"
 
     socket =
-      with true <- own_profile?(scope, data.member),
-           %Topics.Topic{} <- topic,
-           true <- form[:assessment_id] == assessment_id,
-           {:ok, content} <- assessment_content(params),
+      with %Topics.Topic{} <- topic,
+           true <- form[:tagging_id] == tagging_ids[topic_id],
+           {:ok, content} <- tagging_content(params, form.own_profile?),
            {:ok, %Topics.Tagging{}} <-
              Topics.Tagging.set(data.member, topic, scope.membership, content, scope: scope) do
         socket
-        |> put_assessment_form(nil)
-        |> Toast.put_toast(:info, "Assessment saved")
+        |> put_tagging_form(nil)
+        |> Toast.put_toast(:info, "#{label} saved")
       else
-        {:error, :empty} -> Toast.put_toast(socket, :error, "Add a rating or notes before saving")
-        _error -> Toast.put_toast(socket, :error, "Could not save assessment")
+        {:error, :empty} ->
+          message =
+            if form.own_profile?,
+              do: "Add a rating or notes before saving",
+              else: "Enter an endorsement before saving"
+
+          Toast.put_toast(socket, :error, message)
+
+        _error ->
+          Toast.put_toast(socket, :error, "Could not save #{String.downcase(label)}")
       end
 
     {:noreply, socket}
   end
 
   def handle_event(
-        "assessment:remove",
+        "tagging:remove",
         %{"topic-id" => topic_id},
         %{
-          assigns: %{live_action: :show, variant_data: %{assessment_form: %{assessment_id: id}}}
+          assigns: %{live_action: :show, variant_data: %{tagging_form: %{tagging_id: id}}}
         } = socket
       ) do
     %{scope: scope, variant_data: data} = socket.assigns
@@ -190,7 +198,7 @@ defmodule LexWeb.PageLive2.Member do
              assessment_group(data.taggings, topic_id),
            {:ok, _assessment} <- Topics.Tagging.remove(assessment, scope: scope) do
         socket
-        |> put_assessment_form(nil)
+        |> put_tagging_form(nil)
         |> Toast.put_toast(:info, "Assessment removed")
       else
         _error -> Toast.put_toast(socket, :error, "Could not remove assessment")
@@ -223,15 +231,15 @@ defmodule LexWeb.PageLive2.Member do
   slot :editor, required: true
 
   def body(assigns) do
-    show_assessment? =
-      assigns.live_action == :show and own_profile?(assigns.scope, assigns.variant_data.member)
-
-    editing_assessment? = match?(%{assessment_id: _}, assigns.variant_data.assessment_form)
+    own_profile? = own_profile?(assigns.scope, assigns.variant_data.member)
+    show_tagging_actions? = assigns.live_action == :show
+    editing_tagging? = match?(%{tagging_id: _}, assigns.variant_data.tagging_form)
 
     assigns =
       assigns
-      |> assign(:show_assessment?, show_assessment?)
-      |> assign(:editing_assessment?, editing_assessment?)
+      |> assign(:own_profile?, own_profile?)
+      |> assign(:show_tagging_actions?, show_tagging_actions?)
+      |> assign(:editing_tagging?, editing_tagging?)
 
     ~H"""
     <div class="space-y-4">
@@ -240,33 +248,33 @@ defmodule LexWeb.PageLive2.Member do
       <section
         :if={
           @live_action not in [:editing, :revisions] and
-            (@show_assessment? or @variant_data.taggings.groups != [])
+            (@show_tagging_actions? or @variant_data.taggings.groups != [])
         }
         class="space-y-2"
       >
-        <div :if={@show_assessment?} class="flex justify-end">
+        <div :if={@show_tagging_actions?} class="flex justify-end">
           <Layouts.action_button
-            :if={is_nil(@variant_data.assessment_form)}
-            data-testid="assessment-start"
+            :if={is_nil(@variant_data.tagging_form)}
+            data-testid={if @own_profile?, do: "assessment-start", else: "endorsement-start"}
             icon="hero-plus-micro"
-            phx-click="variant:assessment:start"
-            title="Add assessment"
+            phx-click="variant:tagging:start"
+            title={if @own_profile?, do: "Add assessment", else: "Endorse"}
           />
           <button
-            :if={@variant_data.assessment_form}
+            :if={@variant_data.tagging_form}
             class="btn btn-ghost"
             data-testid="assessment-cancel"
-            phx-click="variant:assessment:cancel"
+            phx-click="variant:tagging:cancel"
             type="button"
           >
             Cancel
           </button>
         </div>
         <Form.render
-          :if={@show_assessment? and @variant_data.assessment_form}
-          event_prefix="variant:assessment:"
-          form={@variant_data.assessment_form}
-          mode={if @editing_assessment?, do: :edit_tagging, else: :add_tagging}
+          :if={@show_tagging_actions? and @variant_data.tagging_form}
+          event_prefix="variant:tagging:"
+          form={@variant_data.tagging_form}
+          mode={if @editing_tagging?, do: :edit_tagging, else: :add_tagging}
         />
         <Tagging.Components.sort_controls
           :if={@variant_data.taggings.groups != []}
@@ -279,12 +287,12 @@ defmodule LexWeb.PageLive2.Member do
           scope={@scope}
           taggings={@variant_data.taggings}
         >
-          <:assessment_actions :let={group} :if={@show_assessment?}>
+          <:assessment_actions :let={group} :if={@show_tagging_actions? and @own_profile?}>
             <Layouts.action_button
-              :if={group.self_assessment && is_nil(@variant_data.assessment_form)}
+              :if={group.self_assessment && is_nil(@variant_data.tagging_form)}
               data-testid="assessment-edit"
               icon="hero-pencil-micro"
-              phx-click="variant:assessment:start_edit"
+              phx-click="variant:tagging:start_edit"
               phx-value-topic-id={group.topic.id}
               title={"Edit #{group.topic.name} assessment"}
             />
@@ -307,15 +315,34 @@ defmodule LexWeb.PageLive2.Member do
 
   defp own_profile?(scope, member), do: scope.membership.id == member.id
 
-  defp assessed_topic_ids(taggings) do
-    for %{self_assessment: %Topics.Tagging{}, topic: topic} <- taggings.groups, do: topic.id
+  defp tagging_ids_by_topic(taggings, author_id) do
+    for group <- taggings.groups,
+        tagging = tagging_by(group, author_id),
+        into: %{},
+        do: {group.topic.id, tagging.id}
   end
+
+  defp tagging_by(%{self_assessment: %{tagged_by_membership_id: id} = assessment}, id),
+    do: assessment
+
+  defp tagging_by(group, author_id),
+    do: Enum.find(group.endorsements, &(&1.tagged_by_membership_id == author_id))
 
   defp assessment_group(taggings, topic_id) do
     Enum.find(taggings.groups, &(&1.topic.id == topic_id and not is_nil(&1.self_assessment)))
   end
 
-  defp assessment_content(params) do
+  defp tagging_content(params, false) do
+    text = params["text"] || ""
+
+    with true <- is_binary(text) do
+      if String.trim(text) == "",
+        do: {:error, :empty},
+        else: {:ok, %{dimensions: %{}, text: text}}
+    end
+  end
+
+  defp tagging_content(params, true) do
     text = params["text"] || ""
 
     with {:ok, interest} when is_integer(interest) <-
@@ -331,8 +358,8 @@ defmodule LexWeb.PageLive2.Member do
     end
   end
 
-  defp put_assessment_form(socket, form) do
-    socket |> update(:variant_data, &%{&1 | assessment_form: form})
+  defp put_tagging_form(socket, form) do
+    socket |> update(:variant_data, &%{&1 | tagging_form: form})
   end
 
   defp reload_taggings(socket, sorting) do
