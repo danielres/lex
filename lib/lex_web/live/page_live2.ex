@@ -11,6 +11,18 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
+  def sync_path(%{assigns: %{live_action: :editing}} = socket, path),
+    do: assign(socket, :pending_page_path, path)
+
+  def sync_path(%{assigns: %{page_path: path}} = socket, path), do: socket
+
+  def sync_path(%{assigns: %{live_action: :revisions}} = socket, path) do
+    path = path |> Path.revisions() |> Path.revision(socket.assigns.revisions.requested_number)
+    push_patch(socket, to: path, replace: true)
+  end
+
+  def sync_path(socket, path), do: push_patch(socket, to: path, replace: true)
+
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
   delegate(:revisions, PageEditor.Revisions, info: false)
@@ -31,6 +43,13 @@ defmodule LexWeb.PageLive2 do
     revision_number = params["revision_number"]
     path = Path.base_page(uri.path, live_action, revision_number)
 
+    Code.ensure_loaded!(variant)
+
+    socket =
+      if function_exported?(variant, :before_load, 1),
+        do: variant.before_load(socket),
+        else: socket
+
     case scope |> variant.load(slug) do
       {:ok, %{} = data} ->
         socket =
@@ -38,6 +57,7 @@ defmodule LexWeb.PageLive2 do
           |> assign(data)
           |> assign(:variant, variant)
           |> assign(:page_path, path)
+          |> assign(:pending_page_path, nil)
           |> assign(:revisions_path, Path.revisions(path))
           |> PageRepository.reload()
 
@@ -67,7 +87,7 @@ defmodule LexWeb.PageLive2 do
   def handle_event("editing:toggle", _params, socket), do: {:noreply, socket}
 
   def handle_event("editing:done", _params, %{assigns: %{live_action: :editing}} = socket) do
-    socket = socket |> PageEditor.transition(&assign(&1, :live_action, :show))
+    socket = socket |> PageEditor.transition(&finish_editing/1)
 
     {:noreply, socket}
   end
@@ -127,12 +147,29 @@ defmodule LexWeb.PageLive2 do
   end
 
   @impl true
+  def handle_info(%Ash.Notifier.Notification{} = notification, socket) do
+    variant = socket.assigns.variant
+
+    if function_exported?(variant, :handle_info, 2) do
+      variant.handle_info(notification, socket)
+    else
+      {:noreply, socket}
+    end
+  end
+
+  @impl true
   def render(assigns) do
     live_action = assigns.live_action
-    info? = live_action == :info
+    info? = live_action not in [:show, :editing, :revisions]
     editing? = live_action == :editing
     can_edit? = can_edit?(assigns)
-    done_event = if live_action != :show, do: "#{live_action}:done"
+
+    done_event =
+      case live_action do
+        :show -> nil
+        action when action in [:info, :editing, :revisions] -> "#{action}:done"
+        action -> "variant:#{action}:done"
+      end
 
     assigns =
       assigns
@@ -146,7 +183,7 @@ defmodule LexWeb.PageLive2 do
       <:page_head>
         <Layouts.page_head
           collapse?={@editing?}
-          dialog?={@live_action in [:info, :revisions]}
+          dialog?={@info? || @live_action == :revisions}
           toolbar?={@editing?}
           done_event={@done_event}
         >
@@ -172,7 +209,7 @@ defmodule LexWeb.PageLive2 do
 
           <:dialog>
             <div :if={@info?} class="pt-4">
-              <.variant_component module={@variant} function={:info} variant_data={@variant_data} />
+              {@variant.info(assigns)}
             </div>
             <PageEditor.revisions_dialog
               :if={@live_action == :revisions}
@@ -211,6 +248,15 @@ defmodule LexWeb.PageLive2 do
   end
 
   defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
+
+  defp finish_editing(socket) do
+    path = socket.assigns.pending_page_path
+    socket = socket |> assign(:live_action, :show)
+
+    if path && path != socket.assigns.page_path,
+      do: socket |> push_patch(to: path, replace: true),
+      else: socket
+  end
 
   defp can_edit?(%{scope: scope, variant: variant, variant_data: variant_data}),
     do: scope |> variant.can_edit?(variant_data)

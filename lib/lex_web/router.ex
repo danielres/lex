@@ -63,6 +63,7 @@ defmodule LexWeb.Router do
         live "/wiki/:page_slug/versions", PageLive, :revisions
         live "/wiki/:page_slug/versions/:revision_number", PageLive, :revisions
 
+        # TODO: remove after prototype completion
         live "/2/wiki/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Wiki}
 
         live "/2/wiki/:slug/versions", PageLive2, :revisions,

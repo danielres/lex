@@ -1,5 +1,6 @@
 defmodule LexWeb.PageLive2.Topic do
-  use LexWeb, :html
+  use LexWeb, :live_view
+  use LiveDelegate
 
   require Ash.Query
 
@@ -8,8 +9,18 @@ defmodule LexWeb.PageLive2.Topic do
   alias Lex.Wiki.Page
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
+  alias LexWeb.PageLive2
+  alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias Utils.Time
+
+  delegate(:rename, Rename, mount: false, info: false)
+
+  def before_load(socket) do
+    socket
+    |> subscribe()
+    |> Rename.reset()
+  end
 
   def resource, do: Topic
 
@@ -37,6 +48,7 @@ defmodule LexWeb.PageLive2.Topic do
     end
   end
 
+  @impl true
   def handle_event("sort_members", %{"by" => by}, socket) do
     %{scope: scope, variant_data: data} = socket.assigns
 
@@ -50,7 +62,28 @@ defmodule LexWeb.PageLive2.Topic do
     end
   end
 
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
+  def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
+    %{scope: scope, variant_data: %{topic: topic}} = socket.assigns
+    socket = if Ash.can?({topic, :rename}, scope), do: socket |> Rename.start(topic), else: socket
+
+    {:noreply, socket}
+  end
+
+  @impl true
+  def handle_info(notification, socket) do
+    %{scope: scope, variant_data: %{topic: previous} = data} = socket.assigns
+
+    socket =
+      socket
+      |> Rename.refresh(previous, notification, "Topic", fn socket, topic ->
+        socket
+        |> assign(:variant_data, %{data | topic: topic})
+        |> assign(:title, topic.name)
+        |> PageLive2.sync_path(Path.prototype(scope, topic))
+      end)
+
+    {:noreply, socket}
+  end
 
   attr :scope, Lex.Scope, required: true
 
@@ -61,10 +94,19 @@ defmodule LexWeb.PageLive2.Topic do
   end
 
   attr :variant_data, :map, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :rename, :map, required: true
 
   def info(assigns) do
     ~H"""
-    <p>Created {Time.relative(@variant_data.topic.inserted_at)}</p>
+    <Rename.render
+      can_rename?={Ash.can?({@variant_data.topic, :rename}, @scope)}
+      form={@rename.form}
+      label="Topic name"
+      path={Path.prototype(@scope, @variant_data.topic)}
+    >
+      <p>Created {Time.relative(@variant_data.topic.inserted_at)}</p>
+    </Rename.render>
     """
   end
 
@@ -91,6 +133,14 @@ defmodule LexWeb.PageLive2.Topic do
       </aside>
     </div>
     """
+  end
+
+  defp subscribe(socket) do
+    if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
+      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
+    end
+
+    socket
   end
 
   defp find_topic(scope, slug) do

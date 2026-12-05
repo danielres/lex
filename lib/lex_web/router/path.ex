@@ -86,6 +86,15 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/home"
   end
 
+  # TODO: remove after prototype completion
+  def prototype(%Scope{} = scope, %Page{} = page) do
+    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}"
+  end
+
+  def prototype(%Scope{} = scope, %Topic{} = topic) do
+    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}"
+  end
+
   defp member(%Scope{} = scope, membership_slug) do
     ~p"/#{scope.space.slug}/members/#{membership_slug}"
   end
