@@ -228,6 +228,7 @@ defmodule LexWeb.PageLive2 do
       <.variant_component
         module={@variant}
         function={:body}
+        scope={@scope}
         variant_data={@variant_data}
         live_action={@live_action}
       >

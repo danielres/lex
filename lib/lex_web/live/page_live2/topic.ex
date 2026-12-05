@@ -4,6 +4,7 @@ defmodule LexWeb.PageLive2.Topic do
 
   require Ash.Query
 
+  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
@@ -12,6 +13,7 @@ defmodule LexWeb.PageLive2.Topic do
   alias LexWeb.PageLive2
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
+  alias LexWeb.TopicLive.Taggings
   alias Utils.Time
 
   delegate(:rename, Rename, mount: false, info: false)
@@ -110,26 +112,33 @@ defmodule LexWeb.PageLive2.Topic do
     """
   end
 
+  attr :scope, Lex.Scope, required: true
   attr :variant_data, :map, required: true
   slot :editor, required: true
 
   def body(assigns) do
+    taggings = %{
+      dimensions: Dimensions.all_for("membership"),
+      members: assigns.variant_data.members,
+      status: :ready
+    }
+
+    assigns = assigns |> assign(:taggings, taggings)
+
     ~H"""
     <div class="space-y-4 sm:flex sm:items-start sm:gap-4 sm:space-y-0">
       <div :if={@editor != []} class="description-editor min-w-0 grow">
         {render_slot(@editor)}
       </div>
 
-      <aside :if={@variant_data.members != []} class="space-y-2">
+      <aside :if={@taggings.members != []} class="space-y-2 sm:basis-2/5 sm:min-w-0">
         <h3 class="font-semibold">Members</h3>
         <Components.sort_controls
           alpha_label="Name"
           event="variant:sort_members"
           sorting={@variant_data.sorting}
         />
-        <ul class="space-y-1">
-          <li :for={group <- @variant_data.members}>{group.tagged_membership.display_name}</li>
-        </ul>
+        <Taggings.render scope={@scope} taggings={@taggings} />
       </aside>
     </div>
     """
