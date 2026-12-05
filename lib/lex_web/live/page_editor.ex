@@ -10,34 +10,15 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
 
-  def reload_revisions(socket, requested_number), do: Revisions.reload(socket, requested_number)
+  def transition(socket, next), do: Editing.transition(socket, next)
+
+  def start_editing(socket, prepare_page), do: Editing.start_editing(socket, prepare_page)
 
   def handle_notification(socket, notification) do
     socket
     |> PageRepository.refresh(notification)
     |> refresh_page(notification)
   end
-
-  def host_path(socket, host), do: Revisions.host_path(socket, host)
-
-  attr :active?, :boolean, required: true
-
-  def revisions_button(assigns), do: Revisions.button_toggle(assigns)
-
-  attr :can_edit?, :boolean, required: true
-  attr :revisions, :map, required: true
-  attr :scope, Lex.Scope, required: true
-  attr :revisions_path, :string, required: true
-
-  def revisions_dialog(assigns), do: Revisions.render_dialog(assigns)
-
-  def start_restore(socket, can_edit?), do: Revisions.start_restore(socket, can_edit?)
-
-  def save_restored(socket, params, next), do: Revisions.save_restored(socket, params, next)
-
-  def transition(socket, next), do: Editing.transition(socket, next)
-
-  def start_editing(socket, prepare_page), do: Editing.start_editing(socket, prepare_page)
 
   attr :active?, :boolean, required: true
   attr :saving?, :boolean, required: true

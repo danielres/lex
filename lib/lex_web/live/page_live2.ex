@@ -11,17 +11,31 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  def sync_path(%{assigns: %{live_action: :editing}} = socket, path),
-    do: assign(socket, :pending_page_path, path)
+  def sync_path(socket, resource) do
+    %{scope: scope, live_action: live_action, page_path: page_path} = socket.assigns
+    path = Path.prototype(scope, resource)
 
-  def sync_path(%{assigns: %{page_path: path}} = socket, path), do: socket
+    cond do
+      live_action == :editing ->
+        assign(socket, :pending_page_path, path)
 
-  def sync_path(%{assigns: %{live_action: :revisions}} = socket, path) do
-    path = path |> Path.revisions() |> Path.revision(socket.assigns.revisions.requested_number)
-    push_patch(socket, to: path, replace: true)
+      path == page_path ->
+        socket
+
+      live_action == :revisions ->
+        number = socket.assigns.revisions.requested_number
+
+        path =
+          if number,
+            do: Path.prototype(scope, resource, number),
+            else: Path.prototype_revisions(scope, resource)
+
+        socket |> push_patch(to: path, replace: true)
+
+      true ->
+        socket |> push_patch(to: path, replace: true)
+    end
   end
-
-  def sync_path(socket, path), do: push_patch(socket, to: path, replace: true)
 
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
@@ -41,7 +55,6 @@ defmodule LexWeb.PageLive2 do
     %{variant: variant} = Phoenix.Router.route_info(socket.router, "GET", uri.path, uri.host)
     %{scope: scope, live_action: live_action} = socket.assigns
     revision_number = params["revision_number"]
-    path = Path.base_page(uri.path, live_action, revision_number)
 
     Code.ensure_loaded!(variant)
 
@@ -52,13 +65,14 @@ defmodule LexWeb.PageLive2 do
 
     case scope |> variant.load(slug) do
       {:ok, %{} = data} ->
+        path = Path.prototype(scope, data.variant_data.resource)
+
         socket =
           socket
           |> assign(data)
           |> assign(:variant, variant)
           |> assign(:page_path, path)
           |> assign(:pending_page_path, nil)
-          |> assign(:revisions_path, Path.revisions(path))
           |> PageRepository.reload()
 
         socket =
@@ -68,7 +82,7 @@ defmodule LexWeb.PageLive2 do
 
         socket =
           if live_action == :revisions,
-            do: socket |> PageEditor.reload_revisions(revision_number),
+            do: socket |> PageEditor.Revisions.reload(revision_number),
             else: socket
 
         {:noreply, socket}
@@ -83,8 +97,15 @@ defmodule LexWeb.PageLive2 do
 
   @impl true
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
-    %{variant: variant, variant_data: variant_data} = socket.assigns
-    socket = socket |> PageEditor.start_editing(&variant.prepare_page(&1, variant_data))
+    %{page: page, variant: variant, variant_data: variant_data} = socket.assigns
+
+    socket =
+      socket
+      |> PageEditor.start_editing(fn scope ->
+        if scope |> variant.can_edit?(variant_data),
+          do: {:ok, page},
+          else: {:error, :editing_not_permitted}
+      end)
 
     {:noreply, socket}
   end
@@ -110,7 +131,9 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
-    socket = socket |> push_patch(to: socket.assigns.revisions_path)
+    %{scope: scope, variant_data: data} = socket.assigns
+    path = Path.prototype_revisions(scope, data.resource)
+    socket = socket |> push_patch(to: path)
 
     {:noreply, socket}
   end
@@ -122,13 +145,13 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("revisions:start_restore", _params, socket) do
-    socket = socket |> PageEditor.start_restore(can_edit?(socket.assigns))
+    socket = socket |> PageEditor.Revisions.start_restore(can_edit?(socket.assigns))
 
     {:noreply, socket}
   end
 
   def handle_event("revisions:save_restored", params, socket),
-    do: socket |> PageEditor.save_restored(params, &return_to_page/1)
+    do: socket |> PageEditor.Revisions.save_restored(params, &return_to_page/1)
 
   def handle_event(event, _params, socket)
       when event in ~w(editing:done info:done revisions:done revisions:toggle show:done),
@@ -207,7 +230,7 @@ defmodule LexWeb.PageLive2 do
               phx-click="info:open"
               title="Info"
             />
-            <PageEditor.revisions_button active?={false} />
+            <PageEditor.Revisions.button_toggle active?={false} />
 
             <PageEditor.edit_button :if={@can_edit?} active?={false} saving?={false} />
           </:actions>
@@ -216,12 +239,12 @@ defmodule LexWeb.PageLive2 do
             <div :if={@info?} class="pt-4">
               {@variant.info(assigns)}
             </div>
-            <PageEditor.revisions_dialog
+            <PageEditor.Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
+              revision_path={&Path.prototype(@scope, @variant_data.resource, &1)}
               revisions={@revisions}
               scope={@scope}
-              revisions_path={@revisions_path}
             />
           </:dialog>
           <:toolbar>

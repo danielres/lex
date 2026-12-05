@@ -61,7 +61,7 @@ defmodule LexWeb.MemberLive do
     socket =
       socket
       |> PageEditor.refresh_content()
-      |> PageEditor.reload_revisions(params["revision_number"])
+      |> PageEditor.Revisions.reload(params["revision_number"])
 
     {:noreply, socket}
   end
@@ -160,12 +160,12 @@ defmodule LexWeb.MemberLive do
 
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
 
-            <PageEditor.revisions_dialog
+            <PageEditor.Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
+              revision_path={&Path.to(@scope, @host, &1)}
               revisions={@revisions}
               scope={@scope}
-              revisions_path={Path.revisions(@scope, @host)}
             />
           </:dialog>
 
@@ -230,7 +230,7 @@ defmodule LexWeb.MemberLive do
     ~H"""
     <Info.button_toggle active?={false} />
 
-    <PageEditor.revisions_button active?={false} />
+    <PageEditor.Revisions.button_toggle active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

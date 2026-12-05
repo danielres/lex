@@ -12,6 +12,8 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Router.Path
 
+  attr :active?, :boolean, required: true
+
   def button_toggle(assigns), do: __MODULE__.ButtonToggle.render(assigns)
 
   def on_mount(_params, _session, socket) do
@@ -41,11 +43,6 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   end
 
   def reload(socket, _requested_number), do: socket
-
-  def host_path(%{assigns: %{scope: scope, live_action: :revisions, revisions: revisions}}, host),
-    do: Path.revisions(scope, host, revisions.requested_number)
-
-  def host_path(%{assigns: %{scope: scope}}, host), do: Path.to(scope, host)
 
   defp selection!(_scope, nil, nil),
     do: %{latest_number: nil, previous_lexical_state: nil, selected: nil, selected_number: nil}
@@ -202,9 +199,9 @@ defmodule LexWeb.Live.PageEditor.Revisions do
   end
 
   attr :can_edit?, :boolean, required: true
+  attr :revision_path, {:fun, 1}, required: true
   attr :revisions, :map, required: true
   attr :scope, Lex.Scope, required: true
-  attr :revisions_path, :string, required: true
 
   def render_dialog(assigns) do
     ~H"""
@@ -263,7 +260,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           aria-label="Previous revision"
           class="btn btn-square hover:btn-info"
           id="previous-revision"
-          patch={Path.revision(@revisions_path, previous_number(@revisions))}
+          patch={@revision_path.(previous_number(@revisions))}
         >
           <.icon name="hero-chevron-left-micro" class="size-4" />
         </.link>
@@ -282,7 +279,7 @@ defmodule LexWeb.Live.PageEditor.Revisions do
           aria-label="Next revision"
           class="btn btn-square hover:btn-info"
           id="next-revision"
-          patch={Path.revision(@revisions_path, next_number(@revisions))}
+          patch={@revision_path.(next_number(@revisions))}
         >
           <.icon name="hero-chevron-right-micro" class="size-4" />
         </.link>

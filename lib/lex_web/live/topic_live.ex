@@ -57,7 +57,7 @@ defmodule LexWeb.TopicLive do
           |> Rename.clear()
           |> Taggings.load_topic()
           |> PageEditor.load_description()
-          |> PageEditor.reload_revisions(params["revision_number"])
+          |> PageEditor.Revisions.reload(params["revision_number"])
           |> PageRepository.reload()
 
         {:noreply, socket}
@@ -84,9 +84,15 @@ defmodule LexWeb.TopicLive do
 
     case Ash.get(Topic, id, load: [:author], scope: scope) do
       {:ok, topic} when topic.name != previous.name or topic.slug != previous.slug ->
+        live_action = socket.assigns.live_action
+        number = socket.assigns.revisions.requested_number
+
         path =
-          if socket.assigns.live_action != :editing do
-            PageEditor.host_path(socket, topic)
+          case live_action do
+            :editing -> nil
+            :revisions when is_nil(number) -> Path.revisions(scope, topic)
+            :revisions -> Path.to(scope, topic, number)
+            _ -> Path.to(scope, topic)
           end
 
         socket =
@@ -231,12 +237,12 @@ defmodule LexWeb.TopicLive do
             </div>
             <Info.render :if={@live_action == :info} topic={@host} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
-            <PageEditor.revisions_dialog
+            <PageEditor.Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
+              revision_path={&Path.to(@scope, @host, &1)}
               revisions={@revisions}
               scope={@scope}
-              revisions_path={Path.revisions(@scope, @host)}
             />
           </:dialog>
 
@@ -302,7 +308,7 @@ defmodule LexWeb.TopicLive do
 
     <Info.button_toggle active?={false} />
 
-    <PageEditor.revisions_button active?={false} />
+    <PageEditor.Revisions.button_toggle active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

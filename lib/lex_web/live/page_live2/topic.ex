@@ -26,13 +26,7 @@ defmodule LexWeb.PageLive2.Topic do
 
   def resource, do: Topic
 
-  def can_edit?(scope, %{topic: topic}), do: scope |> Topic.can_edit_page?(topic)
-
-  def prepare_page(scope, %{topic: topic} = data) do
-    if scope |> can_edit?(data),
-      do: scope |> Page.description(topic),
-      else: {:error, :editing_not_permitted}
-  end
+  def can_edit?(scope, %{resource: topic}), do: scope |> Topic.can_edit_page?(topic)
 
   def load(scope, slug) do
     sorting = %{by: :interest, direction: :desc}
@@ -45,7 +39,7 @@ defmodule LexWeb.PageLive2.Topic do
          page: page,
          title: topic.name,
          active_section: "topics",
-         variant_data: %{topic: topic, members: members, sorting: sorting}
+         variant_data: %{resource: topic, members: members, sorting: sorting}
        }}
     end
   end
@@ -55,7 +49,7 @@ defmodule LexWeb.PageLive2.Topic do
     %{scope: scope, variant_data: data} = socket.assigns
 
     with {:ok, sorting} <- Sorting.change(data.sorting, by),
-         {:ok, members} <- Tagging.present_for_topic(data.topic, sorting, scope: scope) do
+         {:ok, members} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
       socket = socket |> assign(:variant_data, %{data | members: members, sorting: sorting})
 
       {:noreply, socket}
@@ -65,7 +59,7 @@ defmodule LexWeb.PageLive2.Topic do
   end
 
   def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
-    %{scope: scope, variant_data: %{topic: topic}} = socket.assigns
+    %{scope: scope, variant_data: %{resource: topic}} = socket.assigns
     socket = if Ash.can?({topic, :rename}, scope), do: socket |> Rename.start(topic), else: socket
 
     {:noreply, socket}
@@ -73,15 +67,15 @@ defmodule LexWeb.PageLive2.Topic do
 
   @impl true
   def handle_info(notification, socket) do
-    %{scope: scope, variant_data: %{topic: previous} = data} = socket.assigns
+    %{resource: previous} = data = socket.assigns.variant_data
 
     socket =
       socket
       |> Rename.refresh(previous, notification, "Topic", fn socket, topic ->
         socket
-        |> assign(:variant_data, %{data | topic: topic})
+        |> assign(:variant_data, %{data | resource: topic})
         |> assign(:title, topic.name)
-        |> PageLive2.sync_path(Path.prototype(scope, topic))
+        |> PageLive2.sync_path(topic)
       end)
 
     {:noreply, socket}
@@ -100,14 +94,16 @@ defmodule LexWeb.PageLive2.Topic do
   attr :rename, :map, required: true
 
   def info(assigns) do
+    assigns = assigns |> assign(:topic, assigns.variant_data.resource)
+
     ~H"""
     <Rename.render
-      can_rename?={Ash.can?({@variant_data.topic, :rename}, @scope)}
+      can_rename?={Ash.can?({@topic, :rename}, @scope)}
       form={@rename.form}
       label="Topic name"
-      path={Path.prototype(@scope, @variant_data.topic)}
+      path={Path.prototype(@scope, @topic)}
     >
-      <p>Created {Time.relative(@variant_data.topic.inserted_at)}</p>
+      <p>Created {Time.relative(@topic.inserted_at)}</p>
     </Rename.render>
     """
   end

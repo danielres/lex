@@ -32,6 +32,18 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/#{page.slug}"
   end
 
+  def to(%Scope{} = scope, %Membership{} = member, number) do
+    ~p"/#{scope.space.slug}/members/#{member.slug}/versions/#{number}"
+  end
+
+  def to(%Scope{} = scope, %Topic{} = topic, number) do
+    ~p"/#{scope.space.slug}/topics/#{topic.slug}/versions/#{number}"
+  end
+
+  def to(%Scope{} = scope, %Page{} = page, number) do
+    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{number}"
+  end
+
   def spaces, do: ~p"/"
   def sign_in, do: ~p"/sign-in"
   def dev_sign_in, do: ~p"/dev/auth/sign-in"
@@ -45,22 +57,17 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/join"
   end
 
-  def base_page(path, :show, _number), do: path
-  def base_page(path, :revisions, nil), do: Elixir.Path.dirname(path)
-
-  def base_page(path, :revisions, _number),
-    do: path |> Elixir.Path.dirname() |> Elixir.Path.dirname()
-
-  def revisions(page_path), do: String.trim_trailing(page_path, "/") <> "/versions"
-
-  def revisions(%Scope{} = scope, host, number \\ nil) do
-    scope |> to(host) |> revisions() |> revision(number)
+  def revisions(%Scope{} = scope, %Membership{} = member) do
+    ~p"/#{scope.space.slug}/members/#{member.slug}/versions"
   end
 
-  def revision(revisions_path, nil), do: revisions_path
+  def revisions(%Scope{} = scope, %Topic{} = topic) do
+    ~p"/#{scope.space.slug}/topics/#{topic.slug}/versions"
+  end
 
-  def revision(revisions_path, number),
-    do: revisions_path <> "/" <> URI.encode(to_string(number), &URI.char_unreserved?/1)
+  def revisions(%Scope{} = scope, %Page{} = page) do
+    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions"
+  end
 
   def topics(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/topics"
@@ -87,12 +94,40 @@ defmodule LexWeb.Router.Path do
   end
 
   # TODO: remove after prototype completion
+  def prototype(%Scope{} = scope, %Membership{} = member) do
+    ~p"/#{scope.space.slug}/2/members/#{member.slug}"
+  end
+
   def prototype(%Scope{} = scope, %Page{} = page) do
     ~p"/#{scope.space.slug}/2/wiki/#{page.slug}"
   end
 
   def prototype(%Scope{} = scope, %Topic{} = topic) do
     ~p"/#{scope.space.slug}/2/topics/#{topic.slug}"
+  end
+
+  def prototype(%Scope{} = scope, %Membership{} = member, number) do
+    ~p"/#{scope.space.slug}/2/members/#{member.slug}/versions/#{number}"
+  end
+
+  def prototype(%Scope{} = scope, %Page{} = page, number) do
+    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}/versions/#{number}"
+  end
+
+  def prototype(%Scope{} = scope, %Topic{} = topic, number) do
+    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}/versions/#{number}"
+  end
+
+  def prototype_revisions(%Scope{} = scope, %Membership{} = member) do
+    ~p"/#{scope.space.slug}/2/members/#{member.slug}/versions"
+  end
+
+  def prototype_revisions(%Scope{} = scope, %Page{} = page) do
+    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}/versions"
+  end
+
+  def prototype_revisions(%Scope{} = scope, %Topic{} = topic) do
+    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}/versions"
   end
 
   defp member(%Scope{} = scope, membership_slug) do

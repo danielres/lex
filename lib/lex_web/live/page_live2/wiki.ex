@@ -19,11 +19,7 @@ defmodule LexWeb.PageLive2.Wiki do
 
   def resource, do: Page
 
-  def can_edit?(scope, %{page: page}), do: scope |> Page.can_edit_page?(page)
-
-  def prepare_page(scope, %{page: page} = data) do
-    if scope |> can_edit?(data), do: {:ok, page}, else: {:error, :editing_not_permitted}
-  end
+  def can_edit?(scope, %{resource: page}), do: scope |> Page.can_edit_page?(page)
 
   def load(scope, slug) do
     with {:ok, %Page{} = page} <- scope |> Page.fetch_by_slug(slug) do
@@ -32,14 +28,14 @@ defmodule LexWeb.PageLive2.Wiki do
          page: page,
          title: page.name,
          active_section: "wiki",
-         variant_data: %{page: page}
+         variant_data: %{resource: page}
        }}
     end
   end
 
   @impl true
   def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
-    %{scope: scope, variant_data: %{page: page}} = socket.assigns
+    %{scope: scope, variant_data: %{resource: page}} = socket.assigns
     socket = if can_rename?(scope, page), do: socket |> Rename.start(page), else: socket
 
     {:noreply, socket}
@@ -47,16 +43,16 @@ defmodule LexWeb.PageLive2.Wiki do
 
   @impl true
   def handle_info(notification, socket) do
-    %{scope: scope, variant_data: %{page: previous} = data} = socket.assigns
+    %{resource: previous} = data = socket.assigns.variant_data
 
     socket =
       socket
       |> Rename.refresh(previous, notification, "Page", fn socket, page ->
         socket
-        |> assign(:variant_data, %{data | page: page})
+        |> assign(:variant_data, %{data | resource: page})
         |> assign(:page, page)
         |> assign(:title, page.name)
-        |> PageLive2.sync_path(Path.prototype(scope, page))
+        |> PageLive2.sync_path(page)
       end)
 
     {:noreply, socket}
@@ -75,14 +71,16 @@ defmodule LexWeb.PageLive2.Wiki do
   attr :rename, :map, required: true
 
   def info(assigns) do
+    assigns = assigns |> assign(:page, assigns.variant_data.resource)
+
     ~H"""
     <Rename.render
-      can_rename?={can_rename?(@scope, @variant_data.page)}
+      can_rename?={can_rename?(@scope, @page)}
       form={@rename.form}
       label="Page name"
-      path={Path.prototype(@scope, @variant_data.page)}
+      path={Path.prototype(@scope, @page)}
     >
-      <p>Created {Time.relative(@variant_data.page.inserted_at)}</p>
+      <p>Created {Time.relative(@page.inserted_at)}</p>
     </Rename.render>
     """
   end

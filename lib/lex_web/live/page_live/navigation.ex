@@ -59,7 +59,15 @@ defmodule LexWeb.PageLive.Navigation do
          true <- id == renamed_page.id,
          %Page{} = page <- Enum.find(repository.pages, &(&1.id == id)),
          true <- previous.name != page.name or previous.slug != page.slug do
-      path = if live_action != :editing, do: PageEditor.host_path(socket, page)
+      number = socket.assigns.revisions.requested_number
+
+      path =
+        case live_action do
+          :editing -> nil
+          :revisions when is_nil(number) -> Path.revisions(scope, page)
+          :revisions -> Path.to(scope, page, number)
+          _ -> Path.to(scope, page)
+        end
 
       socket
       |> assign(:host, page)
@@ -93,7 +101,7 @@ defmodule LexWeb.PageLive.Navigation do
     |> assign(:host, page)
     |> assign(:page, page)
     |> Rename.clear()
-    |> PageEditor.reload_revisions(revision_number)
+    |> PageEditor.Revisions.reload(revision_number)
     |> PageRepository.reload()
   end
 
@@ -110,7 +118,8 @@ defmodule LexWeb.PageLive.Navigation do
               {:error, error} -> raise error
             end
 
-          Path.revisions(scope, page, params["revision_number"])
+          number = params["revision_number"]
+          if number, do: Path.to(scope, page, number), else: Path.revisions(scope, page)
 
         _live_action ->
           scope |> Path.wiki(canonical_slug)

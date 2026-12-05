@@ -32,32 +32,29 @@ defmodule LexWeb.PageLive2.Rename do
     {:noreply, socket}
   end
 
-  def handle_event("change", %{"rename" => params}, %{assigns: %{live_action: :rename}} = socket) do
-    form = AshPhoenix.Form.validate(socket.assigns.rename.form, params)
+  def handle_event(
+        "change",
+        %{"rename" => params},
+        %{assigns: %{rename: %{form: %Phoenix.HTML.Form{} = form}}} = socket
+      ) do
+    form = AshPhoenix.Form.validate(form, params)
     socket = socket |> delegate_assign(:form, form)
 
     {:noreply, socket}
   end
 
-  def handle_event("save", %{"rename" => params}, %{assigns: %{live_action: :rename}} = socket) do
-    form = socket.assigns.rename.form
+  def handle_event(
+        "save",
+        %{"rename" => params},
+        %{assigns: %{rename: %{form: %Phoenix.HTML.Form{} = form}}} = socket
+      ) do
+    socket =
+      case AshPhoenix.Form.submit(form, params: params) do
+        {:ok, _updated} -> socket |> reset() |> assign(:live_action, :show)
+        {:error, form} -> socket |> delegate_assign(:form, form)
+      end
 
-    case AshPhoenix.Form.submit(form, params: params) do
-      {:ok, updated} ->
-        socket =
-          if updated.name == form.data.name && updated.slug == form.data.slug do
-            socket |> reset() |> assign(:live_action, :show)
-          else
-            socket
-          end
-
-        {:noreply, socket}
-
-      {:error, form} ->
-        socket = socket |> delegate_assign(:form, form)
-
-        {:noreply, socket}
-    end
+    {:noreply, socket}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -68,16 +65,22 @@ defmodule LexWeb.PageLive2.Rename do
         %Notification{resource: resource, action: %{name: :rename}, data: %{id: id}},
         label,
         update
-      )
-      when previous.__struct__ == resource and previous.id == id do
-    case Ash.get(resource, id, scope: socket.assigns.scope) do
-      {:ok, updated} when updated.name != previous.name or updated.slug != previous.slug ->
+      ) do
+    same_record? = previous.__struct__ == resource and previous.id == id
+
+    with true <- same_record?,
+         {:ok, updated} <- Ash.get(resource, id, scope: socket.assigns.scope) do
+      changed? = updated.name != previous.name or updated.slug != previous.slug
+
+      if changed? do
         socket
         |> apply_change(previous, updated, label)
         |> update.(updated)
-
-      _ ->
+      else
         socket
+      end
+    else
+      _ -> socket
     end
   end
 
