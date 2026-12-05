@@ -8,8 +8,8 @@ defmodule LexWeb.PageLive.Navigation do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
   alias LexWeb.PageLive.Creation
-  alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
+  alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.Router.Path
   alias Utils.Slugify
@@ -101,7 +101,7 @@ defmodule LexWeb.PageLive.Navigation do
     |> assign(:host, page)
     |> assign(:page, page)
     |> Rename.clear()
-    |> PageEditor.Revisions.reload(revision_number)
+    |> Revisions.reload(revision_number)
     |> PageRepository.reload()
   end
 

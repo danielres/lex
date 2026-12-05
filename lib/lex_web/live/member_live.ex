@@ -9,6 +9,7 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.Components.Avatar
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
+  alias LexWeb.Live.Revisions
   alias LexWeb.MemberLive.Info
   alias LexWeb.MemberLive.Taggings
   alias LexWeb.PageLive.PageRepository
@@ -16,7 +17,7 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.UI
 
   delegate(:taggings, Taggings)
-  delegate(:revisions, PageEditor.Revisions, info: false)
+  delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:info, Info, info: false, mount: false)
@@ -61,7 +62,7 @@ defmodule LexWeb.MemberLive do
     socket =
       socket
       |> PageEditor.refresh_content()
-      |> PageEditor.Revisions.reload(params["revision_number"])
+      |> Revisions.reload(params["revision_number"])
 
     {:noreply, socket}
   end
@@ -160,7 +161,7 @@ defmodule LexWeb.MemberLive do
 
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
 
-            <PageEditor.Revisions.render_dialog
+            <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
               revision_path={&Path.to(@scope, @host, &1)}
@@ -230,7 +231,7 @@ defmodule LexWeb.MemberLive do
     ~H"""
     <Info.button_toggle active?={false} />
 
-    <PageEditor.Revisions.button_toggle active?={false} />
+    <Revisions.button_toggle active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

@@ -2,7 +2,7 @@ defmodule LexWeb.Live.PageEditor do
   use LexWeb, :html
 
   alias LexWeb.Live.PageEditor.Editing
-  alias LexWeb.Live.PageEditor.Revisions
+  alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.PageRepository
 
   alias Ash.Notifier.Notification

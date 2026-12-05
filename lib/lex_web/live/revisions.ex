@@ -1,4 +1,4 @@
-defmodule LexWeb.Live.PageEditor.Revisions do
+defmodule LexWeb.Live.Revisions do
   use LexWeb, :live_view
   use LiveDelegate, path: [:revisions]
 

@@ -7,6 +7,7 @@ defmodule LexWeb.PageLive do
   alias Lex.Wiki.Page
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
+  alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Info
   alias LexWeb.PageLive.Navigation
@@ -19,7 +20,7 @@ defmodule LexWeb.PageLive do
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:info, Info, info: false, mount: false)
   delegate(:page_repository, PageRepository, info: false)
-  delegate(:revisions, PageEditor.Revisions, info: false)
+  delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -106,7 +107,7 @@ defmodule LexWeb.PageLive do
 
             <Info.render :if={@live_action == :info} page={@host} scope={@scope} info={@info} />
 
-            <PageEditor.Revisions.render_dialog
+            <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
               revision_path={&Path.to(@scope, @host, &1)}
@@ -144,7 +145,7 @@ defmodule LexWeb.PageLive do
     ~H"""
     <Info.button_toggle active?={false} />
 
-    <PageEditor.Revisions.button_toggle active?={false} />
+    <Revisions.button_toggle active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}

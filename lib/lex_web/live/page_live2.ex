@@ -7,6 +7,7 @@ defmodule LexWeb.PageLive2 do
   alias Ash.Error.Query.NotFound
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
+  alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -39,7 +40,7 @@ defmodule LexWeb.PageLive2 do
 
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
-  delegate(:revisions, PageEditor.Revisions, info: false)
+  delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -82,7 +83,7 @@ defmodule LexWeb.PageLive2 do
 
         socket =
           if live_action == :revisions,
-            do: socket |> PageEditor.Revisions.reload(revision_number),
+            do: socket |> Revisions.reload(revision_number),
             else: socket
 
         {:noreply, socket}
@@ -145,13 +146,13 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("revisions:start_restore", _params, socket) do
-    socket = socket |> PageEditor.Revisions.start_restore(can_edit?(socket.assigns))
+    socket = socket |> Revisions.start_restore(can_edit?(socket.assigns))
 
     {:noreply, socket}
   end
 
   def handle_event("revisions:save_restored", params, socket),
-    do: socket |> PageEditor.Revisions.save_restored(params, &return_to_page/1)
+    do: socket |> Revisions.save_restored(params, &return_to_page/1)
 
   def handle_event(event, _params, socket)
       when event in ~w(editing:done info:done revisions:done revisions:toggle show:done),
@@ -230,7 +231,7 @@ defmodule LexWeb.PageLive2 do
               phx-click="info:open"
               title="Info"
             />
-            <PageEditor.Revisions.button_toggle active?={false} />
+            <Revisions.button_toggle active?={false} />
 
             <PageEditor.edit_button :if={@can_edit?} active?={false} saving?={false} />
           </:actions>
@@ -239,7 +240,7 @@ defmodule LexWeb.PageLive2 do
             <div :if={@info?} class="pt-4">
               {@variant.info(assigns)}
             </div>
-            <PageEditor.Revisions.render_dialog
+            <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
               revision_path={&Path.prototype(@scope, @variant_data.resource, &1)}

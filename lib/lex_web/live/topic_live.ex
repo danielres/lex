@@ -10,6 +10,7 @@ defmodule LexWeb.TopicLive do
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
+  alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.TopicLive.Info
@@ -21,7 +22,7 @@ defmodule LexWeb.TopicLive do
   delegate(:graph, Graph)
   delegate(:info, Info, info: false, mount: false)
   delegate(:taggings, Taggings)
-  delegate(:revisions, PageEditor.Revisions, info: false)
+  delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, info: false)
@@ -57,7 +58,7 @@ defmodule LexWeb.TopicLive do
           |> Rename.clear()
           |> Taggings.load_topic()
           |> PageEditor.load_description()
-          |> PageEditor.Revisions.reload(params["revision_number"])
+          |> Revisions.reload(params["revision_number"])
           |> PageRepository.reload()
 
         {:noreply, socket}
@@ -237,7 +238,7 @@ defmodule LexWeb.TopicLive do
             </div>
             <Info.render :if={@live_action == :info} topic={@host} scope={@scope} info={@info} />
             <Taggings.render_sorting :if={@live_action == :sort_taggings} taggings={@taggings} />
-            <PageEditor.Revisions.render_dialog
+            <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
               revision_path={&Path.to(@scope, @host, &1)}
@@ -308,7 +309,7 @@ defmodule LexWeb.TopicLive do
 
     <Info.button_toggle active?={false} />
 
-    <PageEditor.Revisions.button_toggle active?={false} />
+    <Revisions.button_toggle active?={false} />
 
     <PageEditor.edit_button
       :if={@can_edit?}
