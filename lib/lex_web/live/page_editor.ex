@@ -6,8 +6,6 @@ defmodule LexWeb.Live.PageEditor do
   alias LexWeb.PageLive.PageRepository
 
   alias Ash.Notifier.Notification
-  alias Lex.Accounts.Membership
-  alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
@@ -84,28 +82,6 @@ defmodule LexWeb.Live.PageEditor do
     socket
     |> Revisions.reload(revisions.requested_number)
     |> Toast.put_toast(:success, message, duration: 3000)
-  end
-
-  defp refresh_page(
-         %{assigns: %{host: %Topic{id: id}}} = socket,
-         %Notification{
-           resource: Page,
-           action: %{type: :create},
-           data: %Page{topic_id: id}
-         }
-       ) do
-    socket |> load_description()
-  end
-
-  defp refresh_page(
-         %{assigns: %{host: %Membership{id: id}}} = socket,
-         %Notification{
-           resource: Page,
-           action: %{type: :create},
-           data: %Page{membership_id: id}
-         }
-       ) do
-    socket |> load_description()
   end
 
   defp refresh_page(

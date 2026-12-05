@@ -67,19 +67,13 @@ defmodule Lex.Wiki.Page do
       change SetNameAndSlug
     end
 
-    create :create_topic_description do
-      accept [:topic_id]
-      require_attributes [:topic_id]
+    create :create_for_variant do
+      public? false
+      accept [:topic_id, :membership_id]
 
       change relate_actor(:author)
+      validate present([:topic_id, :membership_id], exactly: 1)
       validate {RelationshipInSpace, relationship: :topic}
-    end
-
-    create :create_member_description do
-      accept [:membership_id]
-      require_attributes [:membership_id]
-
-      change relate_actor(:author)
       validate {RelationshipInSpace, relationship: :membership}
     end
 
@@ -99,12 +93,8 @@ defmodule Lex.Wiki.Page do
       authorize_if expr(membership.status == :disabled and space.owner_id == ^actor(:id))
     end
 
-    policy action(:create_topic_description) do
-      authorize_if {HasPrivilege, privilege: :edit_topics}
-    end
-
-    policy action(:create_member_description) do
-      authorize_if Lex.Wiki.Page.Checks.CanCreateMemberDescription
+    policy action(:create_for_variant) do
+      forbid_if always()
     end
 
     policy action(:create) do
@@ -210,34 +200,6 @@ defmodule Lex.Wiki.Page do
   def description(scope, %Topic{id: id}), do: find_description(scope, :topic_id, id)
 
   def description(scope, %Membership{id: id}), do: find_description(scope, :membership_id, id)
-
-  def ensure_description(scope, %Topic{id: id} = topic) do
-    if scope |> Topic.can_edit_page?(topic) do
-      scope |> ensure_description(:create_topic_description, :topic_id, id)
-    else
-      {:error, :editing_not_permitted}
-    end
-  end
-
-  def ensure_description(scope, %Membership{id: id} = membership) do
-    if scope |> Membership.can_edit_page?(membership) do
-      scope |> ensure_description(:create_member_description, :membership_id, id)
-    else
-      {:error, :editing_not_permitted}
-    end
-  end
-
-  defp ensure_description(scope, action, field, id) do
-    case scope |> find_description(field, id) do
-      {:ok, nil} ->
-        __MODULE__
-        |> Ash.Changeset.for_create(action, %{field => id}, scope: scope)
-        |> Ash.create()
-
-      result ->
-        result
-    end
-  end
 
   defp find_description(scope, field, id) do
     __MODULE__

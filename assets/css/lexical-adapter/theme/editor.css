@@ -3,6 +3,12 @@
   @apply border border-transparent;
 }
 
+  /* Hide empty descriptions without disconnecting the editor from collaboration. */
+/* .description-editor #current-page-editor > .lexical-editor:has( */
+.lexical-editor:has(.lexical-editor-surface[data-editable="false"] .ContentEditable__placeholder) {
+  display: none;
+}
+
 #current-page-editor > .lexical-editor {
   &,
   & > .lexical-editor-surface,

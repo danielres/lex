@@ -8,7 +8,10 @@ defmodule LexWeb.PageLive2.Wiki do
   def resource, do: Page
 
   def can_edit?(scope, %{page: page}), do: scope |> Page.can_edit_page?(page)
-  def prepare_page(scope, %{page: page}), do: scope |> Page.Host.prepare_page(page)
+
+  def prepare_page(scope, %{page: page} = data) do
+    if scope |> can_edit?(data), do: {:ok, page}, else: {:error, :editing_not_permitted}
+  end
 
   def load(scope, slug) do
     with {:ok, %Page{} = page} <- scope |> Page.fetch_by_slug(slug) do

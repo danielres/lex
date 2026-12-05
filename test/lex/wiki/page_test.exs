@@ -1,6 +1,8 @@
 defmodule Lex.Wiki.PageTest do
   use Lex.DataCase
 
+  alias Lex.Accounts.Membership
+  alias Lex.Topics.Topic
   alias Lex.Wiki
   alias Lex.Wiki.Page
 
@@ -8,12 +10,39 @@ defmodule Lex.Wiki.PageTest do
     {:ok, scope: create_scope()}
   end
 
-  test "reuses a profile's backing page after the first edit", %{scope: scope} do
-    profile = scope.membership
+  test "activating the owner membership creates its backing page", %{scope: scope} do
+    assert {:ok, %Page{} = page} = scope |> Page.description(scope.membership)
+    assert page.membership_id == scope.membership.id
+  end
 
-    assert {:ok, nil} = scope |> Page.description(profile)
-    assert {:ok, %Page{id: page_id}} = scope |> Page.ensure_description(profile)
-    assert {:ok, %Page{id: ^page_id}} = scope |> Page.ensure_description(profile)
+  test "reactivating a member keeps the original backing page", %{scope: scope} do
+    user = create_user("Profile Member")
+    assert {:ok, invitation} = scope |> Membership.invite(user.id)
+    profile_scope = %{scope | user: user, membership: invitation}
+
+    assert {:ok, member} = profile_scope |> Membership.accept(invitation, "Profile Member")
+    assert {:ok, %Page{id: page_id}} = scope |> Page.description(member)
+
+    assert {:ok, disabled} = scope |> Membership.disable(member)
+    assert {:ok, reinvited} = scope |> Membership.reinvite(disabled)
+    assert {:ok, reactivated} = profile_scope |> Membership.accept(reinvited, "Returning Member")
+
+    assert {:ok, %Page{id: ^page_id}} = scope |> Page.description(reactivated)
+  end
+
+  test "creating a topic provisions its backing page even without description editing permission",
+       %{scope: scope} do
+    user = create_user("Topic Creator")
+    assert {:ok, invitation} = scope |> Membership.invite(user.id)
+    creator_scope = %{scope | user: user, membership: invitation}
+    assert {:ok, member} = creator_scope |> Membership.accept(invitation, "Topic Creator")
+    creator_scope = %{creator_scope | membership: member}
+
+    assert {:ok, topic} = Ash.create(Topic, %{name: "Summer Plans"}, scope: creator_scope)
+    refute Topic.can_edit_page?(creator_scope, topic)
+    assert {:ok, %Page{} = page} = creator_scope |> Page.description(topic)
+    assert page.topic_id == topic.id
+    assert page.author_id == user.id
   end
 
   describe "ensure/2" do
@@ -69,7 +98,7 @@ defmodule Lex.Wiki.PageTest do
       assert {:ok, second_page} = scope |> Page.ensure("  Summer Activities ")
 
       assert second_page.id == first_page.id
-      assert length(Ash.read!(Page, scope: scope)) == 1
+      assert length(Page.list!(scope: scope)) == 1
     end
 
     test "preserves unicode letters in slugs", %{scope: scope} do
@@ -88,14 +117,14 @@ defmodule Lex.Wiki.PageTest do
     test "rejects blank titles", %{scope: scope} do
       assert {:error, _error} = scope |> Page.ensure("   ")
 
-      assert Ash.read!(Page, scope: scope) == []
+      assert Page.list!(scope: scope) == []
     end
 
     test "rejects a different title that produces an existing slug", %{scope: scope} do
       scope |> Page.ensure!("Summer Activities")
 
       assert {:error, _error} = scope |> Page.ensure("Summer—Activities")
-      assert length(Ash.read!(Page, scope: scope)) == 1
+      assert length(Page.list!(scope: scope)) == 1
     end
 
     test "concurrent calls converge on one page", %{scope: scope} do
@@ -110,14 +139,14 @@ defmodule Lex.Wiki.PageTest do
         |> Enum.map(fn {:ok, page} -> page end)
 
       assert pages |> Enum.map(& &1.id) |> Enum.uniq() |> length() == 1
-      assert length(Ash.read!(Page, scope: scope)) == 1
+      assert length(Page.list!(scope: scope)) == 1
     end
   end
 
   describe "fetch_by_slug/2" do
     test "returns nil for a valid slug that does not exist", %{scope: scope} do
       assert {:ok, nil} = scope |> Page.fetch_by_slug("summer-activities")
-      assert Ash.read!(Page, scope: scope) == []
+      assert Page.list!(scope: scope) == []
     end
 
     test "returns an existing page", %{scope: scope} do

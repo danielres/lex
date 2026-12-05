@@ -89,7 +89,7 @@ defmodule LexWeb.TopicLiveTest do
     assert_receive {:DOWN, ^monitor, :process, ^document, :normal}
   end
 
-  test "shows empty revision history without creating a description", %{
+  test "shows empty revision history for a new topic", %{
     conn: conn,
     scope: scope,
     topic: topic
@@ -101,7 +101,8 @@ defmodule LexWeb.TopicLiveTest do
     view |> element("[data-testid='page-done']") |> render_click()
 
     assert_patch(view, ~p"/test-space/topics/summer-plans")
-    assert {:ok, nil} = scope |> Page.description(topic)
+    assert {:ok, %Page{} = page} = scope |> Page.description(topic)
+    assert [] = scope |> PageRevision.list!(page)
   end
 
   test "updates a same-slug name in place and closes an unchanged form", %{conn: conn} do

@@ -63,7 +63,7 @@ defmodule LexWeb.MemberLiveTest do
     profile = create_user("Profile Member")
     profile_scope = scope |> add_member(profile, "Profile Member")
     slug = profile_scope.membership.slug
-    assert {:ok, page} = scope |> Page.ensure_description(profile_scope.membership)
+    assert {:ok, page} = scope |> Page.description(profile_scope.membership)
 
     assert :ok =
              scope

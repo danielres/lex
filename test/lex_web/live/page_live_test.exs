@@ -23,7 +23,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-creation-form']")
     assert has_element?(view, "[data-testid='page-creation-form'] input[value='New Page']")
     assert has_element?(view, "[data-testid='page-slug-preview']", "wiki/new-page")
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
 
     view
     |> form("[data-testid='page-creation-form']", page: %{name: "Different Page"})
@@ -48,7 +48,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_submit()
 
     assert_redirect(view, ~p"/test-space/wiki/a-better-title")
-    assert [%{name: "A Better Title", slug: "a-better-title"}] = Ash.read!(Page, scope: scope)
+    assert [%{name: "A Better Title", slug: "a-better-title"}] = Page.list!(scope: scope)
   end
 
   test "redirects a noncanonical page URL to its canonical slug", %{conn: conn} do
@@ -96,7 +96,7 @@ defmodule LexWeb.PageLiveTest do
 
     assert Plug.Exception.status(canonical_error) == 404
     assert Plug.Exception.status(noncanonical_error) == 404
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
   end
 
   test "members without page editing privileges can read but cannot edit or create pages", %{
@@ -205,14 +205,14 @@ defmodule LexWeb.PageLiveTest do
   test "revisiting a slug reuses its page id", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Summer Activities")
     {:ok, _view, first_html} = live(conn, ~p"/test-space/wiki/summer-activities")
-    [page] = Ash.read!(Page, scope: scope)
+    [page] = Page.list!(scope: scope)
 
     second_conn = conn |> recycle() |> log_in_user(scope.user)
     {:ok, _view, second_html} = live(second_conn, ~p"/test-space/wiki/summer-activities")
 
     assert first_html =~ ~s(data-document-id="#{page.id}")
     assert second_html =~ ~s(data-document-id="#{page.id}")
-    assert length(Ash.read!(Page, scope: scope)) == 1
+    assert length(Page.list!(scope: scope)) == 1
   end
 
   test "different slugs use different collaboration document ids", %{conn: conn, scope: scope} do
@@ -222,7 +222,7 @@ defmodule LexWeb.PageLiveTest do
     summer_conn = conn |> recycle() |> log_in_user(scope.user)
     {:ok, _view, summer_html} = live(summer_conn, ~p"/test-space/wiki/summer-activities")
 
-    [home, summer] = Page |> Ash.Query.sort(:slug) |> Ash.read!(scope: scope)
+    [home, summer] = Page.list!(scope: scope)
 
     assert home_html =~ ~s(data-document-id="#{home.id}")
     assert summer_html =~ ~s(data-document-id="#{summer.id}")
@@ -321,7 +321,7 @@ defmodule LexWeb.PageLiveTest do
   test "Done saves the editor and returns to the page", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
-    [page] = Ash.read!(Page, scope: scope)
+    [page] = Page.list!(scope: scope)
     {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
     :ok = SharedDoc.observe(shared_doc)
 
@@ -709,7 +709,7 @@ defmodule LexWeb.PageLiveTest do
       end
 
     assert Plug.Exception.status(error) == 404
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
   end
 
   defp document(text) do

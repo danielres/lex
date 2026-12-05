@@ -10,6 +10,7 @@ defmodule Lex.Accounts.Membership do
   alias Lex.Accounts.Privilege
   alias Lex.Accounts.Space
   alias Lex.Accounts.User
+  alias Lex.Wiki.Page
 
   use Ash.Resource,
     otp_app: :lex,
@@ -72,12 +73,14 @@ defmodule Lex.Accounts.Membership do
 
     update :accept do
       require_atomic? false
+      touches_resources [Page]
 
       argument :display_name, :string
 
       validate attribute_equals(:status, :invited)
       change SetIdentity
       change set_attribute(:status, :active)
+      change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
 
     update :decline do

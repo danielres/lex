@@ -14,7 +14,12 @@ defmodule LexWeb.PageLive2.Topic do
   def resource, do: Topic
 
   def can_edit?(scope, %{topic: topic}), do: scope |> Topic.can_edit_page?(topic)
-  def prepare_page(scope, %{topic: topic}), do: scope |> Page.Host.prepare_page(topic)
+
+  def prepare_page(scope, %{topic: topic} = data) do
+    if scope |> can_edit?(data),
+      do: scope |> Page.description(topic),
+      else: {:error, :editing_not_permitted}
+  end
 
   def load(scope, slug) do
     sorting = %{by: :interest, direction: :desc}
@@ -69,7 +74,7 @@ defmodule LexWeb.PageLive2.Topic do
   def body(assigns) do
     ~H"""
     <div class="space-y-4 sm:flex sm:items-start sm:gap-4 sm:space-y-0">
-      <div :if={@editor != []} class="min-w-0 grow">
+      <div :if={@editor != []} class="description-editor min-w-0 grow">
         {render_slot(@editor)}
       </div>
 

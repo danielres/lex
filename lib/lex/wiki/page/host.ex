@@ -15,17 +15,17 @@ defmodule Lex.Wiki.Page.Host do
     if scope |> can_edit_page?(page), do: {:ok, page}, else: {:error, :editing_not_permitted}
   end
 
-  def prepare_page(scope, %Topic{} = topic) do
-    with {:ok, current} <- Ash.get(Topic, topic.id, scope: scope) do
-      scope |> Page.ensure_description(current)
-    end
-  end
-
-  def prepare_page(scope, %Membership{} = membership) do
-    with {:ok, current} <- Ash.get(Membership, membership.id, scope: scope) do
-      scope |> Page.ensure_description(current)
-    end
-  end
-
+  def prepare_page(scope, %Topic{} = topic), do: prepare_description(scope, topic)
+  def prepare_page(scope, %Membership{} = member), do: prepare_description(scope, member)
   def prepare_page(_scope, nil), do: {:error, :editing_not_permitted}
+
+  defp prepare_description(scope, host) do
+    with {:ok, current} <- Ash.get(host.__struct__, host.id, scope: scope),
+         true <- scope |> can_edit_page?(current) do
+      scope |> Page.description(current)
+    else
+      false -> {:error, :editing_not_permitted}
+      error -> error
+    end
+  end
 end

@@ -10,7 +10,12 @@ defmodule LexWeb.PageLive2.Member do
   def resource, do: Membership
 
   def can_edit?(scope, %{member: member}), do: scope |> Membership.can_edit_page?(member)
-  def prepare_page(scope, %{member: member}), do: scope |> Page.Host.prepare_page(member)
+
+  def prepare_page(scope, %{member: member} = data) do
+    if scope |> can_edit?(data),
+      do: scope |> Page.description(member),
+      else: {:error, :editing_not_permitted}
+  end
 
   def load(scope, slug) do
     with {:ok, %Membership{} = member} <-
@@ -53,7 +58,10 @@ defmodule LexWeb.PageLive2.Member do
 
       <div
         :if={@editor != []}
-        class={@live_action not in [:editing, :revisions] && "max-h-64 overflow-y-auto"}
+        class={[
+          "description-editor",
+          @live_action not in [:editing, :revisions] && "max-h-64 overflow-y-auto"
+        ]}
       >
         {render_slot(@editor)}
       </div>

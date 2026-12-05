@@ -3,6 +3,7 @@ defmodule Lex.Topics.Topic do
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Changes
   alias Lex.Topics.Topic.Access
+  alias Lex.Wiki.Page
 
   use Ash.Resource,
     otp_app: :lex,
@@ -37,9 +38,11 @@ defmodule Lex.Topics.Topic do
     create :create do
       accept [:name]
       primary? true
+      touches_resources [Page]
 
       change relate_actor(:author)
       change {Changes.GenerateSlug, from: :name}
+      change {Page.Changes.CreateDescription, foreign_key: :topic_id}
     end
 
     update :rename do
