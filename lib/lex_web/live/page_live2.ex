@@ -62,6 +62,11 @@ defmodule LexWeb.PageLive2 do
           |> PageRepository.reload()
 
         socket =
+          if function_exported?(variant, :after_load, 1),
+            do: variant.after_load(socket),
+            else: socket
+
+        socket =
           if live_action == :revisions,
             do: socket |> PageEditor.reload_revisions(revision_number),
             else: socket

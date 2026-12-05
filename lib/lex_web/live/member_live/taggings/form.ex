@@ -11,19 +11,26 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   def on_mount(_params, _session, socket) do
     scope = socket.assigns.scope
     topics = Topic |> Ash.read!(scope: scope)
-    {options_json, suggested_values_json} = topics |> combobox_options()
     own_profile? = socket.assigns.taggings.own_profile?
+
+    socket |> delegate_assign(build(topics, own_profile?))
+  end
+
+  def build(topics, own_profile?) do
+    {options_json, suggested_values_json} = topics |> combobox_options()
     dimensions = if own_profile?, do: Dimensions.all_for("membership"), else: []
 
-    delegate_assign(socket, %{
+    %{
       data: make_form(),
       dimensions: dimensions,
       options_json: options_json,
       own_profile?: own_profile?,
       suggested_values_json: suggested_values_json,
       topics: topics
-    })
+    }
   end
+
+  def with_params(form, params), do: %{form | data: make_form(params)}
 
   @impl true
   def handle_event("new", %{"topic-id" => topic_id}, socket) do
@@ -137,6 +144,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
 
   attr(:form, :map, required: true)
   attr(:mode, :atom, required: true)
+  attr(:event_prefix, :string, default: nil)
 
   @impl true
   def render(assigns) do
@@ -144,15 +152,21 @@ defmodule LexWeb.MemberLive.Taggings.Form do
     topics = assigns.form.topics
     topic = topics |> Enum.find(&(&1.id == topic_id))
 
-    assigns = assigns |> assign(:topic, topic)
+    event_prefix = assigns.event_prefix || delegate_event("")
+
+    assigns =
+      assigns
+      |> assign(:topic, topic)
+      |> assign(:event_prefix, event_prefix)
 
     ~H"""
     <.form
       class="space-y-4"
       for={@form.data}
       id="profile-tagging-form"
-      phx-change={delegate_event("validate")}
-      phx-submit={delegate_event("save")}
+      data-testid="profile-tagging-form"
+      phx-change={@event_prefix <> "validate"}
+      phx-submit={@event_prefix <> "save"}
     >
       <div class="max-w-64">
         <Combobox.field
@@ -198,7 +212,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
           :if={@mode == :edit_tagging}
           type="button"
           class="btn hover:btn-error btn-soft"
-          phx-click={delegate_event("remove")}
+          phx-click={@event_prefix <> "remove"}
           phx-value-topic-id={@topic.id}
           data-confirm={
             if @form.own_profile?,
