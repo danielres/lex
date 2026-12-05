@@ -11,7 +11,7 @@ defmodule LexWeb.PageLive2.Wiki do
 
   delegate(:rename, Rename, mount: false, info: false)
 
-  def before_load(socket) do
+  def after_load(socket) do
     socket
     |> subscribe()
     |> Rename.reset()

@@ -57,13 +57,6 @@ defmodule LexWeb.PageLive2 do
     %{scope: scope, live_action: live_action} = socket.assigns
     revision_number = params["revision_number"]
 
-    Code.ensure_loaded!(variant)
-
-    socket =
-      if function_exported?(variant, :before_load, 1),
-        do: variant.before_load(socket),
-        else: socket
-
     case scope |> variant.load(slug) do
       {:ok, %{} = data} ->
         path = Path.prototype(scope, data.variant_data.resource)
@@ -71,15 +64,11 @@ defmodule LexWeb.PageLive2 do
         socket =
           socket
           |> assign(data)
+          |> variant.after_load()
           |> assign(:variant, variant)
           |> assign(:page_path, path)
           |> assign(:pending_page_path, nil)
           |> PageRepository.reload()
-
-        socket =
-          if function_exported?(variant, :after_load, 1),
-            do: variant.after_load(socket),
-            else: socket
 
         socket =
           if live_action == :revisions,
