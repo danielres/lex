@@ -212,6 +212,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
           :if={@mode == :edit_tagging}
           type="button"
           class="btn hover:btn-error btn-soft"
+          data-testid="assessment-remove"
           phx-click={@event_prefix <> "remove"}
           phx-value-topic-id={@topic.id}
           data-confirm={

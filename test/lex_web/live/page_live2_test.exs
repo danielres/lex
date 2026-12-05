@@ -7,7 +7,7 @@ defmodule LexWeb.PageLive2Test do
 
   setup :authenticate
 
-  test "adds a self-assessment and refreshes the other tab", %{conn: conn, current_user: user} do
+  test "adds, edits, and removes a self-assessment across tabs", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)
 
     topic =
@@ -35,6 +35,20 @@ defmodule LexWeb.PageLive2Test do
     assert has_element?(first, "a", "Gardening")
     assert has_element?(second, "a", "Gardening")
     assert render(second) =~ "Growing herbs"
+
+    first |> element("[data-testid='assessment-edit']") |> render_click()
+    assert has_element?(first, "#{selector} [role='combobox']", "Gardening")
+    assert has_element?(first, "#{selector} textarea", "Growing herbs")
+
+    assessment = %{assessment | text: "Growing herbs and tomatoes"}
+    first |> form(selector, tagging: assessment) |> render_submit()
+    assert render(first) =~ "Growing herbs and tomatoes"
+    assert render(second) =~ "Growing herbs and tomatoes"
+
+    first |> element("[data-testid='assessment-edit']") |> render_click()
+    first |> element("[data-testid='assessment-remove']") |> render_click()
+    refute has_element?(first, "a", "Gardening")
+    refute has_element?(second, "a", "Gardening")
   end
 
   test "renaming a topic redirects both tabs and preserves the versions view", %{
