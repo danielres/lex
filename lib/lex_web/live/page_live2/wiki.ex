@@ -61,21 +61,19 @@ defmodule LexWeb.PageLive2.Wiki do
     """
   end
 
-  attr :variant_data, :map, required: true
+  attr :resource, Page, required: true
   attr :scope, Lex.Scope, required: true
-  attr :rename, :map, required: true
+  attr :form, Phoenix.HTML.Form, default: nil
 
   def info(assigns) do
-    assigns = assigns |> assign(:page, assigns.variant_data.resource)
-
     ~H"""
     <Rename.render
-      can_rename?={can_rename?(@scope, @page)}
-      form={@rename.form}
+      can_rename?={can_rename?(@scope, @resource)}
+      form={@form}
       label="Page name"
-      path={Path.prototype(@scope, @page)}
+      path={Path.prototype(@scope, @resource)}
     >
-      <p>Created {Time.relative(@page.inserted_at)}</p>
+      <p>Created {Time.relative(@resource.inserted_at)}</p>
     </Rename.render>
     """
   end

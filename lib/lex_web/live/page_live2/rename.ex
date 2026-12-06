@@ -6,7 +6,7 @@ defmodule LexWeb.PageLive2.Rename do
   alias LexWeb.Components.ResourceInfo
   alias LexWeb.Live.Components
 
-  def reset(socket), do: socket |> delegate_assign(%{form: nil})
+  def reset(socket), do: socket |> assign(:info_form, nil)
 
   def start(socket, resource) do
     form =
@@ -15,7 +15,7 @@ defmodule LexWeb.PageLive2.Rename do
       |> to_form()
 
     socket
-    |> delegate_assign(:form, form)
+    |> assign(:info_form, form)
     |> assign(:live_action, :rename)
   end
 
@@ -35,10 +35,10 @@ defmodule LexWeb.PageLive2.Rename do
   def handle_event(
         "change",
         %{"rename" => params},
-        %{assigns: %{rename: %{form: %Phoenix.HTML.Form{} = form}}} = socket
+        %{assigns: %{info_form: %Phoenix.HTML.Form{} = form}} = socket
       ) do
     form = AshPhoenix.Form.validate(form, params)
-    socket = socket |> delegate_assign(:form, form)
+    socket = socket |> assign(:info_form, form)
 
     {:noreply, socket}
   end
@@ -46,12 +46,12 @@ defmodule LexWeb.PageLive2.Rename do
   def handle_event(
         "save",
         %{"rename" => params},
-        %{assigns: %{rename: %{form: %Phoenix.HTML.Form{} = form}}} = socket
+        %{assigns: %{info_form: %Phoenix.HTML.Form{} = form}} = socket
       ) do
     socket =
       case AshPhoenix.Form.submit(form, params: params) do
         {:ok, _updated} -> socket |> reset() |> assign(:live_action, :show)
-        {:error, form} -> socket |> delegate_assign(:form, form)
+        {:error, form} -> socket |> assign(:info_form, form)
       end
 
     {:noreply, socket}

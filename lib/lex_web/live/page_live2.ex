@@ -57,6 +57,7 @@ defmodule LexWeb.PageLive2 do
     socket =
       socket
       |> delegate_mount(params, session)
+      |> assign(:info_form, nil)
       |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
@@ -210,6 +211,7 @@ defmodule LexWeb.PageLive2 do
   attr :active_section, :string, required: true
   attr :editing, :map, required: true
   attr :flash, :map, required: true
+  attr :info_form, Phoenix.HTML.Form, default: nil
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, default: nil
   attr :page_repository, :map, required: true
@@ -272,7 +274,13 @@ defmodule LexWeb.PageLive2 do
 
           <:dialog>
             <div :if={@info?} class="pt-4">
-              {@variant.info(assigns)}
+              <.variant_component
+                module={@variant}
+                function={:info}
+                form={@info_form}
+                resource={@variant_data.resource}
+                scope={@scope}
+              />
             </div>
             <Revisions.render_dialog
               :if={@live_action == :revisions}
@@ -325,9 +333,11 @@ defmodule LexWeb.PageLive2 do
 
   attr :module, :atom, required: true
   attr :function, :atom, required: true
-  attr :variant_data, :map, default: %{}
-  attr :scope, Lex.Scope, default: nil
-  attr :live_action, :atom, default: :show
+  attr :form, Phoenix.HTML.Form
+  attr :variant_data, :map
+  attr :resource, :map
+  attr :scope, Lex.Scope, required: true
+  attr :live_action, :atom
   slot :editor
 
   defp variant_component(%{module: module, function: function} = assigns) do

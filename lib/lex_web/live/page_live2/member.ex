@@ -51,11 +51,11 @@ defmodule LexWeb.PageLive2.Member do
     """
   end
 
-  attr(:variant_data, :map, required: true)
+  attr(:resource, Membership, required: true)
 
   def info(assigns) do
     ~H"""
-    <div>Member for: {Time.relative(@variant_data.resource.inserted_at)}</div>
+    <div>Member for: {Time.relative(@resource.inserted_at)}</div>
     """
   end
 
