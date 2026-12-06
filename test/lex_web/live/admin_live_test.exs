@@ -40,7 +40,7 @@ defmodule LexWeb.AdminLiveTest do
 
     for privilege <- Privilege.values() do
       selector =
-        ~s(#{owner_row} [data-testid="membership-privilege"][phx-value-privilege="#{privilege}"][aria-pressed="true"][disabled])
+        ~s(#{owner_row} [data-testid="membership-privilege"][phx-value-privilege="#{privilege}"][aria-pressed="true"][inert])
 
       assert has_element?(view, selector)
     end

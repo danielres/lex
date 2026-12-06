@@ -254,12 +254,10 @@ defmodule LexWeb.AdminLive.Memberships do
     <%= for privilege <- Privilege.values() do %>
       <% selected? = privilege in @privileges %>
       <button
-        :if={@editable?}
         aria-pressed={selected?}
         class={[
           "btn btn-sm",
-          if(selected?, do: "btn-info", else: "btn-soft opacity-60 hover:btn-info transition"),
-          !@editable? && "opacity-75"
+          if(selected?, do: "btn-info", else: "btn-soft opacity-60 hover:btn-info transition")
         ]}
         data-testid="membership-privilege"
         inert={!@editable?}
