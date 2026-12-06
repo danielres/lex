@@ -39,7 +39,7 @@ defmodule Lex.Wiki.PageTest do
     creator_scope = %{creator_scope | membership: member}
 
     assert {:ok, topic} = Ash.create(Topic, %{name: "Summer Plans"}, scope: creator_scope)
-    refute Topic.can_edit_page?(creator_scope, topic)
+    refute Topic.Access.can_edit_page?(creator_scope, topic)
     assert {:ok, %Page{} = page} = creator_scope |> Page.description(topic)
     assert page.topic_id == topic.id
     assert page.author_id == user.id

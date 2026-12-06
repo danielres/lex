@@ -2,7 +2,6 @@ defmodule Lex.Topics.Topic do
   alias Lex.Accounts
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Changes
-  alias Lex.Topics.Topic.Access
   alias Lex.Wiki.Page
 
   use Ash.Resource,
@@ -12,8 +11,6 @@ defmodule Lex.Topics.Topic do
     extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
-
-  def can_edit_page?(scope, topic), do: Access.can_edit_page?(scope, topic)
 
   postgres do
     table "topics"

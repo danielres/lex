@@ -20,8 +20,6 @@ defmodule Lex.Accounts.Membership do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
-  def can_edit_page?(scope, membership), do: Access.can_edit_page?(scope, membership)
-
   paper_trail do
     primary_key_type :uuid_v7
     change_tracking_mode :full_diff

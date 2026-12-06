@@ -93,12 +93,12 @@ defmodule LexWeb.PageLive2 do
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
     page = socket.assigns.page
     variant = socket.assigns.variant
-    variant_data = socket.assigns.variant_data
+    resource = socket.assigns.variant_data.resource
 
     socket =
       socket
       |> PageEditor.start_editing(fn scope ->
-        if scope |> variant.can_edit?(variant_data),
+        if scope |> variant.can_edit?(resource),
           do: {:ok, page},
           else: {:error, :editing_not_permitted}
       end)
@@ -142,7 +142,11 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("revisions:start_restore", _params, socket) do
-    socket = socket |> Revisions.start_restore(can_edit?(socket.assigns))
+    scope = socket.assigns.scope
+    variant = socket.assigns.variant
+    resource = socket.assigns.variant_data.resource
+    can_edit? = can_edit?(scope, variant, resource)
+    socket = socket |> Revisions.start_restore(can_edit?)
 
     {:noreply, socket}
   end
@@ -182,12 +186,25 @@ defmodule LexWeb.PageLive2 do
     end
   end
 
+  attr :active_section, :string, required: true
+  attr :editing, :map, required: true
+  attr :flash, :map, required: true
+  attr :live_action, :atom, required: true
+  attr :page, Lex.Wiki.Page, default: nil
+  attr :page_repository, :map, required: true
+  attr :revisions, :map, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :socket, Phoenix.LiveView.Socket, required: true
+  attr :ui, :map, required: true
+  attr :variant, :atom, required: true
+  attr :variant_data, :map, required: true
+
   @impl true
   def render(assigns) do
     live_action = assigns.live_action
     info? = live_action not in [:show, :editing, :revisions]
     editing? = live_action == :editing
-    can_edit? = can_edit?(assigns)
+    can_edit? = can_edit?(assigns.scope, assigns.variant, assigns.variant_data.resource)
 
     done_event =
       case live_action do
@@ -284,12 +301,8 @@ defmodule LexWeb.PageLive2 do
       else: socket
   end
 
-  defp can_edit?(assigns) do
-    scope = assigns.scope
-    variant = assigns.variant
-    variant_data = assigns.variant_data
-
-    scope |> variant.can_edit?(variant_data)
+  defp can_edit?(scope, variant, resource) do
+    scope |> variant.can_edit?(resource)
   end
 
   attr :module, :atom, required: true

@@ -160,26 +160,26 @@ defmodule Lex.Accounts.MembershipTest do
     {:ok, profile} = profile_scope |> Membership.accept(profile_invitation, "Profile")
     editor_scope = %{editor_scope | membership: editor_membership}
 
-    assert editor_scope |> Membership.can_edit_page?(editor_membership)
-    assert owner |> Membership.can_edit_page?(profile)
-    refute editor_scope |> Membership.can_edit_page?(profile)
+    assert editor_scope |> Membership.Access.can_edit_page?(editor_membership)
+    assert owner |> Membership.Access.can_edit_page?(profile)
+    refute editor_scope |> Membership.Access.can_edit_page?(profile)
 
     {:ok, editor_membership} =
       owner |> Membership.set_privileges(editor_membership, [:edit_all_member_pages])
 
     editor_scope = %{editor_scope | membership: editor_membership}
 
-    assert editor_scope |> Membership.can_edit_page?(profile)
+    assert editor_scope |> Membership.Access.can_edit_page?(profile)
 
     other_space = create_scope("Other Space")
-    refute editor_scope |> Membership.can_edit_page?(other_space.membership)
+    refute editor_scope |> Membership.Access.can_edit_page?(other_space.membership)
 
     {:ok, disabled_profile} = owner |> Membership.disable(profile)
-    refute editor_scope |> Membership.can_edit_page?(disabled_profile)
+    refute editor_scope |> Membership.Access.can_edit_page?(disabled_profile)
 
     {:ok, disabled_editor} = owner |> Membership.disable(editor_membership)
     editor_scope = %{editor_scope | membership: disabled_editor}
-    refute editor_scope |> Membership.can_edit_page?(owner.membership)
+    refute editor_scope |> Membership.Access.can_edit_page?(owner.membership)
   end
 
   test "privilege management can be delegated without granting a role", %{scope: scope} do
