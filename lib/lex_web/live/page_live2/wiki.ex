@@ -2,7 +2,6 @@ defmodule LexWeb.PageLive2.Wiki do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Lex.Wiki
   alias Lex.Wiki.Page
   alias LexWeb.PageLive2
   alias LexWeb.PageLive2.Rename
@@ -11,11 +10,7 @@ defmodule LexWeb.PageLive2.Wiki do
 
   delegate(:rename, Rename, mount: false, info: false)
 
-  def after_load(socket) do
-    socket
-    |> subscribe()
-    |> Rename.reset()
-  end
+  def after_load(socket), do: socket |> Rename.reset()
 
   def resource, do: Page
 
@@ -47,7 +42,7 @@ defmodule LexWeb.PageLive2.Wiki do
 
     socket =
       socket
-      |> Rename.refresh(previous, notification, "Page", fn socket, page ->
+      |> Rename.refresh(previous, notification, fn socket, page ->
         socket
         |> assign(:variant_data, %{data | resource: page})
         |> assign(:page, page)
@@ -91,12 +86,6 @@ defmodule LexWeb.PageLive2.Wiki do
     ~H"""
     {render_slot(@editor)}
     """
-  end
-
-  defp subscribe(socket) do
-    if connected?(socket) && socket.assigns[:variant] != __MODULE__, do: Wiki.subscribe()
-
-    socket
   end
 
   defp can_rename?(scope, page), do: page.slug != "home" && Ash.can?({page, :rename}, scope)

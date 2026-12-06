@@ -52,14 +52,15 @@ defmodule LexWeb.Live.PageEditor do
   end
 
   defp refresh_page(
-         %{assigns: %{page: %Page{id: id}, revisions: revisions, page_saved_message: message}} =
-           socket,
+         %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
          %Notification{
            resource: PageRevision,
            action: %{name: :create},
            data: %PageRevision{page_id: id}
          }
        ) do
+    message = socket.assigns[:page_saved_message] || "Saved"
+
     socket
     |> Revisions.reload(revisions.requested_number)
     |> Toast.put_toast(:success, message, duration: 3000)

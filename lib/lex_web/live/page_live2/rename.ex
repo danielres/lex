@@ -63,7 +63,6 @@ defmodule LexWeb.PageLive2.Rename do
         socket,
         previous,
         %Notification{resource: resource, action: %{name: :rename}, data: %{id: id}},
-        label,
         update
       ) do
     same_record? = previous.__struct__ == resource and previous.id == id
@@ -74,7 +73,7 @@ defmodule LexWeb.PageLive2.Rename do
 
       if changed? do
         socket
-        |> apply_change(previous, updated, label)
+        |> apply_change()
         |> update.(updated)
       else
         socket
@@ -84,7 +83,7 @@ defmodule LexWeb.PageLive2.Rename do
     end
   end
 
-  def refresh(socket, _previous, _notification, _label, _update), do: socket
+  def refresh(socket, _previous, _notification, _update), do: socket
 
   attr :can_rename?, :boolean, required: true
   attr :form, Phoenix.HTML.Form, default: nil
@@ -189,7 +188,7 @@ defmodule LexWeb.PageLive2.Rename do
     """
   end
 
-  defp apply_change(socket, previous, updated, label) do
+  defp apply_change(socket) do
     socket =
       if socket.assigns.live_action == :rename do
         socket |> reset() |> assign(:live_action, :show)
@@ -197,14 +196,6 @@ defmodule LexWeb.PageLive2.Rename do
         socket
       end
 
-    if previous.name != updated.name do
-      Toast.put_toast(
-        socket,
-        :info,
-        ~s(#{label} "#{previous.name}" was renamed to "#{updated.name}")
-      )
-    else
-      socket
-    end
+    socket |> Toast.put_toast(:success, "Renamed")
   end
 end

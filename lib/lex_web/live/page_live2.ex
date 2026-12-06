@@ -5,6 +5,7 @@ defmodule LexWeb.PageLive2 do
   use LiveDelegate
 
   alias Ash.Error.Query.NotFound
+  alias Lex.Wiki
   alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
@@ -49,6 +50,8 @@ defmodule LexWeb.PageLive2 do
 
   @impl true
   def mount(params, session, socket) do
+    if connected?(socket), do: Wiki.subscribe()
+
     socket = socket |> delegate_mount(params, session)
 
     {:ok, socket}
@@ -177,6 +180,7 @@ defmodule LexWeb.PageLive2 do
   @impl true
   def handle_info(%Ash.Notifier.Notification{} = notification, socket) do
     variant = socket.assigns.variant
+    socket = socket |> PageEditor.handle_notification(notification)
 
     if function_exported?(variant, :handle_info, 2) do
       variant.handle_info(notification, socket)

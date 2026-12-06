@@ -72,7 +72,7 @@ defmodule LexWeb.PageLive2.Topic do
 
     socket =
       socket
-      |> Rename.refresh(previous, notification, "Topic", fn socket, topic ->
+      |> Rename.refresh(previous, notification, fn socket, topic ->
         socket
         |> assign(:variant_data, %{data | resource: topic})
         |> assign(:title, topic.name)
