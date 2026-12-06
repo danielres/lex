@@ -26,8 +26,6 @@ defmodule LexWeb.PageLive2.Member do
 
   def resource, do: Membership
 
-  def can_edit?(scope, member), do: scope |> Membership.Access.can_edit_page?(member)
-
   def load(scope, slug) do
     with {:ok, %Membership{} = member} <-
            Membership.get_active_by_slug(slug, scope: scope, not_found_error?: false),

@@ -20,19 +20,6 @@ defmodule Lex.Accounts.Membership.Access do
     privilege in effective_privileges(scope)
   end
 
-  def can_edit_page?(
-        %Scope{space: %Space{}, user: %{id: user_id}} = scope,
-        %Membership{} = profile
-      ) do
-    privileges = effective_privileges(scope)
-
-    profile.space_id == scope.space.id and
-      (:edit_all_member_pages in privileges or
-         (profile.user_id == user_id and :edit_own_member_page in privileges))
-  end
-
-  def can_edit_page?(%Scope{}, _membership), do: false
-
   def fetch_scope(user, space_id) do
     with {:ok, %Membership{} = membership} <- get_membership(user.id, space_id),
          {:ok, space} <- Space |> Ash.get(space_id, authorize?: false) do

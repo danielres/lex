@@ -5,6 +5,7 @@ defmodule LexWeb.PageLive2 do
   use LiveDelegate
 
   alias Ash.Error.Query.NotFound
+  alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Revisions
@@ -92,13 +93,12 @@ defmodule LexWeb.PageLive2 do
   @impl true
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
     page = socket.assigns.page
-    variant = socket.assigns.variant
     resource = socket.assigns.variant_data.resource
 
     socket =
       socket
       |> PageEditor.start_editing(fn scope ->
-        if scope |> variant.can_edit?(resource),
+        if scope |> Page.Host.can_edit_page?(resource),
           do: {:ok, page},
           else: {:error, :editing_not_permitted}
       end)
@@ -143,9 +143,8 @@ defmodule LexWeb.PageLive2 do
 
   def handle_event("revisions:start_restore", _params, socket) do
     scope = socket.assigns.scope
-    variant = socket.assigns.variant
     resource = socket.assigns.variant_data.resource
-    can_edit? = can_edit?(scope, variant, resource)
+    can_edit? = scope |> Page.Host.can_edit_page?(resource)
     socket = socket |> Revisions.start_restore(can_edit?)
 
     {:noreply, socket}
@@ -204,7 +203,7 @@ defmodule LexWeb.PageLive2 do
     live_action = assigns.live_action
     info? = live_action not in [:show, :editing, :revisions]
     editing? = live_action == :editing
-    can_edit? = can_edit?(assigns.scope, assigns.variant, assigns.variant_data.resource)
+    can_edit? = assigns.scope |> Page.Host.can_edit_page?(assigns.variant_data.resource)
 
     done_event =
       case live_action do
@@ -299,10 +298,6 @@ defmodule LexWeb.PageLive2 do
     if path && path != socket.assigns.page_path,
       do: socket |> push_patch(to: path, replace: true),
       else: socket
-  end
-
-  defp can_edit?(scope, variant, resource) do
-    scope |> variant.can_edit?(resource)
   end
 
   attr :module, :atom, required: true

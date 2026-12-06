@@ -5,6 +5,7 @@ defmodule LexWeb.AdminLiveTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Privilege
+  alias Lex.Wiki.Page
 
   setup :authenticate
 
@@ -61,7 +62,7 @@ defmodule LexWeb.AdminLiveTest do
 
     assert {:ok, membership} = scope |> Membership.get(membership.id)
     assert membership.privileges == []
-    refute Membership.Access.can_edit_page?(%{member_scope | membership: membership}, membership)
+    refute Page.Host.can_edit_page?(%{member_scope | membership: membership}, membership)
 
     view
     |> element("[data-testid='disable-member'][phx-value-membership_id='#{membership.id}']")

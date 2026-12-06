@@ -19,8 +19,6 @@ defmodule LexWeb.PageLive2.Wiki do
 
   def resource, do: Page
 
-  def can_edit?(scope, page), do: scope |> Page.can_edit_page?(page)
-
   def load(scope, slug) do
     with {:ok, %Page{} = page} <- scope |> Page.fetch_by_slug(slug) do
       {:ok,

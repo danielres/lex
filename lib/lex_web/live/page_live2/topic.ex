@@ -26,8 +26,6 @@ defmodule LexWeb.PageLive2.Topic do
 
   def resource, do: Topic
 
-  def can_edit?(scope, topic), do: scope |> Topic.Access.can_edit_page?(topic)
-
   def load(scope, slug) do
     sorting = %{by: :interest, direction: :desc}
 

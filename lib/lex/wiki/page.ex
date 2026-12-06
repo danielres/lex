@@ -7,7 +7,6 @@ defmodule Lex.Wiki.Page do
   alias Lex.Accounts.User
   alias Lex.Topics.Topic
   alias Lex.Validations.RelationshipInSpace
-  alias Lex.Wiki.Page.Access
   alias Lex.Wiki.Page.Changes.SetNameAndSlug
   alias Lex.Wiki.PageSlug
   alias Lex.Wiki.PageName
@@ -20,8 +19,6 @@ defmodule Lex.Wiki.Page do
     notifiers: [Ash.Notifier.PubSub]
 
   def save(scope, page, snapshots, metadata), do: __MODULE__.Save.run(scope, page, snapshots, metadata)
-
-  def can_edit_page?(scope, page), do: Access.can_edit_page?(scope, page)
 
   paper_trail do
     primary_key_type :uuid_v7

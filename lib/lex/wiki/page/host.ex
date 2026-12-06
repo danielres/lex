@@ -1,13 +1,25 @@
 defmodule Lex.Wiki.Page.Host do
   alias Lex.Accounts.Membership
+  alias Lex.Scope
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
 
-  def can_edit_page?(scope, %Page{} = page), do: Page.can_edit_page?(scope, page)
-  def can_edit_page?(scope, %Topic{} = topic), do: Topic.Access.can_edit_page?(scope, topic)
+  def can_edit_page?(%Scope{} = scope, %Page{} = page) do
+    is_binary(page.slug) and Membership.Access.can?(scope, :edit_pages) and
+      page.space_id == scope.space.id
+  end
 
-  def can_edit_page?(scope, %Membership{} = membership),
-    do: Membership.Access.can_edit_page?(scope, membership)
+  def can_edit_page?(%Scope{} = scope, %Topic{} = topic) do
+    Membership.Access.can?(scope, :edit_topics) and topic.space_id == scope.space.id
+  end
+
+  def can_edit_page?(%Scope{} = scope, %Membership{} = profile) do
+    privileges = Membership.Access.effective_privileges(scope)
+    can_edit_all? = :edit_all_member_pages in privileges
+    can_edit_own? = :edit_own_member_page in privileges and profile.user_id == scope.user.id
+
+    (can_edit_all? or can_edit_own?) and profile.space_id == scope.space.id
+  end
 
   def can_edit_page?(_scope, nil), do: false
 
