@@ -82,6 +82,7 @@ defmodule LexWeb.Live.PageEditor do
 
   attr :can_edit?, :boolean, required: true
   attr :class, :string, default: nil
+  attr :edit_embeds?, :boolean, default: true
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, required: true
   attr :page_repository, :map, required: true
@@ -101,6 +102,7 @@ defmodule LexWeb.Live.PageEditor do
         inert={@live_action == :revisions}
       >
         <.render
+          edit_embeds?={@edit_embeds?}
           editable?={@editable?}
           page={@page}
           page_repository={@page_repository}
@@ -141,6 +143,7 @@ defmodule LexWeb.Live.PageEditor do
     """
   end
 
+  attr :edit_embeds?, :boolean, default: true
   attr :editable?, :boolean, required: true
   attr :page, Lex.Wiki.Page, required: true
   attr :page_repository, :map, required: true
@@ -157,7 +160,7 @@ defmodule LexWeb.Live.PageEditor do
       data-document-id={@page.id}
       data-toolbar-target-id={toolbar_id(@page)}
       data-editable={@editable? |> to_string()}
-      data-save-page-event={PageRepository.save_event()}
+      data-save-page-event={@edit_embeds? && PageRepository.save_event()}
       data-ensure-page-event={PageRepository.ensure_event()}
       data-load-page-content-event={PageRepository.load_content_event()}
       data-pages={PageRepository.encode(@page_repository, @scope)}

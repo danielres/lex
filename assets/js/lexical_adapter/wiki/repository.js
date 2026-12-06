@@ -16,13 +16,15 @@ export const createWikiPageRepository = ({
   saveEvent,
   spaceId,
 }) => ({
-  async save(id, snapshots) {
-    const reply = await request(saveEvent, {
-      documents: documentSnapshotsToParams(snapshots),
-      page_id: id,
-    })
-    return reply.ok === true
-  },
+  save: saveEvent
+    ? async (id, snapshots) => {
+        const reply = await request(saveEvent, {
+          documents: documentSnapshotsToParams(snapshots),
+          page_id: id,
+        })
+        return reply.ok === true
+      }
+    : undefined,
 
   createCollaboration(id) {
     return createPhoenixCollaboration(id, spaceId, csrfToken)

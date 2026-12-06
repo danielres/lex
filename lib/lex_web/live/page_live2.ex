@@ -158,7 +158,7 @@ defmodule LexWeb.PageLive2 do
       do: {:noreply, socket}
 
   def handle_event("page_repository:" <> event, params, socket)
-      when event in ["resolve", "load_content"],
+      when event in ["ensure", "resolve", "load_content"],
       do: PageRepository.handle_event(event, params, socket)
 
   def handle_event("page_repository:" <> _event, _params, socket),
@@ -276,6 +276,7 @@ defmodule LexWeb.PageLive2 do
         <:editor :if={@page}>
           <PageEditor.content
             can_edit?={@can_edit?}
+            edit_embeds?={false}
             live_action={@live_action}
             page={@page}
             page_repository={@page_repository}
