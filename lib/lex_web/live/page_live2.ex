@@ -52,7 +52,12 @@ defmodule LexWeb.PageLive2 do
   def mount(params, session, socket) do
     if connected?(socket), do: Wiki.subscribe()
 
-    socket = socket |> delegate_mount(params, session)
+    connect_params = get_connect_params(socket) || %{}
+
+    socket =
+      socket
+      |> delegate_mount(params, session)
+      |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
   end
@@ -65,25 +70,38 @@ defmodule LexWeb.PageLive2 do
     scope = socket.assigns.scope
     revision_number = params["revision_number"]
 
-    case scope |> variant.load(slug) do
+    socket =
+      case socket.assigns do
+        %{variant: ^variant, variant_data: %{resource: %{slug: ^slug}}} -> socket
+        _ -> socket |> load_variant(variant, slug)
+      end
+
+    resource = socket.assigns.variant_data.resource
+
+    socket =
+      socket
+      |> assign(:page_path, Path.prototype(scope, resource))
+      |> assign(:pending_page_path, nil)
+
+    socket =
+      if live_action == :revisions,
+        do: socket |> Revisions.reload(revision_number),
+        else: socket
+
+    {:noreply, socket}
+  end
+
+  defp load_variant(socket, variant, slug) do
+    scope = socket.assigns.scope
+    local_settings = socket.assigns.local_settings
+
+    case scope |> variant.load(slug, local_settings) do
       {:ok, %{} = data} ->
-        path = Path.prototype(scope, data.variant_data.resource)
-
-        socket =
-          socket
-          |> assign(data)
-          |> variant.after_load()
-          |> assign(:variant, variant)
-          |> assign(:page_path, path)
-          |> assign(:pending_page_path, nil)
-          |> PageRepository.reload()
-
-        socket =
-          if live_action == :revisions,
-            do: socket |> Revisions.reload(revision_number),
-            else: socket
-
-        {:noreply, socket}
+        socket
+        |> assign(data)
+        |> variant.after_load()
+        |> assign(:variant, variant)
+        |> PageRepository.reload()
 
       {:ok, nil} ->
         raise NotFound, resource: variant.resource(), primary_key: %{slug: slug}

@@ -26,11 +26,13 @@ defmodule LexWeb.PageLive2.Member do
 
   def resource, do: Membership
 
-  def load(scope, slug) do
+  def load(scope, slug, local_settings) do
+    sorting = Tagging.Sorting.load(scope, local_settings, :member_taggings)
+
     with {:ok, %Membership{} = member} <-
            Membership.get_active_by_slug(slug, scope: scope, not_found_error?: false),
          {:ok, page} <- scope |> Page.description(member),
-         {:ok, tagging} <- scope |> Taggings.load(member) do
+         {:ok, tagging} <- scope |> Taggings.load(member, sorting) do
       {:ok,
        %{
          page: page,

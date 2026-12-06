@@ -14,7 +14,7 @@ defmodule LexWeb.PageLive2.Wiki do
 
   def resource, do: Page
 
-  def load(scope, slug) do
+  def load(scope, slug, _local_settings) do
     with {:ok, %Page{} = page} <- scope |> Page.fetch_by_slug(slug) do
       {:ok,
        %{

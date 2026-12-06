@@ -26,8 +26,8 @@ defmodule LexWeb.PageLive2.Topic do
 
   def resource, do: Topic
 
-  def load(scope, slug) do
-    sorting = %{by: :interest, direction: :desc}
+  def load(scope, slug, local_settings) do
+    sorting = Sorting.load(scope, local_settings, :topic_taggings)
 
     with {:ok, %Topic{} = topic} <- find_topic(scope, slug),
          {:ok, page} <- scope |> Page.description(topic),
@@ -49,7 +49,10 @@ defmodule LexWeb.PageLive2.Topic do
 
     with {:ok, sorting} <- Sorting.change(data.sorting, by),
          {:ok, members} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
-      socket = socket |> assign(:variant_data, %{data | members: members, sorting: sorting})
+      socket =
+        socket
+        |> assign(:variant_data, %{data | members: members, sorting: sorting})
+        |> Sorting.persist(:topic_taggings, sorting)
 
       {:noreply, socket}
     else

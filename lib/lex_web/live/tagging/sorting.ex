@@ -6,14 +6,16 @@ defmodule LexWeb.Live.Tagging.Sorting do
   @directions %{"asc" => :asc, "desc" => :desc}
 
   def load(socket, preference) do
-    user_id = socket.assigns.scope.user.id
+    scope = socket.assigns.scope
     params = get_connect_params(socket) || %{}
+    load(scope, Map.get(params, "local_settings", %{}), preference)
+  end
 
+  def load(scope, local_settings, preference) do
     with %{"by" => by, "direction" => direction} <-
-           get_in(params, [
-             "local_settings",
+           get_in(local_settings, [
              "users",
-             user_id,
+             scope.user.id,
              Atom.to_string(preference),
              "sorting"
            ]),

@@ -9,9 +9,7 @@ defmodule LexWeb.PageLive2.Member.Taggings do
 
   def own_profile?(scope, member), do: scope.membership.id == member.id
 
-  def load(scope, member) do
-    sorting = %{by: :interest, direction: :desc}
-
+  def load(scope, member, sorting) do
     with {:ok, taggings} <- scope |> Topics.Tagging.profile(member, sorting) do
       {:ok, %{form: nil, list: taggings, sorting: sorting}}
     end
@@ -47,7 +45,11 @@ defmodule LexWeb.PageLive2.Member.Taggings do
 
     socket =
       case Tagging.Sorting.change(sorting, by) do
-        {:ok, sorting} -> socket |> reload(sorting)
+        {:ok, sorting} ->
+          socket
+          |> reload(sorting)
+          |> Tagging.Sorting.persist(:member_taggings, sorting)
+
         :error -> socket
       end
 
