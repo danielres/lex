@@ -14,6 +14,26 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
+  delegate(:editing, PageEditor.Editing, info: false)
+  delegate(:page_repository, PageRepository, events: false, info: false)
+  delegate(:revisions, Revisions, info: false)
+  delegate(:ui, UI)
+
+  @impl true
+  def mount(params, session, socket) do
+    if connected?(socket), do: Wiki.subscribe()
+
+    connect_params = get_connect_params(socket) || %{}
+
+    socket =
+      socket
+      |> delegate_mount(params, session)
+      |> assign(:info_form, nil)
+      |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
+
+    {:ok, socket}
+  end
+
   def sync_path(socket, resource) do
     live_action = socket.assigns.live_action
     page_path = socket.assigns.page_path
@@ -41,26 +61,6 @@ defmodule LexWeb.PageLive2 do
       true ->
         socket |> push_patch(to: path, replace: true)
     end
-  end
-
-  delegate(:editing, PageEditor.Editing, info: false)
-  delegate(:page_repository, PageRepository, events: false, info: false)
-  delegate(:revisions, Revisions, info: false)
-  delegate(:ui, UI)
-
-  @impl true
-  def mount(params, session, socket) do
-    if connected?(socket), do: Wiki.subscribe()
-
-    connect_params = get_connect_params(socket) || %{}
-
-    socket =
-      socket
-      |> delegate_mount(params, session)
-      |> assign(:info_form, nil)
-      |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
-
-    {:ok, socket}
   end
 
   @impl true
