@@ -60,7 +60,8 @@ defmodule Lex.Wiki.PageDocumentTest do
                %{lexical_state: lexical_state, search_text: ""}
              )
 
-    page_document = Enum.find(Ash.read!(PageDocument, scope: scope), &(&1.document_key == "caption-1"))
+    page_document =
+      Enum.find(Ash.read!(PageDocument, scope: scope), &(&1.document_key == "caption-1"))
 
     assert page_document.lexical_state == lexical_state
     assert page_document.search_text == ""
@@ -172,13 +173,19 @@ defmodule Lex.Wiki.PageDocumentTest do
     content = %{lexical_state: lexical_state, search_text: "Same content"}
 
     assert :ok =
-             scope |> Lex.DataCase.save_page_document(page, "main", document("first state"), content)
+             scope
+             |> Lex.DataCase.save_page_document(page, "main", document("first state"), content)
 
     [first_document] = Ash.read!(PageDocument, scope: scope)
 
     assert :ok =
              scope
-             |> Lex.DataCase.save_page_document(page, "main", document("different yjs state"), content)
+             |> Lex.DataCase.save_page_document(
+               page,
+               "main",
+               document("different yjs state"),
+               content
+             )
 
     [second_document] = Ash.read!(PageDocument, scope: scope)
 

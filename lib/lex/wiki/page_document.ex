@@ -35,6 +35,7 @@ defmodule Lex.Wiki.PageDocument do
 
     create :save do
       public? false
+
       accept [
         :content_hash,
         :document_key,
@@ -56,7 +57,10 @@ defmodule Lex.Wiki.PageDocument do
     policy action_type(:read) do
       forbid_unless ActiveMember
       authorize_if expr(is_nil(page.membership_id) or page.membership.status == :active)
-      authorize_if expr(page.membership.status == :disabled and page.space.owner_id == ^actor(:id))
+
+      authorize_if expr(
+                     page.membership.status == :disabled and page.space.owner_id == ^actor(:id)
+                   )
     end
 
     policy action([:persist, :save]) do
@@ -195,5 +199,4 @@ defmodule Lex.Wiki.PageDocument do
     )
     |> Ash.create(authorize?: false)
   end
-
 end

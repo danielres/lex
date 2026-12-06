@@ -72,5 +72,4 @@ defmodule Lex.Wiki.PageRevisionContributor do
     |> Ash.read!(scope: scope)
     |> Enum.group_by(& &1.page_revision_id, & &1.membership_id)
   end
-
 end

@@ -400,6 +400,7 @@ defmodule LexWeb.CollaborationChannelTest do
     caption_room = "#{page.id}/caption-1"
     main_editor = create_user("Main Editor")
     caption_editor = create_user("Caption Editor")
+
     main_editor_scope =
       scope |> member_scope(main_editor, "Main Editor") |> grant_page_editing(scope)
 
@@ -439,7 +440,10 @@ defmodule LexWeb.CollaborationChannelTest do
     contributor_membership_ids = Enum.map(revision.contributors, & &1.id)
 
     assert revision.saved_by_membership.id == scope.membership.id
-    assert Enum.sort(contributor_membership_ids) == Enum.sort([main_editor_scope.membership.id, caption_editor_scope.membership.id])
+
+    assert Enum.sort(contributor_membership_ids) ==
+             Enum.sort([main_editor_scope.membership.id, caption_editor_scope.membership.id])
+
     assert Contributors.capture([main_room, caption_room]).contributor_membership_ids == []
 
     :ok = Contributors.record(main_room, main_editor_scope.membership.id)

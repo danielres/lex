@@ -21,7 +21,7 @@ defmodule LexWeb.Live.Components do
 
   def text_preview(assigns) do
     paragraphs = String.split(assigns.text, ~r/\s*\R\s*/, trim: true)
-    assigns = assign(assigns, :paragraphs, paragraphs)
+    assigns = assigns |> assign(paragraphs: paragraphs)
 
     ~H"""
     <div class={@class}>

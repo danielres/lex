@@ -143,7 +143,7 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("info:done", _params, %{assigns: %{live_action: :info}} = socket) do
-    socket = socket |> assign(:live_action, :show)
+    socket = socket |> assign(live_action: :show)
 
     {:noreply, socket}
   end
@@ -324,7 +324,7 @@ defmodule LexWeb.PageLive2 do
 
   defp finish_editing(socket) do
     path = socket.assigns.pending_page_path
-    socket = socket |> assign(:live_action, :show)
+    socket = socket |> assign(live_action: :show)
 
     if path && path != socket.assigns.page_path,
       do: socket |> push_patch(to: path, replace: true),

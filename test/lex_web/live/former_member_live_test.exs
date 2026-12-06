@@ -40,6 +40,7 @@ defmodule LexWeb.FormerMemberLiveTest do
 
     viewer_conn = conn |> recycle() |> log_in_user(viewer_scope.user)
     {:ok, _view, viewer_html} = live(viewer_conn, path)
+
     assert {:ok, %{slug: %Ash.ForbiddenField{}}} =
              Ash.get(FormerMember, former.id, scope: viewer_scope)
 

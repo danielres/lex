@@ -26,6 +26,7 @@ defmodule Lex.Wiki.PageRevision do
 
     create :create do
       public? false
+
       argument :contributor_membership_ids, {:array, :uuid} do
         allow_nil? false
         default []
@@ -41,10 +42,12 @@ defmodule Lex.Wiki.PageRevision do
       ]
 
       change {Lex.Changes.RelateActorMembership, attribute: :saved_by_membership_id}
+
       change manage_relationship(:contributor_membership_ids, :contributors,
                type: :append,
                authorize?: false
              )
+
       validate {RelationshipInSpace, relationship: :page}
     end
   end
@@ -53,7 +56,10 @@ defmodule Lex.Wiki.PageRevision do
     policy action_type(:read) do
       forbid_unless ActiveMember
       authorize_if expr(is_nil(page.membership_id) or page.membership.status == :active)
-      authorize_if expr(page.membership.status == :disabled and page.space.owner_id == ^actor(:id))
+
+      authorize_if expr(
+                     page.membership.status == :disabled and page.space.owner_id == ^actor(:id)
+                   )
     end
 
     policy action(:create) do

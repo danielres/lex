@@ -16,7 +16,12 @@ defmodule Lex.UpdatesTest do
     page = Ash.create!(Page, %{name: "Guide"}, action: :create, scope: scope)
 
     assert :ok =
-             Lex.DataCase.save_page_revision(scope, page, %{lexical_state: %{}, search_text: ""}, nil)
+             Lex.DataCase.save_page_revision(
+               scope,
+               page,
+               %{lexical_state: %{}, search_text: ""},
+               nil
+             )
 
     assert :ok =
              Lex.DataCase.save_page_revision(

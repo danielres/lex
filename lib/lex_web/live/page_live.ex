@@ -57,7 +57,7 @@ defmodule LexWeb.PageLive do
   @impl true
   def render(assigns) do
     can_edit? = Page.Host.can_edit_page?(assigns.scope, assigns.host)
-    assigns = assigns |> assign(:can_edit?, can_edit?)
+    assigns = assigns |> assign(can_edit?: can_edit?)
 
     ~H"""
     <Layouts.app

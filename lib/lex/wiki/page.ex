@@ -18,7 +18,18 @@ defmodule Lex.Wiki.Page do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
-  def save(scope, page, snapshots, metadata), do: __MODULE__.Save.run(scope, page, snapshots, metadata)
+  def save(scope, page, snapshots, metadata),
+    do: __MODULE__.Save.run(scope, page, snapshots, metadata)
+
+  postgres do
+    table "pages"
+    repo Lex.Repo
+
+    references do
+      reference :topic, on_delete: :delete
+      reference :membership, on_delete: :delete
+    end
+  end
 
   paper_trail do
     primary_key_type :uuid_v7
@@ -30,16 +41,6 @@ defmodule Lex.Wiki.Page do
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at]
     mixin {Lex.Updates.History, :version, []}
-  end
-
-  postgres do
-    table "pages"
-    repo Lex.Repo
-
-    references do
-      reference :topic, on_delete: :delete
-      reference :membership, on_delete: :delete
-    end
   end
 
   code_interface do

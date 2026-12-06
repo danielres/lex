@@ -10,7 +10,9 @@ defmodule Lex.Wiki.Page.Save do
 
   def run(scope, page, snapshots, metadata) do
     case Enum.find(snapshots, &(&1.document_key == "main")) do
-      nil -> {:error, :missing_main_document_snapshot}
+      nil ->
+        {:error, :missing_main_document_snapshot}
+
       main ->
         search_text =
           snapshots
@@ -18,7 +20,9 @@ defmodule Lex.Wiki.Page.Save do
           |> Enum.reject(&(&1 == ""))
           |> Enum.join("\n")
 
-        metadata = Map.merge(metadata, %{lexical_state: main.lexical_state, search_text: search_text})
+        metadata =
+          Map.merge(metadata, %{lexical_state: main.lexical_state, search_text: search_text})
+
         persist(scope, page, snapshots, metadata)
     end
   end
@@ -26,22 +30,27 @@ defmodule Lex.Wiki.Page.Save do
   defp persist(scope, page, snapshots, metadata) do
     space_id = scope.space.id
 
-    Ash.transact(Page, fn ->
-      with {:ok, %Lex.Scope{} = current_scope} <-
-             Membership.Access.fetch_scope(scope.user, space_id),
-           {:ok, %Page{} = current_page} <-
-             Page.get(page.id, scope: current_scope, lock: :for_update, not_found_error?: false),
-           {:ok, host} <- current_scope |> Page.host(current_page),
-           true <- current_scope |> Page.Host.can_edit_page?(host),
-           :ok <- validate_source(current_scope, current_page, metadata.restored_from_revision_id),
-           :ok <- save_documents(current_scope, current_page, snapshots) do
-        current_scope |> record(current_page, metadata)
-      else
-        {:ok, nil} -> {:error, :editing_not_permitted}
-        false -> {:error, :editing_not_permitted}
-        {:error, _reason} = error -> error
-      end
-    end, tenant: space_id)
+    Ash.transact(
+      Page,
+      fn ->
+        with {:ok, %Lex.Scope{} = current_scope} <-
+               Membership.Access.fetch_scope(scope.user, space_id),
+             {:ok, %Page{} = current_page} <-
+               Page.get(page.id, scope: current_scope, lock: :for_update, not_found_error?: false),
+             {:ok, host} <- current_scope |> Page.host(current_page),
+             true <- current_scope |> Page.Host.can_edit_page?(host),
+             :ok <-
+               validate_source(current_scope, current_page, metadata.restored_from_revision_id),
+             :ok <- save_documents(current_scope, current_page, snapshots) do
+          current_scope |> record(current_page, metadata)
+        else
+          {:ok, nil} -> {:error, :editing_not_permitted}
+          false -> {:error, :editing_not_permitted}
+          {:error, _reason} = error -> error
+        end
+      end,
+      tenant: space_id
+    )
     |> case do
       {:ok, :ok} -> :ok
       {:error, _reason} = error -> error
@@ -51,8 +60,11 @@ defmodule Lex.Wiki.Page.Save do
   defp save_documents(scope, page, snapshots) do
     Enum.reduce_while(snapshots, :ok, fn snapshot, :ok ->
       case save_document(scope, page, snapshot) do
-        :ok -> {:cont, :ok}
-        {:error, reason} -> {:halt, {:error, {:document_save_failed, snapshot.document_key, reason}}}
+        :ok ->
+          {:cont, :ok}
+
+        {:error, reason} ->
+          {:halt, {:error, {:document_save_failed, snapshot.document_key, reason}}}
       end
     end)
   end

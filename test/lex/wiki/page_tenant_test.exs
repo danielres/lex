@@ -74,7 +74,10 @@ defmodule Lex.Wiki.PageTenantTest do
     assert {:ok, nil} =
              Ash.get(
                PageRevisionContributor,
-               %{page_revision_id: contributor.page_revision_id, membership_id: contributor.membership_id},
+               %{
+                 page_revision_id: contributor.page_revision_id,
+                 membership_id: contributor.membership_id
+               },
                not_found_error?: false,
                scope: second_scope
              )

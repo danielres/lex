@@ -20,6 +20,16 @@ defmodule Lex.Accounts.Membership do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
+  postgres do
+    table "memberships"
+    repo Lex.Repo
+
+    references do
+      reference :space, on_delete: :delete
+      reference :user, on_delete: :delete
+    end
+  end
+
   paper_trail do
     primary_key_type :uuid_v7
     change_tracking_mode :full_diff
@@ -30,16 +40,6 @@ defmodule Lex.Accounts.Membership do
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
     mixin {Lex.Updates.History, :membership_version, []}
-  end
-
-  postgres do
-    table "memberships"
-    repo Lex.Repo
-
-    references do
-      reference :space, on_delete: :delete
-      reference :user, on_delete: :delete
-    end
   end
 
   code_interface do

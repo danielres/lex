@@ -150,9 +150,7 @@ defmodule LexWeb.PresencesLive do
   attr :limit, :integer, default: 4
 
   defp avatar_stack(assigns) do
-    assigns =
-      assigns
-      |> assign(overflow: length(assigns.presences) - assigns.limit)
+    assigns = assigns |> assign(overflow: length(assigns.presences) - assigns.limit)
 
     ~H"""
     <ul

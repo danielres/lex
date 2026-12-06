@@ -107,7 +107,9 @@ defmodule LexWeb.MemberLive do
 
   @impl true
   def handle_event("close_dialog", _params, socket) do
-    {:noreply, assign(socket, :live_action, :show)}
+    socket = socket |> assign(live_action: :show)
+
+    {:noreply, socket}
   end
 
   defp dialog?(live_action), do: live_action not in [:show, :editing]

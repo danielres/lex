@@ -121,7 +121,7 @@ defmodule LexWeb.PageLive2.Topic do
       status: :ready
     }
 
-    assigns = assigns |> assign(:taggings, taggings)
+    assigns = assigns |> assign(taggings: taggings)
 
     ~H"""
     <div class="space-y-4 sm:flex sm:items-start sm:gap-4 sm:space-y-0">

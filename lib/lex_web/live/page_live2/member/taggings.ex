@@ -50,7 +50,8 @@ defmodule LexWeb.PageLive2.Member.Taggings do
           |> reload(sorting)
           |> Tagging.Sorting.persist(:member_taggings, sorting)
 
-        :error -> socket
+        :error ->
+          socket
       end
 
     {:noreply, socket}

@@ -42,8 +42,7 @@ defmodule LexWeb.SpaceLive do
           <div class={[
             "text-sm",
             "border-l-2 border-base-content/20 pl-4",
-            "max-h-64 overflow-y-auto",
-
+            "max-h-64 overflow-y-auto"
           ]}>
             <Updates.render updates={@updates} scope={@scope} />
           </div>

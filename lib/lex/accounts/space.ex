@@ -101,6 +101,7 @@ defmodule Lex.Accounts.Space do
     count :pages_count, :pages do
       filter expr(is_nil(topic_id) and is_nil(membership_id))
     end
+
     count :topics_count, :topics
   end
 

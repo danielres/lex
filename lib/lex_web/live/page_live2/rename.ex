@@ -38,7 +38,7 @@ defmodule LexWeb.PageLive2.Rename do
         %{assigns: %{info_form: %Phoenix.HTML.Form{} = form}} = socket
       ) do
     form = AshPhoenix.Form.validate(form, params)
-    socket = socket |> assign(:info_form, form)
+    socket = socket |> assign(info_form: form)
 
     {:noreply, socket}
   end

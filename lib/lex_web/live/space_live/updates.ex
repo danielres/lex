@@ -59,8 +59,8 @@ defmodule LexWeb.SpaceLive.Updates do
           <% :joined -> %>
             <.actors identities={@entry.actors} scope={@scope} /> joined the space
           <% :renamed -> %>
-            <.actors identities={@entry.actors} scope={@scope} />
-            renamed {@entry.before} to <.target path={@path} label={@entry.after} />
+            <.actors identities={@entry.actors} scope={@scope} /> renamed {@entry.before} to
+            <.target path={@path} label={@entry.after} />
           <% kind -> %>
             <.actors identities={@entry.actors} scope={@scope} /> {verb(kind)}
             <.target path={@path} label={@label} />
@@ -70,7 +70,6 @@ defmodule LexWeb.SpaceLive.Updates do
         {@entry.at |> Time.relative()}
       </time>
     </div>
-
     """
   end
 
@@ -82,10 +81,12 @@ defmodule LexWeb.SpaceLive.Updates do
     <strong :if={@identities == []}>A member</strong>
     <strong :if={@identities != []}>
       <% count = length(@identities) %>
-      <%= for {identity, index} <- Enum.with_index(@identities) do %>{actor_separator(index, count)}<.link
+      <%= for {identity, index} <- Enum.with_index(@identities) do %>
+        {actor_separator(index, count)}<.link
           navigate={Path.to(@scope, identity)}
           class="clickable"
-        >{MemberProfile.label(identity)}</.link><% end %>
+        >{MemberProfile.label(identity)}</.link>
+      <% end %>
     </strong>
     """
   end

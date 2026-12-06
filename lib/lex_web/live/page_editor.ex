@@ -93,7 +93,7 @@ defmodule LexWeb.Live.PageEditor do
 
   def content(assigns) do
     editable? = assigns.can_edit? && assigns.live_action == :editing && !assigns.saving?
-    assigns = assigns |> assign(:editable?, editable?)
+    assigns = assigns |> assign(editable?: editable?)
 
     ~H"""
     <div class={["stacked", @class]}>

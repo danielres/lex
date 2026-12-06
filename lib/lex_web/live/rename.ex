@@ -112,7 +112,7 @@ defmodule LexWeb.Live.Rename do
   attr :deletable?, :boolean, default: false
 
   def render_form(assigns) do
-    assigns = assign(assigns, :field, assigns.form[:name])
+    assigns = assigns |> assign(field: assigns.form[:name])
 
     ~H"""
     <.form

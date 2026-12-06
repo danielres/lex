@@ -34,7 +34,10 @@ defmodule LexWeb.AdminLiveTest do
     assert membership.status == :invited
   end
 
-  test "the owner sees all effective privileges as selected and read-only", %{conn: conn, scope: scope} do
+  test "the owner sees all effective privileges as selected and read-only", %{
+    conn: conn,
+    scope: scope
+  } do
     {:ok, view, _html} = live(conn, ~p"/test-space/admin")
     owner_row = "#memberships-list-#{scope.membership.id}"
 

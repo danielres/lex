@@ -169,10 +169,9 @@ defmodule LexWeb.TopicsLive.Graph do
 
   def topic_node(assigns) do
     assigns =
-      assign(
-        assigns,
-        :parent_candidate?,
-        MapSet.member?(assigns.parent_candidate_ids, assigns.node.topic.id)
+      assigns
+      |> assign(
+        parent_candidate?: MapSet.member?(assigns.parent_candidate_ids, assigns.node.topic.id)
       )
 
     ~H"""
