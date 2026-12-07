@@ -143,6 +143,10 @@ defmodule LexWeb.PageLiveTest do
       |> Ash.Changeset.for_create(:create, %{name: "Gardening"}, scope: scope)
       |> Ash.create!()
 
+    Topic
+    |> Ash.Changeset.for_create(:create, %{name: "Composting"}, scope: scope)
+    |> Ash.create!()
+
     names = ["Alba", "Berta", "Clara"]
 
     for {name, interest} <- Enum.zip(names, [2, 8, 5]) do
@@ -191,6 +195,10 @@ defmodule LexWeb.PageLiveTest do
     html = render_click(view, "variant:taggings:sort", %{"by" => "invalid"})
     assert_order.(html, Enum.reverse(names))
     refute_push_event(view, "local-settings-changed", %{})
+
+    render_patch(view, ~p"/test-space/topics/composting")
+    html = render_patch(view, ~p"/test-space/topics/gardening")
+    assert_order.(html, Enum.reverse(names))
   end
 
   test "adds, edits, and removes a self-assessment across tabs", %{conn: conn, current_user: user} do

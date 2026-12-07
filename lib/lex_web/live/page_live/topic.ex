@@ -104,6 +104,7 @@ defmodule LexWeb.PageLive.Topic do
           edit?={false}
           focus_topic_id={@variant_data.resource.id}
           graph={@variant_data.graph}
+          patch?
           scope={@scope}
         />
       </aside>
