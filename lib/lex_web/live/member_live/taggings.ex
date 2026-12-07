@@ -5,6 +5,7 @@ defmodule LexWeb.MemberLive.Taggings do
   alias Lex.Scope
   alias Lex.Topics.Tagging
   alias LexWeb.Layouts
+  alias LexWeb.Live.Tagging.MemberForm
   alias LexWeb.Live.Tagging.ProfileTaggings
   alias LexWeb.MemberLive.Taggings.Form
   alias LexWeb.MemberLive.Taggings.Sorting
@@ -91,7 +92,7 @@ defmodule LexWeb.MemberLive.Taggings do
 
   def render_form(assigns) do
     ~H"""
-    <Form.render form={@taggings.form} mode={@mode} />
+    <MemberForm.render event_prefix={delegate_event("form:")} form={@taggings.form} mode={@mode} />
     """
   end
 

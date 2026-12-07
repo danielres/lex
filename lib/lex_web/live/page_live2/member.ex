@@ -9,7 +9,6 @@ defmodule LexWeb.PageLive2.Member do
   alias LexWeb.Components.Avatar
   alias LexWeb.Layouts
   alias LexWeb.Live.Tagging
-  alias LexWeb.MemberLive.Taggings.Form
   alias LexWeb.PageLive2.Member.Taggings
   alias LexWeb.Router.Path
   alias Utils.Time
@@ -138,7 +137,7 @@ defmodule LexWeb.PageLive2.Member do
       </div>
 
       <div id="taggings-form" phx-hook="AutoAnimate">
-        <Form.render
+        <Tagging.MemberForm.render
           :if={@form}
           event_prefix="variant:tagging:"
           form={@form}

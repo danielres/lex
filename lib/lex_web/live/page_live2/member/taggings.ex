@@ -5,7 +5,6 @@ defmodule LexWeb.PageLive2.Member.Taggings do
   alias Ash.Notifier.Notification
   alias Lex.Topics
   alias LexWeb.Live.Tagging
-  alias LexWeb.MemberLive.Taggings.Form
 
   def own_profile?(scope, member), do: scope.membership.id == member.id
 
@@ -66,7 +65,7 @@ defmodule LexWeb.PageLive2.Member.Taggings do
         {:ok, topics} ->
           tagged_topics = tagged_topic_ids(data.tagging.list, scope.membership.id)
           topics = Enum.reject(topics, &MapSet.member?(tagged_topics, &1.id))
-          form = Form.build(topics, own_profile?(scope, data.resource))
+          form = Tagging.MemberForm.build(topics, own_profile?(scope, data.resource))
           socket |> delegate_assign(:form, form)
 
         {:error, _error} ->
@@ -85,8 +84,8 @@ defmodule LexWeb.PageLive2.Member.Taggings do
            true <- Ash.can?({tagging, :update}, scope) do
         form =
           [tagging.topic]
-          |> Form.build(own_profile?(scope, data.resource))
-          |> Form.with_params(tagging)
+          |> Tagging.MemberForm.build(own_profile?(scope, data.resource))
+          |> Tagging.MemberForm.with_params(tagging)
           |> Map.put(:tagging_id, tagging.id)
 
         socket |> delegate_assign(:form, form)
@@ -102,7 +101,7 @@ defmodule LexWeb.PageLive2.Member.Taggings do
         %{"tagging" => params},
         %{assigns: %{variant_data: %{tagging: %{form: %{} = form}}}} = socket
       ) do
-    socket = socket |> delegate_assign(:form, Form.with_params(form, params))
+    socket = socket |> delegate_assign(:form, Tagging.MemberForm.with_params(form, params))
 
     {:noreply, socket}
   end
