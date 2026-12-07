@@ -45,7 +45,7 @@ defmodule LexWeb.Components.Dropdown do
     ~H"""
     <div class={[
       "bg-base-300",
-      "px-4 py-3 mr-4 mt-5",
+      "px-4 py-3",
       "rounded-box",
       "shadow-lg",
       "border border-base-content/30",
