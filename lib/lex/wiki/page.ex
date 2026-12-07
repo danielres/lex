@@ -112,7 +112,7 @@ defmodule Lex.Wiki.Page do
     name Lex.PubSub
     prefix "wiki"
 
-    publish_all :create, "pages"
+    publish :create, "pages"
     publish :rename, "pages"
     publish_all :destroy, "pages"
   end
