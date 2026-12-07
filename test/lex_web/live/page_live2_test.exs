@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLiveTest do
+defmodule LexWeb.PageLiveFlowsTest do
   use LexWeb.ConnCase
 
   import Phoenix.LiveViewTest
