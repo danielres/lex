@@ -53,29 +53,29 @@ defmodule LexWeb.Router do
         live "/topics", TopicsLive
         live "/wiki", WikiLive
 
-        live "/wiki/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Wiki}
+        live "/wiki/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Wiki}
 
-        live "/wiki/:slug/versions", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Wiki}
+        live "/wiki/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Wiki}
 
-        live "/wiki/:slug/versions/:revision_number", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Wiki}
+        live "/wiki/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Wiki}
 
-        live "/topics/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Topic}
+        live "/topics/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Topic}
 
-        live "/topics/:slug/versions", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Topic}
+        live "/topics/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Topic}
 
-        live "/topics/:slug/versions/:revision_number", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Topic}
+        live "/topics/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Topic}
 
-        live "/members/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Member}
+        live "/members/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Member}
 
-        live "/members/:slug/versions", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Member}
+        live "/members/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Member}
 
-        live "/members/:slug/versions/:revision_number", PageLive2, :revisions,
-          metadata: %{variant: LexWeb.PageLive2.Member}
+        live "/members/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Member}
 
         live "/members/former/:number", FormerMemberLive
       end

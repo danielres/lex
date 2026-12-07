@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive2.Wiki do
+defmodule LexWeb.PageLive.Wiki do
   use LexWeb, :live_view
 
   alias Ash.Error.Query.NotFound
@@ -7,7 +7,7 @@ defmodule LexWeb.PageLive2.Wiki do
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
   alias LexWeb.Components.ResourceInfo
-  alias LexWeb.PageLive2.Rename
+  alias LexWeb.PageLive.Rename
   alias LexWeb.Router.Path
   alias Utils.Slugify
 

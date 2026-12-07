@@ -1,6 +1,6 @@
-defmodule LexWeb.PageLive2.Rename do
+defmodule LexWeb.PageLive.Rename do
   @moduledoc """
-  Handles the rename and delete lifecycle for PageLive2 resources.
+  Handles the rename and delete lifecycle for PageLive resources.
 
   Variants compose `render/1` into their info panels. The shared lifecycle
   expects `:rename` and `:destroy` actions, a name, a slug, and routes through

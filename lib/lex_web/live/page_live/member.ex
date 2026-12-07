@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive2.Member do
+defmodule LexWeb.PageLive.Member do
   use LexWeb, :live_view
   use LiveDelegate
 
@@ -9,7 +9,7 @@ defmodule LexWeb.PageLive2.Member do
   alias LexWeb.Components.Avatar
   alias LexWeb.Layouts
   alias LexWeb.Live.Tagging
-  alias LexWeb.PageLive2.Member.Taggings
+  alias LexWeb.PageLive.Member.Taggings
   alias LexWeb.Router.Path
   alias Utils.Time
 

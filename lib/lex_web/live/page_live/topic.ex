@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive2.Topic do
+defmodule LexWeb.PageLive.Topic do
   use LexWeb, :live_view
 
   require Ash.Query
@@ -12,7 +12,7 @@ defmodule LexWeb.PageLive2.Topic do
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
   alias LexWeb.Live.Tagging.TopicTaggings
-  alias LexWeb.PageLive2.Rename
+  alias LexWeb.PageLive.Rename
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive.Graph
 

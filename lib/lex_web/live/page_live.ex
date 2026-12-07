@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive2 do
+defmodule LexWeb.PageLive do
   @moduledoc "Shared LiveView for wiki, topic, and member detail pages."
 
   use LexWeb, :live_view
@@ -11,10 +11,10 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
-  alias LexWeb.PageLive2.Member
-  alias LexWeb.PageLive2.Rename
-  alias LexWeb.PageLive2.Topic
-  alias LexWeb.PageLive2.Wiki
+  alias LexWeb.PageLive.Member
+  alias LexWeb.PageLive.Rename
+  alias LexWeb.PageLive.Topic
+  alias LexWeb.PageLive.Wiki
   alias LexWeb.Router.Path
   alias LexWeb.UI
 

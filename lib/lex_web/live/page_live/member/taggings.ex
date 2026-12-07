@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive2.Member.Taggings do
+defmodule LexWeb.PageLive.Member.Taggings do
   use LexWeb, :live_view
   use LiveDelegate, path: [:variant_data, :tagging]
 
