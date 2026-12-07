@@ -210,3 +210,6 @@ html, body {
     visibility: hidden;
   }
 }
+.editor-dev-button {
+  @apply hidden;
+}
