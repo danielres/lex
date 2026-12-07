@@ -3,9 +3,15 @@
   @apply border border-transparent;
 }
 
-  /* Hide empty descriptions without disconnecting the editor from collaboration. */
-/* .description-editor #current-page-editor > .lexical-editor:has( */
-.lexical-editor:has(.lexical-editor-surface[data-editable="false"] .ContentEditable__placeholder) {
+/* Hide empty descriptions without disconnecting the editor from collaboration. */
+.description-editor #current-page-editor > .lexical-editor:has(
+  > .lexical-editor-surface[data-editable="false"]
+  > .lexical-editor-container
+  > .lexical-editor-scroller
+  > .lexical-editor-content
+  > [aria-hidden="true"]
+  > .ContentEditable__placeholder
+) {
   display: none;
 }
 
