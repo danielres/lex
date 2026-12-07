@@ -115,26 +115,10 @@ defmodule LexWeb.PageLive2.Member do
     ~H"""
     <section class="space-y-2">
       <div class="flex justify-end gap-1">
-        <Dropdown.render
-          :if={is_nil(@form)}
-          content_class="dropdown-end"
-          id="member-taggings-sort-controls"
-        >
-          <div class="btn btn-sm btn-circle hover:btn-info">
-            <.icon name="hero-arrows-up-down-micro" />
-          </div>
-
-          <:content>
-            <Dropdown.wrapper class="mt-2">
-              <Tagging.Components.sort_controls
-                :if={@taggings.groups != []}
-                alpha_label="Topic name"
-                event="variant:tagging:sort"
-                sorting={@variant_data.tagging.sorting}
-              />
-            </Dropdown.wrapper>
-          </:content>
-        </Dropdown.render>
+        <Tagging.Components.sort_controls_dropdown
+          sorting={@variant_data.tagging.sorting}
+          taggings={@taggings.groups}
+        />
 
         <Layouts.action_button
           :if={is_nil(@form)}

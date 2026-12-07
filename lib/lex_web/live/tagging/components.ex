@@ -4,6 +4,7 @@ defmodule LexWeb.Live.Tagging.Components do
   alias Lex.Accounts.MemberProfile
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Avatar
+  alias LexWeb.Components.Dropdown
   alias LexWeb.Live.Components
   alias LexWeb.Router.Path
 
@@ -141,6 +142,36 @@ defmodule LexWeb.Live.Tagging.Components do
         <span class="font-bold">{@dimension.label}:</span> {@level}/{@dimension.max}
       </div>
     </div>
+    """
+  end
+
+  attr :alpha_label, :string, default: "Topic name"
+  attr :event, :string, default: "variant:tagging:sort"
+  attr :id, :string, default: "taggings-sort-controls"
+  attr :sorting, :map, required: true
+  attr :taggings, :list, required: true
+
+  def sort_controls_dropdown(assigns) do
+    ~H"""
+    <Dropdown.render
+      content_class="dropdown-end"
+      id={@id}
+    >
+      <div class="btn btn-sm btn-circle hover:btn-info">
+        <.icon name="hero-arrows-up-down-micro" />
+      </div>
+
+      <:content>
+        <Dropdown.wrapper class="mt-2">
+          <.sort_controls
+            :if={@taggings != []}
+            alpha_label={@alpha_label}
+            event={@event}
+            sorting={@sorting}
+          />
+        </Dropdown.wrapper>
+      </:content>
+    </Dropdown.render>
     """
   end
 
