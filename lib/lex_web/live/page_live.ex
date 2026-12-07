@@ -9,6 +9,7 @@ defmodule LexWeb.PageLive do
   alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
+  alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
   alias LexWeb.PageLive.Member
@@ -18,7 +19,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:editing, PageEditor.Editing, info: false)
+  delegate(:editing, Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
   delegate(:rename, Rename, mount: false, info: false)
   delegate(:revisions, Revisions, info: false)
@@ -55,6 +56,8 @@ defmodule LexWeb.PageLive do
   defp canonicalize(_variant, _socket, _slug, _revision), do: :canonical
 
   defp load_page(socket, variant, slug, path, revision_number) do
+    previous_resource = get_in(socket.assigns, [:variant_data, :resource])
+
     result =
       case socket.assigns do
         %{variant: ^variant, variant_data: %{resource: %{slug: ^slug}}} -> {:ok, socket}
@@ -63,11 +66,30 @@ defmodule LexWeb.PageLive do
 
     case result do
       {:ok, socket} ->
+        socket = preserve_editing_session(socket, previous_resource)
         {:noreply, prepare_page(socket, slug, path, revision_number)}
 
       {:redirect, path, message} ->
         {:noreply, socket |> Toast.put_toast(:error, message) |> push_navigate(to: path)}
     end
+  end
+
+  defp preserve_editing_session(
+         %{
+           assigns: %{
+             live_action: :editing,
+             variant_data: %{resource: %{__struct__: type, id: id}}
+           }
+         } =
+           socket,
+         %{__struct__: type, id: id}
+       ),
+       do: socket
+
+  defp preserve_editing_session(socket, _previous_resource) do
+    socket
+    |> Editing.cancel_pending_save()
+    |> assign(:pending_page_path, nil)
   end
 
   defp prepare_page(socket, slug, path, revision_number) do
@@ -81,10 +103,7 @@ defmodule LexWeb.PageLive do
 
     page_path = if resource, do: Path.to(scope, resource), else: path
 
-    socket =
-      socket
-      |> assign(:page_path, page_path)
-      |> assign(:pending_page_path, nil)
+    socket = assign(socket, :page_path, page_path)
 
     if live_action == :revisions, do: Revisions.reload(socket, revision_number), else: socket
   end
@@ -316,7 +335,7 @@ defmodule LexWeb.PageLive do
             page={@page}
             page_repository={@page_repository}
             revisions={@revisions}
-            saving?={@editing.saving?}
+            saving?={not is_nil(@editing.pending_save)}
             scope={@scope}
           />
         </:editor>
@@ -341,7 +360,7 @@ defmodule LexWeb.PageLive do
 
   defp finish_editing(socket) do
     path = socket.assigns.pending_page_path
-    socket = socket |> assign(live_action: :show)
+    socket = assign(socket, live_action: :show, pending_page_path: nil)
 
     if path && path != socket.assigns.page_path,
       do: socket |> push_patch(to: path, replace: true),

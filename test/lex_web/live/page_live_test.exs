@@ -338,12 +338,13 @@ defmodule LexWeb.PageLiveTest do
     |> element("[data-testid='page-done']")
     |> render_click()
 
-    assert_push_event(view, "page_save_requested", %{})
+    assert_push_event(view, "page_save_requested", %{request_id: request_id})
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
     view |> element("[data-testid='page-done']") |> render_click()
     refute_push_event(view, "page_save_requested", %{})
 
     render_hook(view, "editing:save", %{
+      "request_id" => request_id,
       "documents" => [document_snapshot("main", "Home content")]
     })
 
@@ -374,14 +375,54 @@ defmodule LexWeb.PageLiveTest do
     |> element("[data-testid='page-done']")
     |> render_click()
 
-    assert_push_event(view, "page_save_requested", %{})
+    assert_push_event(view, "page_save_requested", %{request_id: request_id})
 
-    render_hook(view, "editing:save", %{"error" => "snapshot_failed"})
+    render_hook(view, "editing:save", %{"request_id" => request_id, "error" => "snapshot_failed"})
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
     assert has_element?(view, "[data-testid='page-done']")
     assert render(view) =~ "Could not save the document"
     refute_patched(view)
+  end
+
+  test "ignores old save replies after navigating to another editing session", %{
+    conn: conn,
+    scope: scope
+  } do
+    original = Page.ensure!(scope, "Original Page")
+    destination = Page.ensure!(scope, "Destination Page")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/original-page")
+
+    enable_editing(view)
+    view |> element("[data-testid='page-done']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{request_id: original_id})
+
+    render_patch(view, ~p"/test-space/wiki/destination-page")
+    enable_editing(view)
+    view |> element("[data-testid='page-done']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{request_id: destination_id})
+    refute original_id == destination_id
+
+    render_hook(view, "editing:save", %{
+      "request_id" => original_id,
+      "documents" => [document_snapshot("main", "Old content")]
+    })
+
+    assert_reply(view, %{ok: false})
+    render_hook(view, "editing:save", %{"request_id" => original_id, "error" => "late"})
+    assert_reply(view, %{ok: false})
+    refute render(view) =~ "Could not save the document"
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
+    assert [] = PageRevision.list!(scope, original)
+    assert [] = PageRevision.list!(scope, destination)
+
+    render_hook(view, "editing:save", %{
+      "request_id" => destination_id,
+      "error" => "snapshot_failed"
+    })
+
+    assert_reply(view, %{ok: false})
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
   end
 
   test "page info links to the author’s space identity", %{conn: conn, scope: scope} do
@@ -466,9 +507,10 @@ defmodule LexWeb.PageLiveTest do
     refute_patched(editor)
 
     editor |> element("[data-testid='page-done']") |> render_click()
-    assert_push_event(editor, "page_save_requested", %{})
+    assert_push_event(editor, "page_save_requested", %{request_id: request_id})
 
     render_hook(editor, "editing:save", %{
+      "request_id" => request_id,
       "documents" => [document_snapshot("main", "Updated activities")]
     })
 

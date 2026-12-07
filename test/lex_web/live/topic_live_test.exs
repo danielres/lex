@@ -61,10 +61,11 @@ defmodule LexWeb.TopicLiveTest do
     refute_patched(editor)
 
     editor |> element("[data-testid='page-done']") |> render_click()
-    assert_push_event(editor, "page_save_requested", %{})
+    assert_push_event(editor, "page_save_requested", %{request_id: request_id})
     refute_patched(editor)
 
     render_hook(editor, "editing:save", %{
+      "request_id" => request_id,
       "documents" => [
         %{
           "document_key" => "main",

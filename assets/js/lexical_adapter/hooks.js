@@ -59,7 +59,7 @@ export const createLexicalHooks = (csrfToken) => ({
 
       this.saveRequestRef = this.handleEvent(
         saveRequestEvent,
-        async () => {
+        async ({request_id}) => {
           try {
             if (!this.lexicalEditor) {
               throw new Error('Lexical editor is not mounted')
@@ -70,11 +70,11 @@ export const createLexicalHooks = (csrfToken) => ({
               await this.lexicalEditor.captureDocumentSnapshots()
             const documents = documentSnapshotsToParams(snapshots)
 
-            this.pushEvent(saveEvent, {documents})
+            this.pushEvent(saveEvent, {documents, request_id})
           } catch (error) {
             const reason =
               error instanceof Error ? error.message : String(error)
-            this.pushEvent(saveEvent, {error: reason})
+            this.pushEvent(saveEvent, {error: reason, request_id})
           }
         },
       )
