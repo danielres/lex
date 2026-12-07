@@ -38,7 +38,10 @@ defmodule LexWeb.AdminLive do
       ui={@ui}
     >
       <:page_head>
-        <Layouts.page_head dialog?={@invites.open?}>
+        <Layouts.page_head
+          collapse?={@invites.open?}
+          dialog?={@invites.open?}
+        >
           <:crumb><span class="opacity-80">Admin</span></:crumb>
           <:title>Members</:title>
 

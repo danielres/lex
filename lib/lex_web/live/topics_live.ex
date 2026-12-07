@@ -82,6 +82,7 @@ defmodule LexWeb.TopicsLive do
         <Layouts.page_head
           close_event={@mode != :view && "mode:reset"}
           dialog?={dialog?(@mode)}
+          collapse?={@mode != :view}
           done_event={if @mode != :view, do: "mode:reset"}
         >
           <:crumb><span class="opacity-80">Topics</span></:crumb>

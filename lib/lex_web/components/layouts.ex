@@ -106,8 +106,8 @@ defmodule LexWeb.Layouts do
 
     <div
       class={[
-        !@dialog? && "bg-base-200",
-        @dialog? && "bg-base-300"
+        !@collapse? && "bg-base-200",
+        @collapse? && "bg-base-300"
       ]}
       id="page_head_crumbs"
       phx-hook="AutoAnimate"
@@ -136,8 +136,8 @@ defmodule LexWeb.Layouts do
       <div class={[
         "border-b border-base-content/10 py-2",
         "transition",
-        !@done_event && "bg-base-200",
-        @done_event && "bg-base-300"
+        !@collapse? && "bg-base-200",
+        @collapse? && "bg-base-300"
       ]}>
         <div class="container">
           <div class="flex items-center gap-2">

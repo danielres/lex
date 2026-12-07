@@ -255,7 +255,7 @@ defmodule LexWeb.PageLive do
     <Layouts.app active={@active_section} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
         <Layouts.page_head
-          collapse?={@editing?}
+          collapse?={@live_action != :show}
           dialog?={@info? || @live_action == :revisions}
           toolbar?={@editing?}
           done_event={@done_event}
