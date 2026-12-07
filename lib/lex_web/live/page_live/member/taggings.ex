@@ -8,57 +8,27 @@ defmodule LexWeb.PageLive.Member.Taggings do
   alias LexWeb.Layouts
   alias LexWeb.Live.Tagging
 
-  def load(scope, member, local_settings) do
-    sorting = Tagging.Sorting.load(scope, local_settings, :member_taggings)
+  def after_load(socket) do
+    scope = socket.assigns.scope
+    sorting = Tagging.Sorting.load(scope, socket.assigns.local_settings, :member_taggings)
+    socket = subscribe_to_taggings(socket)
 
-    with {:ok, taggings} <- scope |> Topics.Tagging.profile(member, sorting) do
-      {:ok, %{form: nil, list: taggings, sorting: sorting}}
+    case reload(socket, sorting) do
+      {:ok, socket} -> socket
+      {:error, error} -> raise error
     end
   end
 
-  def after_load(socket) do
-    if Phoenix.LiveView.connected?(socket),
-      do: socket |> replace_subscription(),
-      else: socket
-  end
-
-  @impl true
-  def handle_info(
-        %Notification{resource: Topics.Tagging, data: %{taggable_id: taggable_id}},
-        socket
-      ) do
-    data = socket.assigns.variant_data
-    member = data.resource
-    sorting = data.taggings.sorting
-
-    socket =
-      if taggable_id == member.id do
-        socket |> reload(sorting)
-      else
-        socket
-      end
-
-    {:noreply, socket}
-  end
-
-  def handle_info(_notification, socket), do: {:noreply, socket}
-
   @impl true
   def handle_event("sort", %{"by" => by}, socket) do
-    sorting = socket.assigns.variant_data.taggings.sorting
+    current_sorting = socket.assigns.variant_data.taggings.sorting
 
-    socket =
-      case Tagging.Sorting.change(sorting, by) do
-        {:ok, sorting} ->
-          socket
-          |> reload(sorting)
-          |> Tagging.Sorting.persist(:member_taggings, sorting)
-
-        :error ->
-          socket
-      end
-
-    {:noreply, socket}
+    with {:ok, sorting} <- Tagging.Sorting.change(current_sorting, by),
+         {:ok, updated} <- reload(socket, sorting) do
+      {:noreply, Tagging.Sorting.persist(updated, :member_taggings, sorting)}
+    else
+      _error -> {:noreply, socket}
+    end
   end
 
   def handle_event("start", _params, socket) do
@@ -177,6 +147,24 @@ defmodule LexWeb.PageLive.Member.Taggings do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  @impl true
+  def handle_info(
+        %Notification{resource: Topics.Tagging, data: %{taggable_id: id}},
+        %{
+          assigns: %{
+            variant_data: %{resource: %Membership{id: id}, taggings: %{sorting: sorting}}
+          }
+        } =
+          socket
+      ) do
+    case reload(socket, sorting) do
+      {:ok, updated} -> {:noreply, updated}
+      {:error, _error} -> {:noreply, socket}
+    end
+  end
+
+  def handle_info(_notification, socket), do: {:noreply, socket}
+
   attr :member, Membership, required: true
   attr :scope, Lex.Scope, required: true
   attr :taggings, :map, required: true
@@ -277,14 +265,27 @@ defmodule LexWeb.PageLive.Member.Taggings do
 
   defp own_profile?(scope, member), do: scope.membership.id == member.id
 
-  defp replace_subscription(socket) do
-    member = socket.assigns.variant_data.resource
-    subscription = Topics.Tagging.pub_sub_topic(member)
-    previous_subscription = socket.assigns[:member_taggings_subscription]
+  defp subscribe_to_taggings(socket) do
+    subscription = Topics.Tagging.pub_sub_topic(socket.assigns.variant_data.resource)
+    previous = socket.assigns[:member_taggings_subscription]
 
-    if previous_subscription, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, previous_subscription)
-    Phoenix.PubSub.subscribe(Lex.PubSub, subscription)
-    socket |> assign(:member_taggings_subscription, subscription)
+    if connected?(socket) && subscription != previous do
+      if previous, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, previous)
+      Phoenix.PubSub.subscribe(Lex.PubSub, subscription)
+      assign(socket, :member_taggings_subscription, subscription)
+    else
+      socket
+    end
+  end
+
+  defp reload(socket, sorting) do
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
+    form = get_in(data, [:taggings, :form])
+
+    with {:ok, profile_taggings} <- scope |> Topics.Tagging.profile(data.resource, sorting) do
+      {:ok, delegate_assign(socket, %{form: form, list: profile_taggings, sorting: sorting})}
+    end
   end
 
   defp tagged_topic_ids(taggings, author_id) do
@@ -324,21 +325,6 @@ defmodule LexWeb.PageLive.Member.Taggings do
 
       {:error, _error} ->
         Toast.put_toast(socket, :error, "Could not remove #{String.downcase(label)}")
-    end
-  end
-
-  defp reload(socket, sorting) do
-    scope = socket.assigns.scope
-    data = socket.assigns.variant_data
-
-    case scope |> Topics.Tagging.profile(data.resource, sorting) do
-      {:ok, taggings} ->
-        socket
-        |> delegate_assign(:sorting, sorting)
-        |> delegate_assign(:list, taggings)
-
-      {:error, _error} ->
-        socket
     end
   end
 end

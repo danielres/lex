@@ -227,6 +227,14 @@ defmodule LexWeb.PageLiveTest do
 
     first |> element("[data-testid='assessment-edit']") |> render_click()
     assert has_element?(first, "#{selector} [role='combobox']", "Gardening")
+
+    user_id = user.id
+    render_click(first, "variant:taggings:sort", %{"by" => "alpha"})
+
+    assert_push_event(first, "local-settings-changed", %{
+      users: %{^user_id => %{member_taggings: %{sorting: %{by: "alpha", direction: "asc"}}}}
+    })
+
     assert has_element?(first, "#{selector} textarea", "Growing herbs")
 
     assessment = %{assessment | text: "Growing herbs and tomatoes"}

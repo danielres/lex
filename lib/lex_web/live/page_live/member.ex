@@ -37,17 +37,16 @@ defmodule LexWeb.PageLive.Member do
   def handle_info(%Notification{} = notification, socket),
     do: Taggings.handle_info(notification, socket)
 
-  def load(scope, slug, local_settings) do
+  def load(scope, slug, _local_settings) do
     with {:ok, %Membership{} = member} <-
            Membership.get_active_by_slug(slug, scope: scope, not_found_error?: false),
-         {:ok, page} <- scope |> Page.description(member),
-         {:ok, taggings} <- scope |> Taggings.load(member, local_settings) do
+         {:ok, page} <- scope |> Page.description(member) do
       {:ok,
        %{
          page: page,
          title: member.display_name,
          active_section: "members",
-         variant_data: %{resource: member, taggings: taggings}
+         variant_data: %{resource: member}
        }}
     else
       {:ok, nil} -> {:redirect, Path.to(scope.space), "Member not found"}
