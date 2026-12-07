@@ -12,6 +12,8 @@ defmodule LexWeb.PageLive.Member do
 
   delegate(:taggings, Taggings, mount: false, info: false)
 
+  def resource, do: Membership
+
   def after_load(socket) do
     socket
     |> subscribe_to_profile()
@@ -34,8 +36,6 @@ defmodule LexWeb.PageLive.Member do
 
   def handle_info(%Notification{} = notification, socket),
     do: Taggings.handle_info(notification, socket)
-
-  def resource, do: Membership
 
   def load(scope, slug, local_settings) do
     with {:ok, %Membership{} = member} <-

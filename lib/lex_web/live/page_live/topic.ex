@@ -16,6 +16,8 @@ defmodule LexWeb.PageLive.Topic do
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive.Graph
 
+  def resource, do: Topic
+
   def after_load(socket) do
     if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
@@ -30,7 +32,6 @@ defmodule LexWeb.PageLive.Topic do
     end
   end
 
-  def resource, do: Topic
 
   def load(scope, slug, local_settings) do
     sorting = Sorting.load(scope, local_settings, :topic_taggings)

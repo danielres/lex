@@ -13,6 +13,8 @@ defmodule LexWeb.PageLive.Wiki do
 
   @creation_name_flash "page_creation_name"
 
+  def resource, do: Page
+
   def after_load(
         %{
           assigns: %{
@@ -42,8 +44,6 @@ defmodule LexWeb.PageLive.Wiki do
   end
 
   def after_load(socket), do: socket
-
-  def resource, do: Page
 
   def canonicalize(socket, slug, revision) do
     canonical_slug = Slugify.generate(slug)
