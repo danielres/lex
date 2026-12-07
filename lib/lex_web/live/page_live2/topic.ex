@@ -4,15 +4,14 @@ defmodule LexWeb.PageLive2.Topic do
   require Ash.Query
 
   alias Lex.Topics
-  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
+  alias LexWeb.Live.Tagging.TopicTaggings
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
-  alias LexWeb.TopicLive.Taggings
   alias LexWeb.TopicsLive.Graph
   alias Utils.Time
 
@@ -32,27 +31,27 @@ defmodule LexWeb.PageLive2.Topic do
 
     with {:ok, %Topic{} = topic} <- find_topic(scope, slug),
          {:ok, page} <- scope |> Page.description(topic),
-         {:ok, members} <- Tagging.present_for_topic(topic, sorting, scope: scope) do
+         {:ok, member_taggings} <- Tagging.present_for_topic(topic, sorting, scope: scope) do
       {:ok,
        %{
          page: page,
          title: topic.name,
          active_section: "topics",
-         variant_data: %{resource: topic, members: members, sorting: sorting}
+         variant_data: %{resource: topic, member_taggings: member_taggings, sorting: sorting}
        }}
     end
   end
 
   @impl true
-  def handle_event("sort_members", %{"by" => by}, socket) do
+  def handle_event("tagging:sort", %{"by" => by}, socket) do
     scope = socket.assigns.scope
     data = socket.assigns.variant_data
 
     with {:ok, sorting} <- Sorting.change(data.sorting, by),
-         {:ok, members} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
+         {:ok, member_taggings} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
       socket =
         socket
-        |> assign(:variant_data, %{data | members: members, sorting: sorting})
+        |> assign(:variant_data, %{data | member_taggings: member_taggings, sorting: sorting})
         |> Sorting.persist(:topic_taggings, sorting)
 
       {:noreply, socket}
@@ -92,18 +91,8 @@ defmodule LexWeb.PageLive2.Topic do
   slot :editor, required: true
 
   def body(assigns) do
-    taggings = %{
-      dimensions: Dimensions.all_for("membership"),
-      members: assigns.variant_data.members,
-      status: :ready
-    }
-
     editor_only? = assigns.live_action in [:editing, :revisions]
-
-    assigns =
-      assigns
-      |> assign(taggings: taggings)
-      |> assign(:editor_only?, editor_only?)
+    assigns = assign(assigns, :editor_only?, editor_only?)
 
     ~H"""
     <div
@@ -122,9 +111,9 @@ defmodule LexWeb.PageLive2.Topic do
 
         <.taggings
           :if={!@editor_only?}
-          sorting={@variant_data.sorting}
-          taggings={@taggings}
+          member_taggings={@variant_data.member_taggings}
           scope={@scope}
+          sorting={@variant_data.sorting}
         />
       </div>
 
@@ -144,18 +133,17 @@ defmodule LexWeb.PageLive2.Topic do
     ~H"""
     <section class="space-y-2">
       <div
-        :if={@taggings.members |> length() > 2}
+        :if={@member_taggings |> length() > 2}
         class="flex justify-end gap-1"
       >
         <Components.sort_controls_dropdown
           alpha_label="Name"
-          event="variant:sort_members"
           sorting={@sorting}
-          taggings={@taggings.members}
+          taggings={@member_taggings}
         />
       </div>
 
-      <Taggings.render scope={@scope} taggings={@taggings} />
+      <TopicTaggings.render member_taggings={@member_taggings} scope={@scope} />
     </section>
     """
   end

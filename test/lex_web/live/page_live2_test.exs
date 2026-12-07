@@ -4,9 +4,71 @@ defmodule LexWeb.PageLive2Test do
   import Phoenix.LiveViewTest
 
   alias Lex.Accounts.Membership
+  alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
 
   setup :authenticate
+
+  test "sorts member taggings on a topic and persists valid choices", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+
+    topic =
+      Topic
+      |> Ash.Changeset.for_create(:create, %{name: "Gardening"}, scope: scope)
+      |> Ash.create!()
+
+    names = ["Alba", "Berta", "Clara"]
+
+    for {name, interest} <- Enum.zip(names, [2, 8, 5]) do
+      member = create_user(name)
+      {:ok, membership} = Membership.invite(scope, member.id)
+      member_scope = %{scope | user: member, membership: membership}
+      {:ok, membership} = Membership.accept(member_scope, membership, name)
+      member_scope = %{member_scope | membership: membership}
+
+      assert {:ok, _tagging} =
+               Tagging.set(
+                 membership,
+                 topic,
+                 membership,
+                 %{dimensions: %{"interest" => interest}, text: "Assessment by #{name}"},
+                 scope: member_scope
+               )
+    end
+
+    {:ok, view, html} = live(conn, ~p"/test-space/2/topics/gardening")
+    assert html =~ ~s(phx-click="variant:tagging:sort")
+
+    assert_order = fn html, names ->
+      positions =
+        Enum.map(names, fn name ->
+          {position, _length} = :binary.match(html, "Assessment by #{name}")
+          position
+        end)
+
+      assert positions == Enum.sort(positions)
+    end
+
+    assert_order.(html, ["Berta", "Clara", "Alba"])
+
+    user_id = user.id
+
+    for {direction, expected} <- [{"asc", names}, {"desc", Enum.reverse(names)}] do
+      html = render_click(view, "variant:tagging:sort", %{"by" => "alpha"})
+      assert_order.(html, expected)
+
+      assert_push_event(view, "local-settings-changed", %{
+        users: %{^user_id => %{topic_taggings: %{sorting: %{by: "alpha", direction: ^direction}}}}
+      })
+    end
+
+    html = render_click(view, "variant:tagging:sort", %{"by" => "invalid"})
+    assert_order.(html, Enum.reverse(names))
+    refute_push_event(view, "local-settings-changed", %{})
+  end
 
   test "adds, edits, and removes a self-assessment across tabs", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)

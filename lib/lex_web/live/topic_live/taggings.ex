@@ -2,18 +2,15 @@ defmodule LexWeb.TopicLive.Taggings do
   use LexWeb, :live_view
   use LiveDelegate, path: [:taggings]
 
-  alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
-  alias LexWeb.Components.Avatar
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
-  alias LexWeb.Router.Path
+  alias LexWeb.Live.Tagging.TopicTaggings
 
   def on_mount(_params, _session, socket) do
     socket
     |> delegate_assign(%{
       sorting: Sorting.load(socket, :topic_taggings),
-      dimensions: Dimensions.all_for("membership"),
       subscribed_topic: nil
     })
   end
@@ -96,38 +93,8 @@ defmodule LexWeb.TopicLive.Taggings do
   def render(assigns) do
     ~H"""
     <section class="space-y-3">
-      <%!-- <h3 class="small-caps">Members</h3> --%>
-      <%!-- <p :if={@taggings.status == :empty} class="opacity-60">No members tagged with this topic yet</p> --%>
       <p :if={@taggings.status == :error} role="alert">Could not load members for this topic</p>
-
-      <Components.cards>
-        <Components.card :for={group <- @taggings.members} id={"tagged_members-#{group.id}"}>
-          <:title>
-            <.link
-              class="clickable flex gap-3 items-center"
-              navigate={Path.to(@scope, group.tagged_membership)}
-            >
-              <Avatar.render for={group.tagged_membership} />
-              {group.tagged_membership.display_name}
-            </.link>
-          </:title>
-
-          <Components.assessment
-            :if={group.self_assessment}
-            dimensions={@taggings.dimensions}
-            levels={group.self_assessment.dimensions}
-            text={group.self_assessment.text}
-          />
-
-          <Components.endorsements :if={group.endorsements != []}>
-            <Components.endorsement
-              :for={endorsement <- group.endorsements}
-              endorsement={endorsement}
-              scope={@scope}
-            />
-          </Components.endorsements>
-        </Components.card>
-      </Components.cards>
+      <TopicTaggings.render member_taggings={@taggings.members} scope={@scope} />
     </section>
     """
   end
