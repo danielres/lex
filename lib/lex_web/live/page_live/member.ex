@@ -101,7 +101,7 @@ defmodule LexWeb.PageLive.Member do
           {render_slot(@editor)}
         </div>
 
-        <div :if={!@editor_only?} class="-mt-9">
+        <div :if={!@editor_only?} class="md:-mt-9">
           <Taggings.render
             member={@variant_data.resource}
             scope={@scope}
