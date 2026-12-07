@@ -145,6 +145,7 @@ defmodule LexWeb.MemberLive.Taggings.Form do
   attr(:form, :map, required: true)
   attr(:mode, :atom, required: true)
   attr(:event_prefix, :string, default: nil)
+  attr(:class, :string, default: "")
 
   @impl true
   def render(assigns) do
@@ -161,7 +162,10 @@ defmodule LexWeb.MemberLive.Taggings.Form do
 
     ~H"""
     <.form
-      class="space-y-4"
+      class={[
+        "space-y-4",
+        @class
+      ]}
       for={@form.data}
       id="profile-tagging-form"
       data-testid="profile-tagging-form"

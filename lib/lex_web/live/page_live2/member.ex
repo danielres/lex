@@ -13,6 +13,7 @@ defmodule LexWeb.PageLive2.Member do
   alias LexWeb.PageLive2.Member.Taggings
   alias LexWeb.Router.Path
   alias Utils.Time
+  alias LexWeb.Components.Dropdown
 
   delegate(:tagging, Taggings, mount: false, info: false)
 
@@ -81,92 +82,129 @@ defmodule LexWeb.PageLive2.Member do
       |> assign(:taggings, tagging.list)
 
     ~H"""
-    <div class="space-y-4">
-      <%= unless @editor_only? do %>
+    <div id="member-profile" phx-hook="AutoAnimate" class="relative">
+      <div :if={!@editor_only?} class="mt-4 mb-8" id="member-profile-avatar">
         <Avatar.render for={@variant_data.resource} size="2xl" />
-
-        <section class="space-y-2">
-          <div class="flex justify-end">
-            <Layouts.action_button
-              :if={is_nil(@form)}
-              data-testid={if @own_profile?, do: "assessment-start", else: "endorsement-start"}
-              icon="hero-plus-micro"
-              phx-click="variant:tagging:start"
-              title={if @own_profile?, do: "Add assessment", else: "Endorse"}
-            />
-            <button
-              :if={@form}
-              class="btn btn-ghost"
-              data-testid="assessment-cancel"
-              phx-click="variant:tagging:cancel"
-              type="button"
-            >
-              Cancel
-            </button>
-          </div>
-          <Form.render
-            :if={@form}
-            event_prefix="variant:tagging:"
-            form={@form}
-            mode={if @form[:tagging_id], do: :edit_tagging, else: :add_tagging}
-          />
-          <Tagging.Components.sort_controls
-            :if={@taggings.groups != []}
-            alpha_label="Topic name"
-            event="variant:tagging:sort"
-            sorting={@variant_data.tagging.sorting}
-          />
-          <Tagging.ProfileTaggings.render
-            :if={@taggings.groups != []}
-            scope={@scope}
-            taggings={@taggings}
-          >
-            <:assessment_actions :let={group} :if={is_nil(@form) and @own_profile?}>
-              <Layouts.action_button
-                :if={group.self_assessment}
-                data-testid="assessment-edit"
-                icon="hero-pencil-micro"
-                phx-click="variant:tagging:start_edit"
-                phx-value-id={group.self_assessment.id}
-                title={"Edit #{group.topic.name} assessment"}
-              />
-            </:assessment_actions>
-            <:endorsement_actions :let={entry} :if={is_nil(@form)}>
-              <Layouts.action_button
-                :if={entry.endorsement.tagged_by_membership_id == @scope.membership.id}
-                data-testid="endorsement-edit"
-                icon="hero-pencil-micro"
-                phx-click="variant:tagging:start_edit"
-                phx-value-id={entry.endorsement.id}
-                title={"Edit #{entry.topic.name} endorsement"}
-              />
-              <button
-                :if={@own_profile?}
-                aria-label={"Remove #{entry.topic.name} endorsement"}
-                class="btn btn-circle btn-ghost btn-xs hover:btn-error"
-                data-confirm="Remove this endorsement from your profile?"
-                data-testid="endorsement-remove"
-                phx-click="variant:tagging:remove"
-                phx-value-id={entry.endorsement.id}
-                type="button"
-              >
-                <.icon name="hero-x-mark" class="size-4" />
-              </button>
-            </:endorsement_actions>
-          </Tagging.ProfileTaggings.render>
-        </section>
-      <% end %>
+      </div>
 
       <div
-        :if={@editor != []}
+        id="member-profile-panels"
+        phx-hook="AutoAnimate"
         class={[
-          "description-editor",
-          !@editor_only? && "max-h-64 overflow-y-auto"
+          "relative",
+          "grid gap-2",
+          !@editor_only? && "md:grid-cols-[2fr_1fr]"
         ]}
       >
-        {render_slot(@editor)}
+        <div
+          :if={@editor != []}
+          class={["description-editor"]}
+        >
+          {render_slot(@editor)}
+        </div>
+
+        <div :if={!@editor_only?} class="-mt-9">
+          <.taggings {assigns} />
+        </div>
       </div>
     </div>
+    """
+  end
+
+  defp taggings(assigns) do
+    ~H"""
+    <section class="space-y-2">
+      <div class="flex justify-end gap-1">
+        <Dropdown.render
+          :if={is_nil(@form)}
+          content_class="dropdown-end"
+          id="member-taggings-sort-controls"
+        >
+          <div class="btn btn-sm btn-circle hover:btn-info">
+            <.icon name="hero-arrows-up-down-micro" />
+          </div>
+
+          <:content>
+            <Dropdown.wrapper class="mt-2">
+              <Tagging.Components.sort_controls
+                :if={@taggings.groups != []}
+                alpha_label="Topic name"
+                event="variant:tagging:sort"
+                sorting={@variant_data.tagging.sorting}
+              />
+            </Dropdown.wrapper>
+          </:content>
+        </Dropdown.render>
+
+        <Layouts.action_button
+          :if={is_nil(@form)}
+          data-testid={if @own_profile?, do: "assessment-start", else: "endorsement-start"}
+          icon="hero-plus-micro"
+          phx-click="variant:tagging:start"
+          title={if @own_profile?, do: "Add assessment", else: "Endorse"}
+        />
+
+        <Layouts.action_button
+          :if={@form}
+          data-testid="assessment-cancel"
+          icon="hero-x-mark-micro"
+          phx-click="variant:tagging:cancel"
+          title="Cancel"
+        />
+      </div>
+
+      <div id="taggings-form" phx-hook="AutoAnimate">
+        <Form.render
+          :if={@form}
+          event_prefix="variant:tagging:"
+          form={@form}
+          mode={if @form[:tagging_id], do: :edit_tagging, else: :add_tagging}
+          class="bg-base-300 p-4"
+        />
+      </div>
+
+      <Tagging.ProfileTaggings.render
+        :if={@taggings.groups != []}
+        scope={@scope}
+        taggings={@taggings}
+      >
+        <:assessment_actions :let={group} :if={is_nil(@form) and @own_profile?}>
+          <Layouts.action_button
+            :if={group.self_assessment}
+            class="btn-xs"
+            data-testid="assessment-edit"
+            icon="hero-pencil-micro"
+            phx-click="variant:tagging:start_edit"
+            phx-value-id={group.self_assessment.id}
+            title={"Edit #{group.topic.name} assessment"}
+          />
+        </:assessment_actions>
+
+        <:endorsement_actions :let={entry} :if={is_nil(@form)}>
+          <Layouts.action_button
+            :if={entry.endorsement.tagged_by_membership_id == @scope.membership.id}
+            class="btn-xs"
+            data-testid="endorsement-edit"
+            icon="hero-pencil-micro"
+            phx-click="variant:tagging:start_edit"
+            phx-value-id={entry.endorsement.id}
+            title={"Edit #{entry.topic.name} endorsement"}
+          />
+          <button
+            :if={@own_profile?}
+            aria-label={"Remove #{entry.topic.name} endorsement"}
+            class="btn btn-circle btn-ghost btn-xs hover:btn-error"
+            data-confirm="Remove this endorsement from your profile?"
+            data-testid="endorsement-remove"
+            phx-click="variant:tagging:remove"
+            phx-value-id={entry.endorsement.id}
+            type="button"
+          >
+            <.icon name="hero-x-mark" class="size-4" />
+          </button>
+        </:endorsement_actions>
+      </Tagging.ProfileTaggings.render>
+    </section>
     """
   end
 end

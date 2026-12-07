@@ -23,9 +23,9 @@ defmodule LexWeb.Live.Tagging.Components do
   def card(assigns) do
     ~H"""
     <div id={@id} class="p-4 bg-card">
-      <div class="flex items-start gap-3">
+      <div class="flex items-start gap-3 ">
         <span class="small-caps font-bold leading-none">{render_slot(@title)}</span>
-        {render_slot(@action_buttons)}
+        <div class="ml-auto -mt-1 -mr-1">{render_slot(@action_buttons)}</div>
       </div>
       {render_slot(@inner_block)}
     </div>
@@ -38,7 +38,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def assessment(assigns) do
     ~H"""
-    <div class="mt-2 mb-3 flex flex-wrap gap-4">
+    <div class="mt-2 mb-3 flex flex-wrap gap-x-4 gap-y-2">
       <%= for definition <- @dimensions do %>
         <% level = Map.get(@levels, definition.key, 0) %>
         <.dimension :if={level > 0} dimension={definition} level={level} />
