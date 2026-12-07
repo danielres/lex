@@ -6,8 +6,55 @@ defmodule LexWeb.PageLive2Test do
   alias Lex.Accounts.Membership
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
 
   setup :authenticate
+
+  test "creates a missing wiki page only after submitting a valid title", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    {:ok, view, _html} = live(conn, ~p"/test-space/2/wiki/new-page")
+    selector = "[data-testid='page-creation-form']"
+
+    assert has_element?(view, selector)
+    assert has_element?(view, "[data-testid='page-slug-preview']", "/wiki/new-page")
+    assert {:ok, nil} = Page.fetch_by_slug(scope, "new-page")
+
+    view |> form(selector, page: %{name: ""}) |> render_submit()
+    assert has_element?(view, selector)
+    refute has_element?(view, "[data-testid='page-slug-preview']")
+    assert {:ok, nil} = Page.fetch_by_slug(scope, "new-page")
+
+    view |> form(selector, page: %{name: "Better Title"}) |> render_change()
+    assert has_element?(view, "[data-testid='page-slug-preview']", "/wiki/better-title")
+    assert {:ok, nil} = Page.fetch_by_slug(scope, "better-title")
+
+    view |> form(selector, page: %{name: "Better Title"}) |> render_submit()
+    assert_redirect(view, ~p"/test-space/2/wiki/better-title")
+    assert {:ok, %Page{name: "Better Title"}} = Page.fetch_by_slug(scope, "better-title")
+  end
+
+  test "a wiki viewer without edit privileges cannot create a missing page", %{
+    conn: conn,
+    current_user: owner
+  } do
+    scope = create_scope("Test Space", owner)
+    user = create_user("Wiki Viewer")
+    {:ok, membership} = Membership.invite(scope, user.id)
+    viewer_scope = %{scope | user: user, membership: membership}
+    {:ok, _membership} = Membership.accept(viewer_scope, membership, user.display_name)
+
+    conn = conn |> recycle() |> log_in_user(user)
+    {:ok, view, _html} = live(conn, ~p"/test-space/2/wiki/new-page")
+
+    assert has_element?(view, "[data-testid='missing-page']", "don’t have permission")
+    refute has_element?(view, "[data-testid='page-creation-form']")
+
+    render_hook(view, "variant:creation:create", %{"page" => %{"name" => "New page"}})
+    assert {:ok, nil} = Page.fetch_by_slug(scope, "new-page")
+  end
 
   test "sorts member taggings on a topic and persists valid choices", %{
     conn: conn,

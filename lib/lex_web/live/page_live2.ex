@@ -52,9 +52,15 @@ defmodule LexWeb.PageLive2 do
 
     resource = socket.assigns.variant_data.resource
 
+    if is_nil(resource) and live_action == :revisions do
+      raise NotFound, resource: variant.resource(), primary_key: %{slug: slug}
+    end
+
+    page_path = if resource, do: Path.prototype(scope, resource), else: uri.path
+
     socket =
       socket
-      |> assign(:page_path, Path.prototype(scope, resource))
+      |> assign(:page_path, page_path)
       |> assign(:pending_page_path, nil)
 
     socket =
@@ -87,6 +93,10 @@ defmodule LexWeb.PageLive2 do
   end
 
   @impl true
+  def handle_event(event, _params, %{assigns: %{variant_data: %{resource: nil}}} = socket)
+      when event in ~w(editing:toggle info:open revisions:toggle revisions:start_restore revisions:save_restored),
+      do: {:noreply, socket}
+
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
     page = socket.assigns.page
     resource = socket.assigns.variant_data.resource
@@ -242,7 +252,7 @@ defmodule LexWeb.PageLive2 do
           </:crumb>
           <:title>{@title}</:title>
 
-          <:actions>
+          <:actions :if={@variant_data.resource}>
             <Layouts.action_button
               icon="hero-information-circle-micro"
               phx-click="info:open"
