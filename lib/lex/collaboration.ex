@@ -60,8 +60,7 @@ defmodule Lex.Collaboration do
 
   def save(scope, page, documents, restored_from_revision_id) when is_list(documents) do
     with {:ok, snapshots} <- snapshots(documents),
-         {:ok, _main_snapshot} <- main_snapshot(snapshots),
-         {:ok, prepared} <- prepare_documents(page, snapshots) do
+         {:ok, _main_snapshot} <- main_snapshot(snapshots) do
       rooms = Enum.map(snapshots, &"#{page.id}/#{&1.document_key}")
       contributions = Contributors.capture(rooms)
 
@@ -70,7 +69,8 @@ defmodule Lex.Collaboration do
         restored_from_revision_id: restored_from_revision_id
       }
 
-      with :ok <- scope |> Page.save(page, prepared, metadata) do
+      with {:ok, prepared} <- prepare_documents(page, snapshots),
+           :ok <- scope |> Page.save(page, prepared, metadata) do
         Contributors.acknowledge(contributions)
       end
     end
