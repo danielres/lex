@@ -122,7 +122,7 @@ defmodule LexWeb.PageLiveTest do
     |> element("[data-testid='page-info-toggle']")
     |> render_click()
 
-    refute has_element?(view, "[data-testid='rename-open']")
+    refute has_element?(view, "[data-testid='rename-start']")
 
     render_hook(view, "rename:change", %{
       "rename" => %{"name" => "Forbidden Rename"}
@@ -347,7 +347,7 @@ defmodule LexWeb.PageLiveTest do
       "documents" => [document_snapshot("main", "Home content")]
     })
 
-    assert_patch(view, ~p"/test-space/wiki/home")
+    refute_patched(view)
 
     render_click(view, "editing:done")
     refute_patched(view)
@@ -515,7 +515,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_click()
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='rename-open']")
+    assert has_element?(view, "[data-testid='rename-start']")
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
@@ -534,7 +534,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_keydown(%{"key" => "Escape"})
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='rename-open']")
+    assert has_element?(view, "[data-testid='rename-start']")
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
@@ -740,7 +740,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_click()
 
     view
-    |> element("[data-testid='rename-open']")
+    |> element("[data-testid='rename-start']")
     |> render_click()
   end
 

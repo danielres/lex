@@ -96,43 +96,6 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/home"
   end
 
-  # TODO: remove after prototype completion
-  def prototype(%Scope{} = scope, %Membership{} = member) do
-    ~p"/#{scope.space.slug}/2/members/#{member.slug}"
-  end
-
-  def prototype(%Scope{} = scope, %Page{} = page) do
-    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}"
-  end
-
-  def prototype(%Scope{} = scope, %Topic{} = topic) do
-    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}"
-  end
-
-  def prototype(%Scope{} = scope, %Membership{} = member, number) do
-    ~p"/#{scope.space.slug}/2/members/#{member.slug}/versions/#{number}"
-  end
-
-  def prototype(%Scope{} = scope, %Page{} = page, number) do
-    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}/versions/#{number}"
-  end
-
-  def prototype(%Scope{} = scope, %Topic{} = topic, number) do
-    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}/versions/#{number}"
-  end
-
-  def prototype_revisions(%Scope{} = scope, %Membership{} = member) do
-    ~p"/#{scope.space.slug}/2/members/#{member.slug}/versions"
-  end
-
-  def prototype_revisions(%Scope{} = scope, %Page{} = page) do
-    ~p"/#{scope.space.slug}/2/wiki/#{page.slug}/versions"
-  end
-
-  def prototype_revisions(%Scope{} = scope, %Topic{} = topic) do
-    ~p"/#{scope.space.slug}/2/topics/#{topic.slug}/versions"
-  end
-
   defp member(%Scope{} = scope, membership_slug) do
     ~p"/#{scope.space.slug}/members/#{membership_slug}"
   end

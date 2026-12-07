@@ -12,15 +12,31 @@ defmodule LexWeb.PageLive2.Member do
   alias LexWeb.PageLive2.Member.Taggings
   alias LexWeb.Router.Path
   alias Utils.Time
-  alias LexWeb.Components.Dropdown
 
   delegate(:tagging, Taggings, mount: false, info: false)
 
-  def after_load(socket), do: Taggings.after_load(socket)
+  def after_load(socket) do
+    socket
+    |> subscribe_to_profile()
+    |> Taggings.after_load()
+  end
 
   @impl true
   def handle_info(%Notification{resource: Topics.Tagging} = notification, socket),
     do: Taggings.handle_info(notification, socket)
+
+  def handle_info(
+        %Notification{resource: Membership, data: %Membership{id: id, status: status}},
+        %{assigns: %{variant_data: %{resource: %Membership{id: id}}, scope: scope}} = socket
+      )
+      when status != :active do
+    socket =
+      socket
+      |> Toast.put_toast(:error, "This profile is no longer accessible")
+      |> push_navigate(to: Path.members(scope))
+
+    {:noreply, socket}
+  end
 
   def handle_info(%Notification{}, socket), do: {:noreply, socket}
 
@@ -40,6 +56,9 @@ defmodule LexWeb.PageLive2.Member do
          active_section: "members",
          variant_data: %{resource: member, tagging: tagging}
        }}
+    else
+      {:ok, nil} -> {:redirect, Path.to(scope.space), "Member not found"}
+      {:error, _error} = error -> error
     end
   end
 
@@ -55,7 +74,7 @@ defmodule LexWeb.PageLive2.Member do
 
   def info(assigns) do
     ~H"""
-    <div>Member for: {Time.relative(@resource.inserted_at)}</div>
+    <div data-testid="member-info">Member for: {Time.relative(@resource.inserted_at)}</div>
     """
   end
 
@@ -108,6 +127,26 @@ defmodule LexWeb.PageLive2.Member do
       </div>
     </div>
     """
+  end
+
+  defp subscribe_to_profile(socket) do
+    scope = socket.assigns.scope
+    member = socket.assigns.variant_data.resource
+    previous = socket.assigns[:profile_subscription]
+
+    if connected?(socket) && member.user_id != previous do
+      if previous,
+        do: Phoenix.PubSub.unsubscribe(Lex.PubSub, "membership:#{scope.space.id}:#{previous}")
+
+      if member.user_id != scope.user.id do
+        :ok = Membership.subscribe(scope, member.user_id)
+        assign(socket, :profile_subscription, member.user_id)
+      else
+        assign(socket, :profile_subscription, nil)
+      end
+    else
+      socket
+    end
   end
 
   defp taggings(assigns) do

@@ -26,7 +26,7 @@ defmodule LexWeb.PageLive2Test do
     viewer_scope = %{scope | user: viewer, membership: membership}
     {:ok, _membership} = Membership.accept(viewer_scope, membership, viewer.display_name)
 
-    path = ~p"/test-space/2/wiki/home"
+    path = ~p"/test-space/wiki/home"
     {:ok, editor, _html} = live(conn, path)
     viewer_conn = conn |> recycle() |> log_in_user(viewer)
     {:ok, reader, _html} = live(viewer_conn, path)
@@ -91,7 +91,7 @@ defmodule LexWeb.PageLive2Test do
     current_user: user
   } do
     scope = create_scope("Test Space", user)
-    {:ok, view, _html} = live(conn, ~p"/test-space/2/wiki/new-page")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
     selector = "[data-testid='page-creation-form']"
 
     assert has_element?(view, selector)
@@ -108,7 +108,7 @@ defmodule LexWeb.PageLive2Test do
     assert {:ok, nil} = Page.fetch_by_slug(scope, "better-title")
 
     view |> form(selector, page: %{name: "Better Title"}) |> render_submit()
-    assert_redirect(view, ~p"/test-space/2/wiki/better-title")
+    assert_redirect(view, ~p"/test-space/wiki/better-title")
     assert {:ok, %Page{name: "Better Title"}} = Page.fetch_by_slug(scope, "better-title")
   end
 
@@ -123,7 +123,7 @@ defmodule LexWeb.PageLive2Test do
     {:ok, _membership} = Membership.accept(viewer_scope, membership, user.display_name)
 
     conn = conn |> recycle() |> log_in_user(user)
-    {:ok, view, _html} = live(conn, ~p"/test-space/2/wiki/new-page")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 
     assert has_element?(view, "[data-testid='missing-page']", "don’t have permission")
     refute has_element?(view, "[data-testid='page-creation-form']")
@@ -162,7 +162,7 @@ defmodule LexWeb.PageLive2Test do
                )
     end
 
-    {:ok, view, html} = live(conn, ~p"/test-space/2/topics/gardening")
+    {:ok, view, html} = live(conn, ~p"/test-space/topics/gardening")
     assert html =~ ~s(phx-click="variant:tagging:sort")
 
     assert_order = fn html, names ->
@@ -201,12 +201,12 @@ defmodule LexWeb.PageLive2Test do
       |> Ash.Changeset.for_create(:create, %{name: "Gardening"}, scope: scope)
       |> Ash.create!()
 
-    path = ~p"/test-space/2/members/#{scope.membership.slug}"
+    path = ~p"/test-space/members/#{scope.membership.slug}"
     {:ok, first, _html} = live(conn, path)
     second_conn = conn |> recycle() |> log_in_user(user)
     {:ok, second, _html} = live(second_conn, path)
     topic_conn = conn |> recycle() |> log_in_user(user)
-    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/2/topics/gardening")
+    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/topics/gardening")
 
     first |> element("[data-testid='assessment-start']") |> render_click()
     first |> element("[data-testid='assessment-cancel']") |> render_click()
@@ -257,12 +257,12 @@ defmodule LexWeb.PageLive2Test do
       |> Ash.Changeset.for_create(:create, %{name: "Gardening"}, scope: scope)
       |> Ash.create!()
 
-    path = ~p"/test-space/2/members/#{scope.membership.slug}"
+    path = ~p"/test-space/members/#{scope.membership.slug}"
     {:ok, profile, _html} = live(conn, path)
     author_conn = conn |> recycle() |> log_in_user(author)
     {:ok, visitor, _html} = live(author_conn, path)
     topic_conn = conn |> recycle() |> log_in_user(user)
-    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/2/topics/gardening")
+    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/topics/gardening")
 
     visitor |> element("[data-testid='endorsement-start']") |> render_click()
     selector = "[data-testid='profile-tagging-form']"
@@ -306,9 +306,9 @@ defmodule LexWeb.PageLive2Test do
     |> Ash.Changeset.for_create(:create, %{name: "Summer Plans"}, scope: scope)
     |> Ash.create!()
 
-    {:ok, first, _html} = live(conn, ~p"/test-space/2/topics/summer-plans")
+    {:ok, first, _html} = live(conn, ~p"/test-space/topics/summer-plans")
     second_conn = conn |> recycle() |> log_in_user(user)
-    {:ok, second, _html} = live(second_conn, ~p"/test-space/2/topics/summer-plans/versions")
+    {:ok, second, _html} = live(second_conn, ~p"/test-space/topics/summer-plans/versions")
 
     render_click(first, "info:open")
     first |> element("[data-testid='rename-start']") |> render_click()
@@ -317,8 +317,8 @@ defmodule LexWeb.PageLive2Test do
     |> form("[data-testid='rename-form']", rename: %{name: "Winter Plans"})
     |> render_submit()
 
-    assert_patch(first, ~p"/test-space/2/topics/winter-plans")
-    assert_patch(second, ~p"/test-space/2/topics/winter-plans/versions")
+    assert_patch(first, ~p"/test-space/topics/winter-plans")
+    assert_patch(second, ~p"/test-space/topics/winter-plans/versions")
     assert has_element?(second, "h2", "Winter Plans")
   end
 end

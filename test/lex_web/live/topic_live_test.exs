@@ -144,12 +144,12 @@ defmodule LexWeb.TopicLiveTest do
     |> render_keydown(%{"key" => "Escape"})
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='rename-open']")
+    assert has_element?(view, "[data-testid='rename-start']")
   end
 
   defp open_rename(view) do
-    view |> element("[data-testid='topic-info-toggle']") |> render_click()
-    view |> element("[data-testid='rename-open']") |> render_click()
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
+    view |> element("[data-testid='rename-start']") |> render_click()
     view
   end
 end

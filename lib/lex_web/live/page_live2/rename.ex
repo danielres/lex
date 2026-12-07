@@ -4,7 +4,7 @@ defmodule LexWeb.PageLive2.Rename do
 
   Variants compose `render/1` into their info panels. The shared lifecycle
   expects `:rename` and `:destroy` actions, a name, a slug, and routes through
-  `Path.prototype/2` and `Path.index/2`.
+  `Path.to/2` and `Path.index/2`.
   """
 
   use LexWeb, :live_view
@@ -130,7 +130,7 @@ defmodule LexWeb.PageLive2.Rename do
 
   @impl true
   def render(assigns) do
-    assigns = assigns |> assign(path: Path.prototype(assigns.scope, assigns.resource))
+    assigns = assigns |> assign(path: Path.to(assigns.scope, assigns.resource))
 
     ~H"""
     <%= if @form do %>
@@ -237,7 +237,7 @@ defmodule LexWeb.PageLive2.Rename do
     live_action = socket.assigns.live_action
     page_path = socket.assigns.page_path
     scope = socket.assigns.scope
-    path = Path.prototype(scope, resource)
+    path = Path.to(scope, resource)
 
     cond do
       live_action == :editing ->
@@ -251,8 +251,8 @@ defmodule LexWeb.PageLive2.Rename do
 
         path =
           if number,
-            do: Path.prototype(scope, resource, number),
-            else: Path.prototype_revisions(scope, resource)
+            do: Path.to(scope, resource, number),
+            else: Path.revisions(scope, resource)
 
         push_patch(socket, to: path, replace: true)
 

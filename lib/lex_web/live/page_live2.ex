@@ -1,10 +1,11 @@
 defmodule LexWeb.PageLive2 do
-  @moduledoc "Prototype for a shared wiki, topic, and member page."
+  @moduledoc "Shared LiveView for wiki, topic, and member detail pages."
 
   use LexWeb, :live_view
   use LiveDelegate
 
   alias Ash.Error.Query.NotFound
+  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
@@ -42,35 +43,50 @@ defmodule LexWeb.PageLive2 do
   def handle_params(%{"slug" => slug} = params, uri, socket) do
     uri = URI.parse(uri)
     %{variant: variant} = Phoenix.Router.route_info(socket.router, "GET", uri.path, uri.host)
-    live_action = socket.assigns.live_action
-    scope = socket.assigns.scope
-    revision_number = params["revision_number"]
 
-    socket =
+    with :canonical <- canonicalize(variant, socket, slug, params["revision_number"]) do
+      load_page(socket, variant, slug, uri.path, params["revision_number"])
+    end
+  end
+
+  defp canonicalize(Wiki, socket, slug, revision),
+    do: Wiki.canonicalize(socket, slug, revision)
+
+  defp canonicalize(_variant, _socket, _slug, _revision), do: :canonical
+
+  defp load_page(socket, variant, slug, path, revision_number) do
+    result =
       case socket.assigns do
-        %{variant: ^variant, variant_data: %{resource: %{slug: ^slug}}} -> socket
-        _ -> socket |> load_variant(variant, slug)
+        %{variant: ^variant, variant_data: %{resource: %{slug: ^slug}}} -> {:ok, socket}
+        _ -> load_variant(socket, variant, slug)
       end
 
+    case result do
+      {:ok, socket} ->
+        {:noreply, prepare_page(socket, slug, path, revision_number)}
+
+      {:redirect, path, message} ->
+        {:noreply, socket |> Toast.put_toast(:error, message) |> push_navigate(to: path)}
+    end
+  end
+
+  defp prepare_page(socket, slug, path, revision_number) do
+    live_action = socket.assigns.live_action
+    scope = socket.assigns.scope
     resource = socket.assigns.variant_data.resource
 
     if is_nil(resource) and live_action == :revisions do
-      raise NotFound, resource: variant.resource(), primary_key: %{slug: slug}
+      raise NotFound, resource: socket.assigns.variant.resource(), primary_key: %{slug: slug}
     end
 
-    page_path = if resource, do: Path.prototype(scope, resource), else: uri.path
+    page_path = if resource, do: Path.to(scope, resource), else: path
 
     socket =
       socket
       |> assign(:page_path, page_path)
       |> assign(:pending_page_path, nil)
 
-    socket =
-      if live_action == :revisions,
-        do: socket |> Revisions.reload(revision_number),
-        else: socket
-
-    {:noreply, socket}
+    if live_action == :revisions, do: Revisions.reload(socket, revision_number), else: socket
   end
 
   defp load_variant(socket, variant, slug) do
@@ -79,12 +95,19 @@ defmodule LexWeb.PageLive2 do
 
     case scope |> variant.load(slug, local_settings) do
       {:ok, %{} = data} ->
-        socket
-        |> assign(data)
-        |> Rename.reset()
-        |> variant.after_load()
-        |> assign(:variant, variant)
-        |> PageRepository.reload()
+        socket =
+          socket
+          |> assign(data)
+          |> Rename.reset()
+          |> assign(:info_author, nil)
+          |> variant.after_load()
+          |> assign(:variant, variant)
+          |> PageRepository.reload()
+
+        {:ok, socket}
+
+      {:redirect, _path, _message} = redirect ->
+        redirect
 
       {:ok, nil} ->
         raise NotFound, resource: variant.resource(), primary_key: %{slug: slug}
@@ -100,16 +123,8 @@ defmodule LexWeb.PageLive2 do
       do: {:noreply, socket}
 
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
-    page = socket.assigns.page
     resource = socket.assigns.variant_data.resource
-
-    socket =
-      socket
-      |> PageEditor.start_editing(fn scope ->
-        if scope |> Page.Host.can_edit_page?(resource),
-          do: {:ok, page},
-          else: {:error, :editing_not_permitted}
-      end)
+    socket = PageEditor.start_editing(socket, &Page.Host.prepare_page(&1, resource))
 
     {:noreply, socket}
   end
@@ -123,7 +138,7 @@ defmodule LexWeb.PageLive2 do
   end
 
   def handle_event("info:open", _params, socket) do
-    socket = socket |> PageEditor.transition(&assign(&1, :live_action, :info))
+    socket = PageEditor.transition(socket, &open_info/1)
 
     {:noreply, socket}
   end
@@ -137,7 +152,7 @@ defmodule LexWeb.PageLive2 do
   def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
     scope = socket.assigns.scope
     resource = socket.assigns.variant_data.resource
-    path = Path.prototype_revisions(scope, resource)
+    path = Path.revisions(scope, resource)
     socket = socket |> push_patch(to: path)
 
     {:noreply, socket}
@@ -252,6 +267,7 @@ defmodule LexWeb.PageLive2 do
 
           <:actions :if={@variant_data.resource}>
             <Layouts.action_button
+              data-testid="page-info-toggle"
               icon="hero-information-circle-micro"
               phx-click="info:open"
               title="Info"
@@ -265,6 +281,7 @@ defmodule LexWeb.PageLive2 do
             <div :if={@info?} class="pt-2">
               <.variant_info
                 module={@variant}
+                author={@info_author}
                 form={@info_form}
                 resource={@variant_data.resource}
                 scope={@scope}
@@ -274,7 +291,7 @@ defmodule LexWeb.PageLive2 do
             <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
-              revision_path={&Path.prototype(@scope, @variant_data.resource, &1)}
+              revision_path={&Path.to(@scope, @variant_data.resource, &1)}
               revisions={@revisions}
               scope={@scope}
             />
@@ -308,6 +325,18 @@ defmodule LexWeb.PageLive2 do
     """
   end
 
+  defp open_info(socket) do
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+
+    author =
+      if author_id = Map.get(resource, :author_id) do
+        Membership.find_active_by_user!(scope, author_id)
+      end
+
+    assign(socket, info_author: author, live_action: :info)
+  end
+
   defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
 
   defp finish_editing(socket) do
@@ -333,6 +362,7 @@ defmodule LexWeb.PageLive2 do
   end
 
   attr :module, :atom, required: true
+  attr :author, Membership, default: nil
   attr :form, Phoenix.HTML.Form, default: nil
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true

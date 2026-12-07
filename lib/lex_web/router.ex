@@ -50,43 +50,34 @@ defmodule LexWeb.Router do
         live "/help", HelpLive
         live "/admin", AdminLive
         live "/members", MembersLive
-        live "/members/:member_slug", MemberLive, :show
-        live "/members/:member_slug/versions", MemberLive, :revisions
-        live "/members/:member_slug/versions/:revision_number", MemberLive, :revisions
-        live "/members/former/:number", FormerMemberLive
         live "/topics", TopicsLive
-        live "/topics/:topic_slug", TopicLive, :show
-        live "/topics/:topic_slug/versions", TopicLive, :revisions
-        live "/topics/:topic_slug/versions/:revision_number", TopicLive, :revisions
         live "/wiki", WikiLive
-        live "/wiki/:page_slug", PageLive, :show
-        live "/wiki/:page_slug/versions", PageLive, :revisions
-        live "/wiki/:page_slug/versions/:revision_number", PageLive, :revisions
 
-        # TODO: remove after prototype completion
-        live "/2/wiki/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Wiki}
+        live "/wiki/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Wiki}
 
-        live "/2/wiki/:slug/versions", PageLive2, :revisions,
+        live "/wiki/:slug/versions", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Wiki}
 
-        live "/2/wiki/:slug/versions/:revision_number", PageLive2, :revisions,
+        live "/wiki/:slug/versions/:revision_number", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Wiki}
 
-        live "/2/topics/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Topic}
+        live "/topics/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Topic}
 
-        live "/2/topics/:slug/versions", PageLive2, :revisions,
+        live "/topics/:slug/versions", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Topic}
 
-        live "/2/topics/:slug/versions/:revision_number", PageLive2, :revisions,
+        live "/topics/:slug/versions/:revision_number", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Topic}
 
-        live "/2/members/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Member}
+        live "/members/:slug", PageLive2, :show, metadata: %{variant: LexWeb.PageLive2.Member}
 
-        live "/2/members/:slug/versions", PageLive2, :revisions,
+        live "/members/:slug/versions", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Member}
 
-        live "/2/members/:slug/versions/:revision_number", PageLive2, :revisions,
+        live "/members/:slug/versions/:revision_number", PageLive2, :revisions,
           metadata: %{variant: LexWeb.PageLive2.Member}
+
+        live "/members/former/:number", FormerMemberLive
       end
     end
   end

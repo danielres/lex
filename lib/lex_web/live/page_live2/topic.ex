@@ -8,13 +8,13 @@ defmodule LexWeb.PageLive2.Topic do
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias LexWeb.Components.ResourceInfo
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
   alias LexWeb.Live.Tagging.TopicTaggings
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive.Graph
-  alias Utils.Time
 
   def after_load(socket) do
     if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
@@ -44,6 +44,9 @@ defmodule LexWeb.PageLive2.Topic do
          active_section: "topics",
          variant_data: %{resource: topic, sorting: sorting}
        }}
+    else
+      {:ok, nil} -> {:redirect, Path.to(scope.space), "Topic not found"}
+      {:error, _error} = error -> error
     end
   end
 
@@ -85,13 +88,20 @@ defmodule LexWeb.PageLive2.Topic do
   end
 
   attr :form, Phoenix.HTML.Form, default: nil
+  attr :author, :map, default: nil
   attr :resource, Topic, required: true
   attr :scope, Lex.Scope, required: true
 
   def info(assigns) do
     ~H"""
     <Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
-    <p>Created {Time.relative(@resource.inserted_at)}</p>
+    <ResourceInfo.created_by
+      :if={!@form}
+      author={@author}
+      data-testid="topic-author"
+      inserted_at={@resource.inserted_at}
+      scope={@scope}
+    />
     """
   end
 

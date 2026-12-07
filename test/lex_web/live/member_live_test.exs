@@ -45,7 +45,7 @@ defmodule LexWeb.MemberLiveTest do
 
     refute has_element?(view, "[data-testid='member-info']")
 
-    view |> element("[data-testid='member-info-toggle']") |> render_click()
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
 
     assert has_element?(view, "[data-testid='member-info']", "Member for:")
 
