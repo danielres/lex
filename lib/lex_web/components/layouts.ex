@@ -149,6 +149,7 @@ defmodule LexWeb.Layouts do
               <%= if @done_event do %>
                 <Shortcut.render key="x" direction="left">
                   <.action_button
+                    class="bg-info/50 hover:bg-info transition"
                     data-testid="page-done"
                     icon="hero-x-mark-micro"
                     phx-click={@done_event}
