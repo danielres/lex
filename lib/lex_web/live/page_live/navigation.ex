@@ -10,7 +10,7 @@ defmodule LexWeb.PageLive.Navigation do
   alias LexWeb.PageLive.Creation
   alias LexWeb.Live.Rename
   alias LexWeb.Live.Revisions
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
   alias LexWeb.Router.Path
   alias Utils.Slugify
 

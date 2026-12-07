@@ -11,7 +11,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.PageLive.Creation
   alias LexWeb.PageLive.Info
   alias LexWeb.PageLive.Navigation
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.UI
 

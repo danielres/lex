@@ -11,7 +11,7 @@ defmodule LexWeb.TopicLive do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Rename
   alias LexWeb.Live.Revisions
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.TopicLive.Info
   alias LexWeb.TopicLive.Taggings

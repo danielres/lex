@@ -10,7 +10,7 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Revisions
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias LexWeb.UI

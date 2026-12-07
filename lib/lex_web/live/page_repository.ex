@@ -1,4 +1,4 @@
-defmodule LexWeb.PageLive.PageRepository do
+defmodule LexWeb.Live.PageRepository do
   use LexWeb, :live_view
   use LiveDelegate, path: [:page_repository]
 

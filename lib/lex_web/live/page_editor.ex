@@ -3,7 +3,7 @@ defmodule LexWeb.Live.PageEditor do
 
   alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.Live.Revisions
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
 
   alias Ash.Notifier.Notification
   alias Lex.Wiki.Page

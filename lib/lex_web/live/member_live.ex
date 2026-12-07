@@ -12,7 +12,7 @@ defmodule LexWeb.MemberLive do
   alias LexWeb.Live.Revisions
   alias LexWeb.MemberLive.Info
   alias LexWeb.MemberLive.Taggings
-  alias LexWeb.PageLive.PageRepository
+  alias LexWeb.Live.PageRepository
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
