@@ -70,7 +70,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         {:ok, topics} ->
           tagged_topics = tagged_topic_ids(data.taggings.list, scope.membership.id)
           topics = Enum.reject(topics, &MapSet.member?(tagged_topics, &1.id))
-          form = Tagging.MemberForm.build(topics, own_profile?(scope, data.resource))
+          form = Tagging.ProfileForm.build(topics, own_profile?(scope, data.resource))
           socket |> delegate_assign(:form, form)
 
         {:error, _error} ->
@@ -89,8 +89,8 @@ defmodule LexWeb.PageLive.Member.Taggings do
            true <- Ash.can?({tagging, :update}, scope) do
         form =
           [tagging.topic]
-          |> Tagging.MemberForm.build(own_profile?(scope, data.resource))
-          |> Tagging.MemberForm.with_params(tagging)
+          |> Tagging.ProfileForm.build(own_profile?(scope, data.resource))
+          |> Tagging.ProfileForm.with_params(tagging)
           |> Map.put(:tagging_id, tagging.id)
 
         socket |> delegate_assign(:form, form)
@@ -106,7 +106,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         %{"tagging" => params},
         %{assigns: %{variant_data: %{taggings: %{form: %{} = form}}}} = socket
       ) do
-    socket = socket |> delegate_assign(:form, Tagging.MemberForm.with_params(form, params))
+    socket = socket |> delegate_assign(:form, Tagging.ProfileForm.with_params(form, params))
 
     {:noreply, socket}
   end
@@ -220,7 +220,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
       </div>
 
       <div id="taggings-form" phx-hook="AutoAnimate">
-        <Tagging.MemberForm.render
+        <Tagging.ProfileForm.render
           :if={@form}
           event_prefix={event("")}
           form={@form}

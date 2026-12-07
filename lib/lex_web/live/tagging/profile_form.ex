@@ -1,4 +1,4 @@
-defmodule LexWeb.Live.Tagging.MemberForm do
+defmodule LexWeb.Live.Tagging.ProfileForm do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
