@@ -500,6 +500,22 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-pages*='Summer Activities']")
   end
 
+  test "Done closes the rename dialog and discards the draft", %{conn: conn, scope: scope} do
+    page = Page.ensure!(scope, "Summer Activities")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+
+    view
+    |> open_rename()
+    |> form("[data-testid='rename-form']", rename: %{name: "Unsaved Title"})
+    |> render_change()
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    refute has_element?(view, "[data-testid='rename-form']")
+    assert has_element?(view, "[data-testid='page-info-toggle']")
+    assert Page.get!(page.id, scope: scope).name == "Summer Activities"
+  end
+
   test "cancels an unsaved page title", %{conn: conn, scope: scope} do
     page = scope |> Page.ensure!("Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")

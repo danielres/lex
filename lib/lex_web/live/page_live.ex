@@ -240,7 +240,7 @@ defmodule LexWeb.PageLive do
     done_event =
       case live_action do
         :show -> nil
-        action when action in [:info, :editing, :revisions] -> "#{action}:done"
+        action when action in [:info, :editing, :rename, :revisions] -> "#{action}:done"
         action -> "variant:#{action}:done"
       end
 
