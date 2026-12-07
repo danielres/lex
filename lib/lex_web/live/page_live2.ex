@@ -273,7 +273,7 @@ defmodule LexWeb.PageLive2 do
           </:actions>
 
           <:dialog>
-            <div :if={@info?} class="pt-4">
+            <div :if={@info?} class="pt-2">
               <.variant_component
                 module={@variant}
                 function={:info}
