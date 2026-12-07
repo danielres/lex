@@ -197,7 +197,6 @@ defmodule LexWeb.PageLive.Member.Taggings do
     <section class="space-y-2">
       <div class="flex justify-end gap-1">
         <Tagging.Components.sort_controls_dropdown
-          event={event("sort")}
           sorting={@sorting}
           taggings={@profile_taggings.groups}
         />

@@ -163,7 +163,7 @@ defmodule LexWeb.PageLiveTest do
     end
 
     {:ok, view, html} = live(conn, ~p"/test-space/topics/gardening")
-    assert html =~ ~s(phx-click="variant:tagging:sort")
+    assert html =~ ~s(phx-click="variant:taggings:sort")
 
     assert_order = fn html, names ->
       positions =
@@ -180,7 +180,7 @@ defmodule LexWeb.PageLiveTest do
     user_id = user.id
 
     for {direction, expected} <- [{"asc", names}, {"desc", Enum.reverse(names)}] do
-      html = render_click(view, "variant:tagging:sort", %{"by" => "alpha"})
+      html = render_click(view, "variant:taggings:sort", %{"by" => "alpha"})
       assert_order.(html, expected)
 
       assert_push_event(view, "local-settings-changed", %{
@@ -188,7 +188,7 @@ defmodule LexWeb.PageLiveTest do
       })
     end
 
-    html = render_click(view, "variant:tagging:sort", %{"by" => "invalid"})
+    html = render_click(view, "variant:taggings:sort", %{"by" => "invalid"})
     assert_order.(html, Enum.reverse(names))
     refute_push_event(view, "local-settings-changed", %{})
   end

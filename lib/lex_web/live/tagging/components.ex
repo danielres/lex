@@ -146,7 +146,6 @@ defmodule LexWeb.Live.Tagging.Components do
   end
 
   attr :alpha_label, :string, default: "Topic name"
-  attr :event, :string, default: "variant:tagging:sort"
   attr :id, :string, default: "taggings-sort-controls"
   attr :sorting, :map, required: true
   attr :taggings, :list, required: true
@@ -166,7 +165,7 @@ defmodule LexWeb.Live.Tagging.Components do
           <.sort_controls
             :if={@taggings != []}
             alpha_label={@alpha_label}
-            event={@event}
+            event="variant:taggings:sort"
             sorting={@sorting}
           />
         </Dropdown.wrapper>
