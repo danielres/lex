@@ -6,7 +6,7 @@ defmodule Lex.Accounts.Privilege do
       edit_topics: "Topics: edit any description",
       edit_pages: "Wiki: create / edit any page",
       manage_members: "Members: invite / disable",
-      manage_privileges: "Members: delegate own privileges",
+      manage_privileges: "Members: manage others’ privileges, including ones you don’t hold",
       manage_space: "Space: change settings",
       view_pending_memberships: "Members: view invited",
       view_disabled_memberships: "Members: view suspended"
