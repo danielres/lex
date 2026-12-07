@@ -100,12 +100,9 @@ defmodule Lex.Wiki.Page do
     end
 
     policy action([:rename, :destroy]) do
-      forbid_if expr(not is_nil(topic_id) or not is_nil(membership_id))
-      authorize_if {HasPrivilege, privilege: :edit_pages}
-    end
-
-    policy action(:destroy) do
       forbid_if expr(slug == "home")
+      # Only allow direct deletion of standalone wiki pages (not attached to topic/membership)
+      forbid_if expr(not is_nil(topic_id) or not is_nil(membership_id))
       authorize_if {HasPrivilege, privilege: :edit_pages}
     end
   end

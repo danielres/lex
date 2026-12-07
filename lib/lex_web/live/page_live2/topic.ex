@@ -1,6 +1,5 @@
 defmodule LexWeb.PageLive2.Topic do
   use LexWeb, :live_view
-  use LiveDelegate
 
   require Ash.Query
 
@@ -11,14 +10,11 @@ defmodule LexWeb.PageLive2.Topic do
   alias Lex.Wiki.Page
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
-  alias LexWeb.PageLive2
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias LexWeb.TopicLive.Taggings
   alias LexWeb.TopicsLive.Graph
   alias Utils.Time
-
-  delegate(:rename, Rename, mount: false, info: false)
 
   def after_load(socket) do
     if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
@@ -26,9 +22,7 @@ defmodule LexWeb.PageLive2.Topic do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
     end
 
-    socket
-    |> reload_graph()
-    |> Rename.reset()
+    reload_graph(socket)
   end
 
   def resource, do: Topic
@@ -67,56 +61,12 @@ defmodule LexWeb.PageLive2.Topic do
     end
   end
 
-  def handle_event("rename:start", _params, %{assigns: %{live_action: :info}} = socket) do
-    scope = socket.assigns.scope
-    topic = socket.assigns.variant_data.resource
-    socket = if Ash.can?({topic, :rename}, scope), do: socket |> Rename.start(topic), else: socket
-
-    {:noreply, socket}
-  end
-
-  def handle_event("rename:delete", _params, %{assigns: %{live_action: :rename}} = socket) do
-    scope = socket.assigns.scope
-    topic = socket.assigns.variant_data.resource
-
-    {:noreply, LexWeb.Live.Rename.delete(socket, topic, "topic", Path.topics(scope))}
-  end
-
   @impl true
-  def handle_info(
-        %{resource: Topic, action: %{name: :destroy}, data: %Topic{id: id, name: name}},
-        %{assigns: %{variant_data: %{resource: %Topic{id: id}}, scope: scope}} = socket
-      ) do
-    socket =
-      socket
-      |> Toast.put_toast(:info, "Topic #{name} was deleted")
-      |> push_navigate(to: Path.topics(scope), replace: true)
+  def handle_info(%{resource: resource, action: %{name: action}}, socket)
+      when resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy],
+      do: {:noreply, reload_graph(socket)}
 
-    {:noreply, socket}
-  end
-
-  def handle_info(%{resource: resource, action: %{name: action}} = notification, socket) do
-    data = socket.assigns.variant_data
-    previous = data.resource
-
-    socket =
-      socket
-      |> Rename.refresh(previous, notification, fn socket, topic ->
-        socket
-        |> assign(:variant_data, %{data | resource: topic})
-        |> assign(:title, topic.name)
-        |> PageLive2.sync_path(topic)
-      end)
-
-    socket =
-      if resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy] do
-        reload_graph(socket)
-      else
-        socket
-      end
-
-    {:noreply, socket}
-  end
+  def handle_info(_notification, socket), do: {:noreply, socket}
 
   attr :scope, Lex.Scope, required: true
 
@@ -126,21 +76,14 @@ defmodule LexWeb.PageLive2.Topic do
     """
   end
 
+  attr :form, Phoenix.HTML.Form, default: nil
   attr :resource, Topic, required: true
   attr :scope, Lex.Scope, required: true
-  attr :form, Phoenix.HTML.Form, default: nil
 
   def info(assigns) do
     ~H"""
-    <Rename.render
-      can_rename?={Ash.can?({@resource, :rename}, @scope)}
-      deletable?={Ash.can?({@resource, :destroy}, @scope)}
-      form={@form}
-      label="Topic name"
-      path={Path.prototype(@scope, @resource)}
-    >
-      <p>Created {Time.relative(@resource.inserted_at)}</p>
-    </Rename.render>
+    <Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
+    <p>Created {Time.relative(@resource.inserted_at)}</p>
     """
   end
 

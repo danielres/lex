@@ -11,11 +11,13 @@ defmodule LexWeb.PageLive2 do
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Revisions
   alias LexWeb.PageLive.PageRepository
+  alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:editing, PageEditor.Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
+  delegate(:rename, Rename, mount: false, info: false)
   delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
 
@@ -28,39 +30,10 @@ defmodule LexWeb.PageLive2 do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> assign(:info_form, nil)
+      |> Rename.reset()
       |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
-  end
-
-  def sync_path(socket, resource) do
-    live_action = socket.assigns.live_action
-    page_path = socket.assigns.page_path
-    scope = socket.assigns.scope
-
-    path = scope |> Path.prototype(resource)
-
-    cond do
-      live_action == :editing ->
-        assign(socket, :pending_page_path, path)
-
-      path == page_path ->
-        socket
-
-      live_action == :revisions ->
-        number = socket.assigns.revisions.requested_number
-
-        path =
-          if number,
-            do: Path.prototype(scope, resource, number),
-            else: Path.prototype_revisions(scope, resource)
-
-        socket |> push_patch(to: path, replace: true)
-
-      true ->
-        socket |> push_patch(to: path, replace: true)
-    end
   end
 
   @impl true
@@ -100,6 +73,7 @@ defmodule LexWeb.PageLive2 do
       {:ok, %{} = data} ->
         socket
         |> assign(data)
+        |> Rename.reset()
         |> variant.after_load()
         |> assign(:variant, variant)
         |> PageRepository.reload()
@@ -199,12 +173,19 @@ defmodule LexWeb.PageLive2 do
   @impl true
   def handle_info(%Ash.Notifier.Notification{} = notification, socket) do
     variant = socket.assigns.variant
-    socket = socket |> PageEditor.handle_notification(notification)
 
-    if function_exported?(variant, :handle_info, 2) do
-      variant.handle_info(notification, socket)
-    else
-      {:noreply, socket}
+    case Rename.handle_notification(socket, notification) do
+      {:noreply, socket} ->
+        {:noreply, socket}
+
+      {:continue, socket} ->
+        socket = PageEditor.handle_notification(socket, notification)
+
+        if function_exported?(variant, :handle_info, 2) do
+          variant.handle_info(notification, socket)
+        else
+          {:noreply, socket}
+        end
     end
   end
 

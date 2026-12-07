@@ -44,6 +44,9 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{number}"
   end
 
+  def index(%Scope{} = scope, %Topic{}), do: topics(scope)
+  def index(%Scope{} = scope, %Page{}), do: wiki(scope)
+
   def spaces, do: ~p"/"
   def sign_in, do: ~p"/sign-in"
   def dev_sign_in, do: ~p"/dev/auth/sign-in"
