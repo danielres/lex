@@ -6,12 +6,17 @@ defmodule LexWeb.PageLive.Member.Taggings do
   alias Lex.Accounts.Membership
   alias Lex.Topics
   alias LexWeb.Layouts
-  alias LexWeb.Live.Tagging
+  alias LexWeb.Live.Tagging.Components
+  alias LexWeb.Live.Tagging.ProfileForm
+  alias LexWeb.Live.Tagging.ProfileTaggings
+  alias LexWeb.Live.Tagging.Sorting
 
   def after_load(socket) do
     scope = socket.assigns.scope
-    sorting = Tagging.Sorting.load(scope, socket.assigns.local_settings, :member_taggings)
-    socket = subscribe_to_taggings(socket)
+    local_settings = socket.assigns.local_settings
+
+    sorting = scope |> Sorting.load(local_settings, :member_taggings)
+    socket = socket |> subscribe_to_taggings()
 
     case reload(socket, sorting) do
       {:ok, socket} -> socket
@@ -23,24 +28,22 @@ defmodule LexWeb.PageLive.Member.Taggings do
   def handle_event("sort", %{"by" => by}, socket) do
     current_sorting = socket.assigns.variant_data.taggings.sorting
 
-    with {:ok, sorting} <- Tagging.Sorting.change(current_sorting, by),
+    with {:ok, sorting} <- Sorting.change(current_sorting, by),
          {:ok, updated} <- reload(socket, sorting) do
-      {:noreply, Tagging.Sorting.persist(updated, :member_taggings, sorting)}
+      {:noreply, Sorting.persist(updated, :member_taggings, sorting)}
     else
       _error -> {:noreply, socket}
     end
   end
 
-  def handle_event("start", _params, socket) do
+  def handle_event("start_tagging", _params, socket) do
     scope = socket.assigns.scope
     data = socket.assigns.variant_data
 
     socket =
-      case Ash.read(Topics.Topic, scope: scope) do
+      case available_topics(scope, data.taggings.list) do
         {:ok, topics} ->
-          tagged_topics = tagged_topic_ids(data.taggings.list, scope.membership.id)
-          topics = Enum.reject(topics, &MapSet.member?(tagged_topics, &1.id))
-          form = Tagging.ProfileForm.build(topics, own_profile?(scope, data.resource))
+          form = ProfileForm.build(topics, own_profile?(scope, data.resource))
           socket |> delegate_assign(:form, form)
 
         {:error, _error} ->
@@ -59,8 +62,8 @@ defmodule LexWeb.PageLive.Member.Taggings do
            true <- Ash.can?({tagging, :update}, scope) do
         form =
           [tagging.topic]
-          |> Tagging.ProfileForm.build(own_profile?(scope, data.resource))
-          |> Tagging.ProfileForm.with_params(tagging)
+          |> ProfileForm.build(own_profile?(scope, data.resource))
+          |> ProfileForm.with_params(tagging)
           |> Map.put(:tagging_id, tagging.id)
 
         socket |> delegate_assign(:form, form)
@@ -76,7 +79,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         %{"tagging" => params},
         %{assigns: %{variant_data: %{taggings: %{form: %{} = form}}}} = socket
       ) do
-    socket = socket |> delegate_assign(:form, Tagging.ProfileForm.with_params(form, params))
+    socket = socket |> delegate_assign(:form, ProfileForm.with_params(form, params))
 
     {:noreply, socket}
   end
@@ -184,7 +187,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
     ~H"""
     <section class="space-y-2">
       <div class="flex justify-end gap-1">
-        <Tagging.Components.sort_controls_dropdown
+        <Components.sort_controls_dropdown
           sorting={@sorting}
           taggings={@profile_taggings.groups}
         />
@@ -193,7 +196,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
           :if={is_nil(@form)}
           data-testid={if @own_profile?, do: "assessment-start", else: "endorsement-start"}
           icon="hero-plus-micro"
-          phx-click={event("start")}
+          phx-click={event("start_tagging")}
           title={if @own_profile?, do: "Add assessment", else: "Endorse"}
         />
 
@@ -207,7 +210,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
       </div>
 
       <div id="taggings-form" phx-hook="AutoAnimate">
-        <Tagging.ProfileForm.render
+        <ProfileForm.render
           :if={@form}
           event_prefix={event("")}
           form={@form}
@@ -216,7 +219,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         />
       </div>
 
-      <Tagging.ProfileTaggings.render
+      <ProfileTaggings.render
         :if={@profile_taggings.groups != []}
         scope={@scope}
         taggings={@profile_taggings}
@@ -256,7 +259,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
             <.icon name="hero-x-mark" class="size-4" />
           </button>
         </:endorsement_actions>
-      </Tagging.ProfileTaggings.render>
+      </ProfileTaggings.render>
     </section>
     """
   end
@@ -285,6 +288,13 @@ defmodule LexWeb.PageLive.Member.Taggings do
 
     with {:ok, profile_taggings} <- scope |> Topics.Tagging.profile(data.resource, sorting) do
       {:ok, delegate_assign(socket, %{form: form, list: profile_taggings, sorting: sorting})}
+    end
+  end
+
+  defp available_topics(scope, profile_taggings) do
+    with {:ok, topics} <- Ash.read(Topics.Topic, scope: scope) do
+      tagged_topics = tagged_topic_ids(profile_taggings, scope.membership.id)
+      {:ok, Enum.reject(topics, &MapSet.member?(tagged_topics, &1.id))}
     end
   end
 
