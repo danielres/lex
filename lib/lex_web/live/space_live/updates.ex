@@ -79,14 +79,12 @@ defmodule LexWeb.SpaceLive.Updates do
   defp actors(assigns) do
     ~H"""
     <strong :if={@identities == []}>A member</strong>
-    <strong :if={@identities != []}>
+    <strong :if={@identities != []} phx-no-format>
       <% count = length(@identities) %>
-      <%= for {identity, index} <- Enum.with_index(@identities) do %>
-        {actor_separator(index, count)}<.link
-          navigate={Path.to(@scope, identity)}
-          class="clickable"
-        >{MemberProfile.label(identity)}</.link>
-      <% end %>
+      <%= for {identity, index} <- Enum.with_index(@identities) do %>{actor_separator(index, count)}<.link
+        navigate={Path.to(@scope, identity)}
+        class="clickable"
+      >{MemberProfile.label(identity)}</.link><% end %>
     </strong>
     """
   end
