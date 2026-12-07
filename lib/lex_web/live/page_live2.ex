@@ -273,6 +273,7 @@ defmodule LexWeb.PageLive2 do
                 scope={@scope}
               />
             </div>
+
             <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
@@ -281,6 +282,7 @@ defmodule LexWeb.PageLive2 do
               scope={@scope}
             />
           </:dialog>
+
           <:toolbar>
             <PageEditor.toolbar_target :if={@page} page={@page} />
           </:toolbar>

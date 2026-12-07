@@ -31,7 +31,7 @@ defmodule LexWeb.Live.Tagging.MemberForm do
     topics = assigns.form.topics
     topic = topics |> Enum.find(&(&1.id == topic_id))
 
-    assigns = assign(assigns, :topic, topic)
+    assigns = assigns |> assign(topic: topic)
 
     ~H"""
     <.form

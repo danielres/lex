@@ -10,7 +10,7 @@ defmodule LexWeb.Live.Tagging.TopicTaggings do
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
-    assigns = assign(assigns, :dimensions, Dimensions.all_for("membership"))
+    assigns = assigns |> assign(dimensions: Dimensions.all_for("membership"))
 
     ~H"""
     <Components.cards>

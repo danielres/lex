@@ -101,7 +101,7 @@ defmodule LexWeb.PageLive2.Topic do
 
   def body(assigns) do
     editor_only? = assigns.live_action in [:editing, :revisions]
-    assigns = assign(assigns, :editor_only?, editor_only?)
+    assigns = assigns |> assign(editor_only?: editor_only?)
 
     ~H"""
     <div

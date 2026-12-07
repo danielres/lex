@@ -52,7 +52,9 @@ defmodule LexWeb.PageLive2.Wiki do
         %{assigns: %{variant_data: %{creation_form: %Phoenix.HTML.Form{} = form} = data}} = socket
       ) do
     form = AshPhoenix.Form.validate(form, params)
-    {:noreply, assign(socket, :variant_data, %{data | creation_form: form})}
+    socket = socket |> assign(variant_data: %{data | creation_form: form})
+
+    {:noreply, socket}
   end
 
   def handle_event(
@@ -65,7 +67,9 @@ defmodule LexWeb.PageLive2.Wiki do
         {:noreply, push_navigate(socket, to: Path.prototype(socket.assigns.scope, page))}
 
       {:error, form} ->
-        {:noreply, assign(socket, :variant_data, %{data | creation_form: form})}
+        socket = socket |> assign(variant_data: %{data | creation_form: form})
+
+        {:noreply, socket}
     end
   end
 
@@ -113,7 +117,7 @@ defmodule LexWeb.PageLive2.Wiki do
   slot :editor, required: true
 
   def body(%{variant_data: %{resource: nil, creation_form: form}} = assigns) do
-    assigns = assign(assigns, :form, form)
+    assigns = assigns |> assign(form: form)
 
     ~H"""
     <section class="mx-auto mt-16 max-w-2xs space-y-2 text-center" data-testid="missing-page">

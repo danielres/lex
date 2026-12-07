@@ -130,7 +130,7 @@ defmodule LexWeb.PageLive2.Rename do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :path, Path.prototype(assigns.scope, assigns.resource))
+    assigns = assigns |> assign(path: Path.prototype(assigns.scope, assigns.resource))
 
     ~H"""
     <%= if @form do %>
