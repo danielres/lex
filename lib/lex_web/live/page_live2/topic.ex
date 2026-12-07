@@ -4,6 +4,7 @@ defmodule LexWeb.PageLive2.Topic do
 
   require Ash.Query
 
+  alias Lex.Topics
   alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
@@ -14,13 +15,19 @@ defmodule LexWeb.PageLive2.Topic do
   alias LexWeb.PageLive2.Rename
   alias LexWeb.Router.Path
   alias LexWeb.TopicLive.Taggings
+  alias LexWeb.TopicsLive.Graph
   alias Utils.Time
 
   delegate(:rename, Rename, mount: false, info: false)
 
   def after_load(socket) do
+    if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
+      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
+      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
+    end
+
     socket
-    |> subscribe()
+    |> reload_graph()
     |> Rename.reset()
   end
 
@@ -69,7 +76,7 @@ defmodule LexWeb.PageLive2.Topic do
   end
 
   @impl true
-  def handle_info(notification, socket) do
+  def handle_info(%{resource: resource, action: %{name: action}} = notification, socket) do
     data = socket.assigns.variant_data
     previous = data.resource
 
@@ -81,6 +88,13 @@ defmodule LexWeb.PageLive2.Topic do
         |> assign(:title, topic.name)
         |> PageLive2.sync_path(topic)
       end)
+
+    socket =
+      if resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy] do
+        reload_graph(socket)
+      else
+        socket
+      end
 
     {:noreply, socket}
   end
@@ -121,33 +135,84 @@ defmodule LexWeb.PageLive2.Topic do
       status: :ready
     }
 
-    assigns = assigns |> assign(taggings: taggings)
+    editor_only? = assigns.live_action in [:editing, :revisions]
+
+    assigns =
+      assigns
+      |> assign(taggings: taggings)
+      |> assign(:editor_only?, editor_only?)
 
     ~H"""
-    <div class="space-y-4 sm:flex sm:items-start sm:gap-4 sm:space-y-0">
-      <div :if={@editor != []} class="description-editor min-w-0 grow">
-        {render_slot(@editor)}
+    <div
+      id="topic-page-panels"
+      phx-hook="AutoAnimate"
+      class={[
+        "relative",
+        "sm:grid gap-4",
+        "grid-cols-[1fr_auto]"
+      ]}
+    >
+      <div class="space-y-4">
+        <div class="description-editor">
+          {render_slot(@editor)}
+        </div>
+
+        <.taggings
+          :if={!@editor_only?}
+          sorting={@variant_data.sorting}
+          taggings={@taggings}
+          scope={@scope}
+        />
       </div>
 
-      <aside :if={@taggings.members != []} class="space-y-2 sm:basis-2/5 sm:min-w-0">
-        <h3 class="font-semibold">Members</h3>
-        <Components.sort_controls
-          alpha_label="Name"
-          event="variant:sort_members"
-          sorting={@variant_data.sorting}
+      <aside :if={!@editor_only?} class="min-w-32 max-w-48 text-sm max-md:hidden">
+        <Graph.render
+          edit?={false}
+          focus_topic_id={@variant_data.resource.id}
+          graph={@variant_data.graph}
+          scope={@scope}
         />
-        <Taggings.render scope={@scope} taggings={@taggings} />
       </aside>
     </div>
     """
   end
 
-  defp subscribe(socket) do
-    if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
-    end
+  defp taggings(assigns) do
+    ~H"""
+    <section class="space-y-2">
+      <div
+        :if={@taggings.members |> length() > 2}
+        class="flex justify-end gap-1"
+      >
+        <Components.sort_controls_dropdown
+          alpha_label="Name"
+          event="variant:sort_members"
+          sorting={@sorting}
+          taggings={@taggings.members}
+        />
+      </div>
 
-    socket
+      <Taggings.render scope={@scope} taggings={@taggings} />
+    </section>
+    """
+  end
+
+  defp reload_graph(socket) do
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
+
+    stored_graph = Ash.read_one!(Topics.Graph, scope: scope)
+    topics = Ash.read!(Topic, scope: scope)
+
+    children =
+      if stored_graph,
+        do: Topics.Graph.normalize_children(topics, stored_graph.children),
+        else: %{}
+
+    tree = Topics.Graph.tree(topics, children)
+
+    graph = %{attachment: %{child_id: nil}, topics: topics, tree: tree}
+    assign(socket, :variant_data, Map.put(data, :graph, graph))
   end
 
   defp find_topic(scope, slug) do
