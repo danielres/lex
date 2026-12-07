@@ -3,6 +3,7 @@ defmodule LexWeb.PageLive2.Topic do
 
   require Ash.Query
 
+  alias Ash.Notifier.Notification
   alias Lex.Topics
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
@@ -21,7 +22,12 @@ defmodule LexWeb.PageLive2.Topic do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
     end
 
-    reload_graph(socket)
+    socket = subscribe_to_taggings(socket)
+
+    case reload_member_taggings(socket, socket.assigns.variant_data.sorting) do
+      {:ok, socket} -> reload_graph(socket)
+      {:error, error} -> raise error
+    end
   end
 
   def resource, do: Topic
@@ -30,37 +36,40 @@ defmodule LexWeb.PageLive2.Topic do
     sorting = Sorting.load(scope, local_settings, :topic_taggings)
 
     with {:ok, %Topic{} = topic} <- find_topic(scope, slug),
-         {:ok, page} <- scope |> Page.description(topic),
-         {:ok, member_taggings} <- Tagging.present_for_topic(topic, sorting, scope: scope) do
+         {:ok, page} <- scope |> Page.description(topic) do
       {:ok,
        %{
          page: page,
          title: topic.name,
          active_section: "topics",
-         variant_data: %{resource: topic, member_taggings: member_taggings, sorting: sorting}
+         variant_data: %{resource: topic, sorting: sorting}
        }}
     end
   end
 
   @impl true
   def handle_event("tagging:sort", %{"by" => by}, socket) do
-    scope = socket.assigns.scope
-    data = socket.assigns.variant_data
+    current_sorting = socket.assigns.variant_data.sorting
 
-    with {:ok, sorting} <- Sorting.change(data.sorting, by),
-         {:ok, member_taggings} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
-      socket =
-        socket
-        |> assign(:variant_data, %{data | member_taggings: member_taggings, sorting: sorting})
-        |> Sorting.persist(:topic_taggings, sorting)
-
-      {:noreply, socket}
+    with {:ok, sorting} <- Sorting.change(current_sorting, by),
+         {:ok, updated} <- reload_member_taggings(socket, sorting) do
+      {:noreply, Sorting.persist(updated, :topic_taggings, sorting)}
     else
       _error -> {:noreply, socket}
     end
   end
 
   @impl true
+  def handle_info(
+        %Notification{resource: Tagging, data: %{topic_id: id}},
+        %{assigns: %{variant_data: %{resource: %Topic{id: id}, sorting: sorting}}} = socket
+      ) do
+    case reload_member_taggings(socket, sorting) do
+      {:ok, updated} -> {:noreply, updated}
+      {:error, _error} -> {:noreply, socket}
+    end
+  end
+
   def handle_info(%{resource: resource, action: %{name: action}}, socket)
       when resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy],
       do: {:noreply, reload_graph(socket)}
@@ -146,6 +155,29 @@ defmodule LexWeb.PageLive2.Topic do
       <TopicTaggings.render member_taggings={@member_taggings} scope={@scope} />
     </section>
     """
+  end
+
+  defp subscribe_to_taggings(socket) do
+    subscription = Tagging.pub_sub_topic(socket.assigns.variant_data.resource)
+    previous = socket.assigns[:topic_taggings_subscription]
+
+    if connected?(socket) && subscription != previous do
+      if previous, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, previous)
+      Phoenix.PubSub.subscribe(Lex.PubSub, subscription)
+      assign(socket, :topic_taggings_subscription, subscription)
+    else
+      socket
+    end
+  end
+
+  defp reload_member_taggings(socket, sorting) do
+    scope = socket.assigns.scope
+    data = socket.assigns.variant_data
+
+    with {:ok, member_taggings} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
+      data = Map.merge(data, %{member_taggings: member_taggings, sorting: sorting})
+      {:ok, assign(socket, :variant_data, data)}
+    end
   end
 
   defp reload_graph(socket) do

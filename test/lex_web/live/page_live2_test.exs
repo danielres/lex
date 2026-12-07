@@ -82,6 +82,8 @@ defmodule LexWeb.PageLive2Test do
     {:ok, first, _html} = live(conn, path)
     second_conn = conn |> recycle() |> log_in_user(user)
     {:ok, second, _html} = live(second_conn, path)
+    topic_conn = conn |> recycle() |> log_in_user(user)
+    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/2/topics/gardening")
 
     first |> element("[data-testid='assessment-start']") |> render_click()
     first |> element("[data-testid='assessment-cancel']") |> render_click()
@@ -98,6 +100,7 @@ defmodule LexWeb.PageLive2Test do
     assert has_element?(first, "a", "Gardening")
     assert has_element?(second, "a", "Gardening")
     assert render(second) =~ "Growing herbs"
+    assert render(topic_view) =~ assessment.text
 
     first |> element("[data-testid='assessment-edit']") |> render_click()
     assert has_element?(first, "#{selector} [role='combobox']", "Gardening")
@@ -107,11 +110,13 @@ defmodule LexWeb.PageLive2Test do
     first |> form(selector, tagging: assessment) |> render_submit()
     assert render(first) =~ "Growing herbs and tomatoes"
     assert render(second) =~ "Growing herbs and tomatoes"
+    assert render(topic_view) =~ assessment.text
 
     first |> element("[data-testid='assessment-edit']") |> render_click()
     first |> element("[data-testid='assessment-remove']") |> render_click()
     refute has_element?(first, "a", "Gardening")
     refute has_element?(second, "a", "Gardening")
+    refute render(topic_view) =~ assessment.text
   end
 
   test "edits an endorsement as its author and removes it as the recipient across tabs", %{
@@ -133,6 +138,8 @@ defmodule LexWeb.PageLive2Test do
     {:ok, profile, _html} = live(conn, path)
     author_conn = conn |> recycle() |> log_in_user(author)
     {:ok, visitor, _html} = live(author_conn, path)
+    topic_conn = conn |> recycle() |> log_in_user(user)
+    {:ok, topic_view, _html} = live(topic_conn, ~p"/test-space/2/topics/gardening")
 
     visitor |> element("[data-testid='endorsement-start']") |> render_click()
     selector = "[data-testid='profile-tagging-form']"
@@ -145,6 +152,7 @@ defmodule LexWeb.PageLive2Test do
     refute has_element?(visitor, selector)
     assert has_element?(profile, "a", "Gardening")
     assert render(profile) =~ "A thoughtful mentor"
+    assert render(topic_view) =~ endorsement.text
 
     refute has_element?(profile, "[data-testid='endorsement-edit']")
     refute has_element?(visitor, "[data-testid='endorsement-remove']")
@@ -157,10 +165,12 @@ defmodule LexWeb.PageLive2Test do
     visitor |> form(selector, tagging: endorsement) |> render_submit()
     assert render(profile) =~ endorsement.text
     assert render(visitor) =~ endorsement.text
+    assert render(topic_view) =~ endorsement.text
 
     profile |> element("[data-testid='endorsement-remove']") |> render_click()
     refute has_element?(profile, "a", "Gardening")
     refute has_element?(visitor, "a", "Gardening")
+    refute render(topic_view) =~ endorsement.text
   end
 
   test "renaming a topic redirects both tabs and preserves the versions view", %{
