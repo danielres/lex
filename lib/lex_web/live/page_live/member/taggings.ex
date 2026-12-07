@@ -96,29 +96,11 @@ defmodule LexWeb.PageLive.Member.Taggings do
         %{assigns: %{variant_data: %{taggings: %{form: %{} = form}}}} = socket
       ) do
     scope = socket.assigns.scope
-    data = socket.assigns.variant_data
-    topic_id = params["topic_id"]
-    topic = Enum.find(form.topics, &(&1.id == topic_id))
+    member = socket.assigns.variant_data.resource
     label = if form.own_profile?, do: "Assessment", else: "Endorsement"
-    dimensions = tagging_dimensions(params, form.own_profile?)
-    text = params["text"] || ""
-    has_rating? = Enum.any?(dimensions, fn {_key, rating} -> rating != 0 end)
-
-    result =
-      cond do
-        is_nil(topic) ->
-          {:error, :invalid}
-
-        !has_rating? and String.trim(text) == "" ->
-          {:error, :empty}
-
-        true ->
-          content = %{dimensions: dimensions, text: text}
-          Topics.Tagging.set(data.resource, topic, scope.membership, content, scope: scope)
-      end
 
     socket =
-      case result do
+      case save_tagging(scope, member, form, params) do
         {:ok, %Topics.Tagging{}} ->
           socket
           |> delegate_assign(:form, nil)
@@ -313,6 +295,30 @@ defmodule LexWeb.PageLive.Member.Taggings do
   end
 
   defp group_taggings(group), do: List.wrap(group.self_assessment) ++ group.endorsements
+
+  defp save_tagging(scope, member, form, params) do
+    topic_id = params["topic_id"]
+
+    with %Topics.Topic{} = topic <- Enum.find(form.topics, &(&1.id == topic_id)),
+         {:ok, content} <- tagging_content(params, form.own_profile?) do
+      Topics.Tagging.set(member, topic, scope.membership, content, scope: scope)
+    else
+      nil -> {:error, :invalid}
+      {:error, :empty} = error -> error
+    end
+  end
+
+  defp tagging_content(params, own_profile?) do
+    dimensions = tagging_dimensions(params, own_profile?)
+    text = params["text"] || ""
+    has_rating? = Enum.any?(dimensions, fn {_key, rating} -> rating != 0 end)
+
+    if has_rating? or String.trim(text) != "" do
+      {:ok, %{dimensions: dimensions, text: text}}
+    else
+      {:error, :empty}
+    end
+  end
 
   defp tagging_dimensions(_params, false), do: %{}
 
