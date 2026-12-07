@@ -5,13 +5,15 @@ defmodule LexWeb.PageLive2 do
   use LiveDelegate
 
   alias Ash.Error.Query.NotFound
-  alias Lex.Wiki
   alias Lex.Wiki.Page
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
+  alias LexWeb.PageLive2.Member
   alias LexWeb.PageLive2.Rename
+  alias LexWeb.PageLive2.Topic
+  alias LexWeb.PageLive2.Wiki
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -23,7 +25,7 @@ defmodule LexWeb.PageLive2 do
 
   @impl true
   def mount(params, session, socket) do
-    if connected?(socket), do: Wiki.subscribe()
+    if connected?(socket), do: Lex.Wiki.subscribe()
 
     connect_params = get_connect_params(socket) || %{}
 
@@ -244,11 +246,7 @@ defmodule LexWeb.PageLive2 do
           done_event={@done_event}
         >
           <:crumb>
-            <.variant_component
-              module={@variant}
-              function={:crumbs}
-              scope={@scope}
-            />
+            <.variant_crumbs module={@variant} scope={@scope} />
           </:crumb>
           <:title>{@title}</:title>
 
@@ -265,9 +263,8 @@ defmodule LexWeb.PageLive2 do
 
           <:dialog>
             <div :if={@info?} class="pt-2">
-              <.variant_component
+              <.variant_info
                 module={@variant}
-                function={:info}
                 form={@info_form}
                 resource={@variant_data.resource}
                 scope={@scope}
@@ -289,9 +286,8 @@ defmodule LexWeb.PageLive2 do
         </Layouts.page_head>
       </:page_head>
 
-      <.variant_component
+      <.variant_body
         module={@variant}
-        function={:body}
         scope={@scope}
         variant_data={@variant_data}
         live_action={@live_action}
@@ -307,7 +303,7 @@ defmodule LexWeb.PageLive2 do
             scope={@scope}
           />
         </:editor>
-      </.variant_component>
+      </.variant_body>
     </Layouts.app>
     """
   end
@@ -324,15 +320,46 @@ defmodule LexWeb.PageLive2 do
   end
 
   attr :module, :atom, required: true
-  attr :function, :atom, required: true
-  attr :form, Phoenix.HTML.Form
-  attr :variant_data, :map
-  attr :resource, :map
   attr :scope, Lex.Scope, required: true
-  attr :live_action, :atom
-  slot :editor
 
-  defp variant_component(%{module: module, function: function} = assigns) do
-    apply(module, function, [Map.drop(assigns, [:module, :function])])
+  defp variant_crumbs(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.crumbs(assigns)
+      Topic -> Topic.crumbs(assigns)
+      Wiki -> Wiki.crumbs(assigns)
+    end
+  end
+
+  attr :module, :atom, required: true
+  attr :form, Phoenix.HTML.Form, default: nil
+  attr :resource, :map, required: true
+  attr :scope, Lex.Scope, required: true
+
+  defp variant_info(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.info(assigns)
+      Topic -> Topic.info(assigns)
+      Wiki -> Wiki.info(assigns)
+    end
+  end
+
+  attr :module, :atom, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :variant_data, :map, required: true
+  attr :live_action, :atom, required: true
+  slot :editor, required: true
+
+  defp variant_body(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.body(assigns)
+      Topic -> Topic.body(assigns)
+      Wiki -> Wiki.body(assigns)
+    end
   end
 end
