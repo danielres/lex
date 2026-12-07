@@ -4,7 +4,7 @@ defmodule LexWeb.PageLive2.Rename do
 
   alias Ash.Notifier.Notification
   alias LexWeb.Components.ResourceInfo
-  alias LexWeb.Live.Components
+  alias LexWeb.Components.ResourceRename
 
   def reset(socket), do: socket |> assign(:info_form, nil)
 
@@ -86,6 +86,7 @@ defmodule LexWeb.PageLive2.Rename do
   def refresh(socket, _previous, _notification, _update), do: socket
 
   attr :can_rename?, :boolean, required: true
+  attr :deletable?, :boolean, required: true
   attr :form, Phoenix.HTML.Form, default: nil
   attr :label, :string, required: true
   attr :path, :string, required: true
@@ -95,7 +96,7 @@ defmodule LexWeb.PageLive2.Rename do
   def render(assigns) do
     ~H"""
     <%= if @form do %>
-      <.render_form form={@form} label={@label} path={@path} />
+      <.render_form deletable?={@deletable?} form={@form} label={@label} path={@path} />
     <% else %>
       <ResourceInfo.container>
         <div class="flex items-center gap-2">
@@ -124,6 +125,7 @@ defmodule LexWeb.PageLive2.Rename do
     """
   end
 
+  attr :deletable?, :boolean, required: true
   attr :form, Phoenix.HTML.Form, required: true
   attr :label, :string, required: true
   attr :path, :string, required: true
@@ -131,60 +133,28 @@ defmodule LexWeb.PageLive2.Rename do
   defp render_form(assigns) do
     [_, _space, relative_path] = String.split(assigns.path, "/", parts: 3)
     path_prefix = "/" <> Elixir.Path.dirname(relative_path) <> "/"
+    delete_event = if assigns.deletable?, do: "variant:" <> delegate_event("delete")
 
     assigns =
       assigns
+      |> assign(:delete_event, delete_event)
       |> assign(:field, assigns.form[:name])
       |> assign(:path_prefix, path_prefix)
 
     ~H"""
-    <.form
-      for={@form}
-      id="rename-form"
+    <ResourceRename.render_form
+      cancel_event={"variant:" <> delegate_event("cancel")}
+      cancel_testid="rename-cancel"
+      change_event={"variant:" <> delegate_event("change")}
       data-testid="rename-form"
-      phx-change={"variant:" <> delegate_event("change")}
-      phx-key="Escape"
-      phx-submit={"variant:" <> delegate_event("save")}
-      phx-window-keydown={"variant:" <> delegate_event("cancel")}
-      tabindex="-1"
-      class="space-y-2"
-    >
-      <input
-        aria-label={@label}
-        autocomplete="off"
-        class={["input input-lg w-full", @field.errors != [] && "input-error"]}
-        id={@field.id}
-        name={@field.name}
-        phx-hook="CapitalizeFirstLetter"
-        value={@field.value}
-        phx-mounted={JS.focus() |> JS.dispatch("focus-at-end")}
-      />
-
-      <Components.slug_preview form={@form} prefix={@path_prefix} />
-
-      <p
-        :for={{message, _options} <- @field.errors}
-        class="mt-1.5 flex items-center gap-2 text-sm text-error"
-      >
-        <.icon name="hero-exclamation-circle" class="size-5" />
-        {message}
-      </p>
-
-      <div class="flex gap-2">
-        <button
-          class="btn btn-ghost ml-auto"
-          data-testid="rename-cancel"
-          phx-click={"variant:" <> delegate_event("cancel")}
-          type="button"
-        >
-          Cancel
-        </button>
-
-        <button type="submit" phx-disable-with="Saving..." class="btn btn-info">
-          Rename
-        </button>
-      </div>
-    </.form>
+      delete_event={@delete_event}
+      field={@field}
+      form={@form}
+      id="rename-form"
+      label={@label}
+      path_prefix={@path_prefix}
+      save_event={"variant:" <> delegate_event("save")}
+    />
     """
   end
 

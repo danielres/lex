@@ -35,7 +35,26 @@ defmodule LexWeb.PageLive2.Wiki do
     {:noreply, socket}
   end
 
+  def handle_event("rename:delete", _params, %{assigns: %{live_action: :rename}} = socket) do
+    scope = socket.assigns.scope
+    page = socket.assigns.variant_data.resource
+
+    {:noreply, LexWeb.Live.Rename.delete(socket, page, "page", Path.wiki(scope))}
+  end
+
   @impl true
+  def handle_info(
+        %{resource: Page, action: %{name: :destroy}, data: %Page{id: id, name: name}},
+        %{assigns: %{variant_data: %{resource: %Page{id: id}}, scope: scope}} = socket
+      ) do
+    socket =
+      socket
+      |> Toast.put_toast(:info, "Page #{name} was deleted")
+      |> push_navigate(to: Path.wiki(scope), replace: true)
+
+    {:noreply, socket}
+  end
+
   def handle_info(notification, socket) do
     data = socket.assigns.variant_data
     previous = data.resource
@@ -69,6 +88,7 @@ defmodule LexWeb.PageLive2.Wiki do
     ~H"""
     <Rename.render
       can_rename?={can_rename?(@scope, @resource)}
+      deletable?={Ash.can?({@resource, :destroy}, @scope)}
       form={@form}
       label="Page name"
       path={Path.prototype(@scope, @resource)}
