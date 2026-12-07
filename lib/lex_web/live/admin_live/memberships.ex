@@ -285,7 +285,7 @@ defmodule LexWeb.AdminLive.Memberships do
   defp apply_membership_update(socket, error, message) do
     Logger.warning("#{message}: #{inspect(error)}")
 
-    socket |> put_flash(:error, message)
+    socket |> Toast.put_toast(:error, message)
   end
 
   defp sort_key(%Membership{status: :active} = member), do: {0, name_sort_key(member)}

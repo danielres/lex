@@ -161,7 +161,7 @@ defmodule LexWeb.Live.Revisions do
         socket =
           socket
           |> delegate_assign(:restoring?, false)
-          |> put_flash(:info, "Revision restored")
+          |> Toast.put_toast(:info, "Revision restored")
           |> next.()
 
         {:reply, %{ok: true}, socket}
@@ -177,7 +177,7 @@ defmodule LexWeb.Live.Revisions do
     socket =
       socket
       |> delegate_assign(:restoring?, false)
-      |> put_flash(:error, "Could not restore the revision")
+      |> Toast.put_toast(:error, "Could not restore the revision")
 
     {:reply, %{ok: false}, socket}
   end

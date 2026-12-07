@@ -100,7 +100,7 @@ defmodule LexWeb.Live.PageEditor.Editing do
       |> assign(:page, page)
       |> assign(:live_action, :editing)
     else
-      _ -> socket |> put_flash(:error, "Could not open the document for editing")
+      _ -> socket |> Toast.put_toast(:error, "Could not open the document for editing")
     end
   end
 
@@ -133,7 +133,7 @@ defmodule LexWeb.Live.PageEditor.Editing do
       socket
       |> delegate_assign(:saving?, false)
       |> delegate_assign(:after_save, nil)
-      |> put_flash(:error, "Could not save the document")
+      |> Toast.put_toast(:error, "Could not save the document")
 
     {:reply, %{ok: false}, socket}
   end

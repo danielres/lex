@@ -70,7 +70,7 @@ defmodule LexWeb.PageLive.Wiki do
       canonical_slug ->
         socket =
           case PageName.normalize(slug) do
-            {:ok, name} -> put_flash(socket, @creation_name_flash, name)
+            {:ok, name} -> Toast.put_toast(socket, @creation_name_flash, name)
             {:error, _error} -> socket
           end
 
