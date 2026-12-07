@@ -4,11 +4,87 @@ defmodule LexWeb.PageLive2Test do
   import Phoenix.LiveViewTest
 
   alias Lex.Accounts.Membership
+  alias Lex.Collaboration
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias Lex.Wiki.PageRevision
+  alias Yex.Sync.SharedDoc
 
   setup :authenticate
+
+  test "saves an inline wiki embed to its own page and syncs it to a viewer", %{
+    conn: conn,
+    current_user: owner
+  } do
+    scope = create_scope("Test Space", owner)
+    containing_page = Page.ensure!(scope, "Home")
+    embedded_page = Page.ensure!(scope, "Reusable Page")
+    page_id = embedded_page.id
+    viewer = create_user("Embed Viewer")
+    {:ok, membership} = Membership.invite(scope, viewer.id)
+    viewer_scope = %{scope | user: viewer, membership: membership}
+    {:ok, _membership} = Membership.accept(viewer_scope, membership, viewer.display_name)
+
+    path = ~p"/test-space/2/wiki/home"
+    {:ok, editor, _html} = live(conn, path)
+    viewer_conn = conn |> recycle() |> log_in_user(viewer)
+    {:ok, reader, _html} = live(viewer_conn, path)
+
+    assert has_element?(
+             editor,
+             ~s([data-testid="page-editor"][data-save-page-event="page_repository:save"])
+           )
+
+    assert has_element?(reader, ~s([data-testid="page-editor"][data-editable="false"]))
+
+    {:ok, shared_doc} = Collaboration.open_document(scope, "#{page_id}/main")
+    :ok = SharedDoc.observe(shared_doc)
+
+    lexical_state = %{
+      "root" => %{
+        "children" => [],
+        "text" => "Embedded content",
+        "type" => "root",
+        "version" => 1
+      }
+    }
+
+    snapshot = %{
+      "document_key" => "main",
+      "lexical_state" => lexical_state,
+      "search_text" => "Embedded content"
+    }
+
+    save_params = %{"documents" => [snapshot], "page_id" => page_id}
+    render_hook(editor, "page_repository:save", save_params)
+    assert_reply(editor, %{ok: true})
+
+    assert [%{search_text: "Embedded content"}] = PageRevision.list!(scope, embedded_page)
+    assert [] = PageRevision.list!(scope, containing_page)
+
+    assert_push_event(reader, "page_content_updated", %{
+      page_id: ^page_id,
+      lexical_state: ^lexical_state
+    })
+
+    render_hook(reader, "page_repository:load_content", %{"id" => page_id})
+    assert_reply(reader, %{ok: true, content: %{lexical_state: ^lexical_state}})
+
+    denied_snapshot = %{
+      snapshot
+      | "lexical_state" => put_in(lexical_state, ["root", "text"], "Unauthorized edit"),
+        "search_text" => "Unauthorized edit"
+    }
+
+    render_hook(reader, "page_repository:save", %{save_params | "documents" => [denied_snapshot]})
+    assert_reply(reader, %{ok: false})
+    assert [%{search_text: "Embedded content"}] = PageRevision.list!(scope, embedded_page)
+
+    monitor = Process.monitor(shared_doc)
+    :ok = Collaboration.close_document(shared_doc)
+    assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
+  end
 
   test "creates a missing wiki page only after submitting a valid title", %{
     conn: conn,
