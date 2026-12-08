@@ -105,7 +105,7 @@ defmodule LexWeb.TopicsLive.Graph do
         class="mt-4 ml-4"
         phx-change={delegate_event("attachment:mode")}
       >
-        <label class="block label flex gap-2">
+        <label class="label flex gap-2">
           <input
             type="radio"
             name="parent_mode"
@@ -115,7 +115,7 @@ defmodule LexWeb.TopicsLive.Graph do
           <span>Move</span>
         </label>
 
-        <label class="block label flex gap-2">
+        <label class="label flex gap-2">
           <input
             type="radio"
             name="parent_mode"
