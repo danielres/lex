@@ -12,7 +12,7 @@
   > [aria-hidden="true"]
   > .ContentEditable__placeholder
 ) {
-  display: none;
+  /* display: none; */
 }
 
 #current-page-editor > .lexical-editor {
