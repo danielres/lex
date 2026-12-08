@@ -103,7 +103,7 @@ defmodule LexWeb.WikiLive do
               class="btn btn-soft btn-sm px-2 rounded-box"
             >
               <.icon name="hero-home-micro" />
-              <span>Homepage</span>
+              <span>Home</span>
               <.icon name="hero-chevron-right-micro" />
             </.link>
           </:actions>
