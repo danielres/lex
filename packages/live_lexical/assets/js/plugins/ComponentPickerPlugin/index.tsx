@@ -27,6 +27,7 @@ import {
   $createParagraphNode,
   $getSelection,
   $isRangeSelection,
+  $onUpdate,
   type LexicalEditor,
   type TextNode,
 } from 'lexical';
@@ -347,7 +348,11 @@ export function getBaseOptions(editor: LexicalEditor, showModal: ShowModal) {
   ];
 }
 
-export default function ComponentPickerMenuPlugin(): JSX.Element {
+export default function ComponentPickerMenuPlugin({
+  setIsLinkEditMode,
+}: {
+  setIsLinkEditMode?: (editing: boolean) => void;
+}): JSX.Element {
   const [editor] = useLexicalComposerContext();
   const {componentPickerOptions} = useEditorIntegration();
   const [modal, showModal] = useModal();
@@ -366,6 +371,15 @@ export default function ComponentPickerMenuPlugin(): JSX.Element {
         new ComponentPickerOption(option.title, option),
     );
     const baseOptions = [
+      ...(setIsLinkEditMode
+        ? [
+            new ComponentPickerOption('Link', {
+              icon: <i className="icon link-icon" />,
+              keywords: ['link', 'url', 'hyperlink'],
+              onSelect: () => $onUpdate(() => setIsLinkEditMode(true)),
+            }),
+          ]
+        : []),
       ...getBaseOptions(editor, showModal),
       ...integrationOptions,
     ];
@@ -384,7 +398,7 @@ export default function ComponentPickerMenuPlugin(): JSX.Element {
           option.keywords.some((keyword) => regex.test(keyword)),
       ),
     ];
-  }, [componentPickerOptions, editor, queryString, showModal]);
+  }, [componentPickerOptions, editor, queryString, setIsLinkEditMode, showModal]);
 
   const onSelectOption = useCallback(
     (
