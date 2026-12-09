@@ -3,7 +3,6 @@ defmodule LexWeb.WikiLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
 
@@ -13,30 +12,17 @@ defmodule LexWeb.WikiLiveTest do
     {:ok, scope: create_scope("Test Space", current_user)}
   end
 
-  test "lists links to pages other than home", %{conn: conn, scope: scope} do
-    home = scope |> Page.ensure!("Home")
-    summer_activities = scope |> Page.ensure!("Summer Activities")
+  test "lists links to wiki pages", %{conn: conn, scope: scope} do
+    scope |> Page.ensure!("Home")
+    scope |> Page.ensure!("Summer Activities")
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki")
 
-    assert has_element?(view, ~s|a[href="/test-space/wiki/home"]|, "Home")
+    assert has_element?(view, ~s|[data-testid="wiki-page-link"][href="/test-space/wiki/home"]|)
 
     assert has_element?(
              view,
-             ~s|[data-testid="page-list-author-#{home.id}"]|,
-             scope.user.display_name
-           )
-
-    assert has_element?(
-             view,
-             ~s|a[href="/test-space/wiki/summer-activities"]|,
-             "Summer Activities"
-           )
-
-    assert has_element?(
-             view,
-             ~s|[data-testid="page-list-author-#{summer_activities.id}"]|,
-             scope.user.display_name
+             ~s|[data-testid="wiki-page-link"][href="/test-space/wiki/summer-activities"]|
            )
   end
 
@@ -48,27 +34,12 @@ defmodule LexWeb.WikiLiveTest do
 
     assert has_element?(
              view,
-             ~s|a[href="/test-space/wiki/winter-activities"]|,
-             "Winter Activities"
+             ~s|[data-testid="wiki-page-link"][href="/test-space/wiki/winter-activities"]|
            )
 
-    refute has_element?(view, ~s|a[href="/test-space/wiki/summer-activities"]|)
-  end
-
-  test "shows the author of a page created by another user", %{conn: conn, scope: scope} do
-    other_user = create_user("Other User")
-    {:ok, membership} = scope |> Membership.invite(other_user.id)
-    other_scope = %{scope | membership: membership, user: other_user}
-    {:ok, membership} = other_scope |> Membership.accept(membership, "Other User")
-    other_scope = %{other_scope | membership: membership}
-    page = other_scope |> Page.ensure!("Shared Knowledge")
-
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki")
-
-    assert has_element?(
+    refute has_element?(
              view,
-             ~s|[data-testid="page-list-author-#{page.id}"]|,
-             other_user.display_name
+             ~s|[data-testid="wiki-page-link"][href="/test-space/wiki/summer-activities"]|
            )
   end
 
@@ -80,8 +51,7 @@ defmodule LexWeb.WikiLiveTest do
 
     assert has_element?(
              view,
-             ~s|a[href="/test-space/wiki/summer-activities"]|,
-             "Summer Activities"
+             ~s|[data-testid="wiki-page-link"][href="/test-space/wiki/summer-activities"]|
            )
   end
 

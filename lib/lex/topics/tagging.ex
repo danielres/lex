@@ -42,9 +42,9 @@ defmodule Lex.Topics.Tagging do
       argument :membership_id, :uuid, allow_nil?: false
 
       filter expr(
-        taggable_type == "membership" and taggable_id == ^arg(:membership_id) and
-          exists(tagged_membership, status != :active and not is_nil(slug))
-      )
+               taggable_type == "membership" and taggable_id == ^arg(:membership_id) and
+                 exists(tagged_membership, status != :active and not is_nil(slug))
+             )
     end
 
     create :create do

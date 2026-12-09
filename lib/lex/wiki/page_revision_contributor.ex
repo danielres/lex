@@ -3,8 +3,6 @@ defmodule Lex.Wiki.PageRevisionContributor do
 
   require Ash.Query
 
-  alias Lex.Accounts.Membership.Checks.ActiveMember
-  alias Lex.Accounts.Membership.Checks.HasPrivilege
   alias Lex.Validations.RelationshipInSpace
 
   use Ash.Resource,
@@ -26,6 +24,7 @@ defmodule Lex.Wiki.PageRevisionContributor do
 
     create :create do
       primary? true
+      public? false
       accept [:page_revision_id, :membership_id]
       validate {RelationshipInSpace, relationship: :page_revision}
       validate {RelationshipInSpace, relationship: :membership}
@@ -34,11 +33,11 @@ defmodule Lex.Wiki.PageRevisionContributor do
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      authorize_if can_read(:page_revision)
     end
 
     policy action(:create) do
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      forbid_if always()
     end
   end
 
@@ -73,5 +72,4 @@ defmodule Lex.Wiki.PageRevisionContributor do
     |> Ash.read!(scope: scope)
     |> Enum.group_by(& &1.page_revision_id, & &1.membership_id)
   end
-
 end

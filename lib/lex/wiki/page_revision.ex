@@ -4,9 +4,7 @@ defmodule Lex.Wiki.PageRevision do
   require Ash.Query
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
-  alias Lex.Accounts.Membership.Checks.HasPrivilege
   alias Lex.Validations.RelationshipInSpace
-  alias Lex.Wiki.PageRevision.Changes.SetNumber
 
   use Ash.Resource,
     domain: Lex.Wiki,
@@ -27,6 +25,8 @@ defmodule Lex.Wiki.PageRevision do
     defaults [:read]
 
     create :create do
+      public? false
+
       argument :contributor_membership_ids, {:array, :uuid} do
         allow_nil? false
         default []
@@ -35,28 +35,35 @@ defmodule Lex.Wiki.PageRevision do
       accept [
         :content_hash,
         :lexical_state,
+        :number,
         :page_id,
         :restored_from_revision_id,
         :search_text
       ]
 
-      change SetNumber
       change {Lex.Changes.RelateActorMembership, attribute: :saved_by_membership_id}
+
       change manage_relationship(:contributor_membership_ids, :contributors,
                type: :append,
                authorize?: false
              )
+
       validate {RelationshipInSpace, relationship: :page}
     end
   end
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      forbid_unless ActiveMember
+      authorize_if expr(is_nil(page.membership_id) or page.membership.status == :active)
+
+      authorize_if expr(
+                     page.membership.status == :disabled and page.space.owner_id == ^actor(:id)
+                   )
     end
 
     policy action(:create) do
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      forbid_if always()
     end
   end
 
@@ -179,98 +186,5 @@ defmodule Lex.Wiki.PageRevision do
     __MODULE__
     |> Ash.Query.filter(page_id == ^page.id and id == ^revision_id)
     |> Ash.read_one(scope: scope)
-  end
-
-  def record(
-        scope,
-        page,
-        %{lexical_state: lexical_state, search_text: search_text} = content,
-        restored_from_revision_id
-      ) do
-    content_hash = content_hash(lexical_state)
-    contributor_membership_ids = Map.get(content, :contributor_membership_ids, [])
-
-    with :ok <- scope |> validate_source(page, restored_from_revision_id),
-         {:ok, latest_revision} <- scope |> latest(page) do
-      if latest_revision != nil and latest_revision.content_hash == content_hash do
-        {:ok, :unchanged}
-      else
-        scope
-        |> create(
-          page,
-          lexical_state,
-          search_text,
-          content_hash,
-          restored_from_revision_id,
-          contributor_membership_ids
-        )
-        |> case do
-          {:ok, _revision} -> {:ok, :saved}
-          {:error, error} -> {:error, error}
-        end
-      end
-    end
-  end
-
-  defp latest(scope, page) do
-    __MODULE__
-    |> Ash.Query.filter(page_id == ^page.id)
-    |> Ash.Query.sort(number: :desc)
-    |> Ash.read_first(scope: scope)
-  end
-
-  defp validate_source(_scope, _page, nil), do: :ok
-
-  defp validate_source(scope, page, revision_id) do
-    scope
-    |> get(page, revision_id)
-    |> case do
-      {:ok, nil} -> invalid_source(revision_id)
-      {:ok, _revision} -> :ok
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  defp invalid_source(revision_id) do
-    error =
-      Ash.Error.Changes.InvalidAttribute.exception(
-        field: :restored_from_revision_id,
-        value: revision_id,
-        message: "does not exist"
-      )
-
-    {:error, Ash.Error.to_error_class(error)}
-  end
-
-  defp create(
-         scope,
-         page,
-         lexical_state,
-         search_text,
-         content_hash,
-         restored_from_revision_id,
-         contributor_membership_ids
-       ) do
-    __MODULE__
-    |> Ash.Changeset.for_create(
-      :create,
-      %{
-        contributor_membership_ids: contributor_membership_ids,
-        content_hash: content_hash,
-        lexical_state: lexical_state,
-        page_id: page.id,
-        restored_from_revision_id: restored_from_revision_id,
-        search_text: search_text
-      },
-      scope: scope
-    )
-    |> Ash.create()
-  end
-
-  defp content_hash(lexical_state) do
-    lexical_state
-    |> :erlang.term_to_binary([:deterministic])
-    |> then(&:crypto.hash(:sha256, &1))
-    |> Base.encode16(case: :lower)
   end
 end

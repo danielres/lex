@@ -3,7 +3,10 @@ defmodule Lex.Wiki.Page do
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.HasPrivilege
+  alias Lex.Accounts.Membership
   alias Lex.Accounts.User
+  alias Lex.Topics.Topic
+  alias Lex.Validations.RelationshipInSpace
   alias Lex.Wiki.Page.Changes.SetNameAndSlug
   alias Lex.Wiki.PageSlug
   alias Lex.Wiki.PageName
@@ -14,6 +17,19 @@ defmodule Lex.Wiki.Page do
     extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  def save(scope, page, snapshots, metadata),
+    do: __MODULE__.Save.run(scope, page, snapshots, metadata)
+
+  postgres do
+    table "pages"
+    repo Lex.Repo
+
+    references do
+      reference :topic, on_delete: :delete
+      reference :membership, on_delete: :delete
+    end
+  end
 
   paper_trail do
     primary_key_type :uuid_v7
@@ -27,11 +43,6 @@ defmodule Lex.Wiki.Page do
     mixin {Lex.Updates.History, :version, []}
   end
 
-  postgres do
-    table "pages"
-    repo Lex.Repo
-  end
-
   code_interface do
     define :get, action: :read, get_by: [:id]
     define :list, action: :list
@@ -42,18 +53,31 @@ defmodule Lex.Wiki.Page do
     defaults [:read, :destroy]
 
     read :list do
+      filter expr(is_nil(topic_id) and is_nil(membership_id))
       prepare build(load: [:author, :last_updated_at], sort: :name)
     end
 
     create :create do
       accept [:name]
+      require_attributes [:name]
 
       change relate_actor(:author)
       change SetNameAndSlug
     end
 
+    create :create_for_variant do
+      public? false
+      accept [:topic_id, :membership_id]
+
+      change relate_actor(:author)
+      validate present([:topic_id, :membership_id], exactly: 1)
+      validate {RelationshipInSpace, relationship: :topic}
+      validate {RelationshipInSpace, relationship: :membership}
+    end
+
     update :rename do
       accept [:name]
+      require_attributes [:name]
       require_atomic? false
 
       change SetNameAndSlug
@@ -62,15 +86,23 @@ defmodule Lex.Wiki.Page do
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      forbid_unless ActiveMember
+      authorize_if expr(is_nil(membership_id) or membership.status == :active)
+      authorize_if expr(membership.status == :disabled and space.owner_id == ^actor(:id))
     end
 
-    policy action([:create, :rename]) do
+    policy action(:create_for_variant) do
+      forbid_if always()
+    end
+
+    policy action(:create) do
       authorize_if {HasPrivilege, privilege: :edit_pages}
     end
 
-    policy action(:destroy) do
+    policy action([:rename, :destroy]) do
       forbid_if expr(slug == "home")
+      # Only allow direct deletion of standalone wiki pages (not attached to topic/membership)
+      forbid_if expr(not is_nil(topic_id) or not is_nil(membership_id))
       authorize_if {HasPrivilege, privilege: :edit_pages}
     end
   end
@@ -82,7 +114,7 @@ defmodule Lex.Wiki.Page do
 
     publish :create, "pages"
     publish :rename, "pages"
-    publish :destroy, "pages"
+    publish_all :destroy, "pages"
   end
 
   multitenancy do
@@ -94,12 +126,10 @@ defmodule Lex.Wiki.Page do
     uuid_v7_primary_key :id
 
     attribute :name, :string do
-      allow_nil? false
       public? true
     end
 
     attribute :slug, Lex.Wiki.PageSlug do
-      allow_nil? false
       public? true
     end
 
@@ -108,6 +138,9 @@ defmodule Lex.Wiki.Page do
   end
 
   relationships do
+    belongs_to :topic, Topic, attribute_public?: true
+    belongs_to :membership, Membership, attribute_public?: true
+
     belongs_to :author, User do
       allow_nil? false
     end
@@ -132,10 +165,43 @@ defmodule Lex.Wiki.Page do
   end
 
   identities do
+    identity :unique_topic, [:topic_id]
+    identity :unique_membership, [:membership_id]
+
     identity :unique_slug, [:slug],
       eager_check?: true,
       field_names: [:name],
       message: "Not available"
+  end
+
+  def host(
+        %Lex.Scope{space: %{id: space_id}} = scope,
+        %{__struct__: __MODULE__, space_id: space_id} = page
+      ) do
+    case page do
+      %{membership_id: id} when not is_nil(id) ->
+        Membership |> Ash.get(id, scope: scope, not_found_error?: false)
+
+      %{topic_id: id} when not is_nil(id) ->
+        Topic |> Ash.get(id, scope: scope, not_found_error?: false)
+
+      _page ->
+        {:ok, page}
+    end
+  end
+
+  def host(%Lex.Scope{}, _page), do: {:ok, nil}
+
+  def description(scope, resource) do
+    filter =
+      case resource do
+        %Topic{id: id} -> %{topic_id: id}
+        %Membership{id: id} -> %{membership_id: id}
+      end
+
+    __MODULE__
+    |> Ash.Query.filter_input(filter)
+    |> Ash.read_one(scope: scope)
   end
 
   def ensure(scope, name) do

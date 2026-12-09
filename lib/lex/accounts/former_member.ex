@@ -9,6 +9,7 @@ defmodule Lex.Accounts.FormerMember do
   """
 
   alias Lex.Accounts.Membership
+  alias Lex.Scope
 
   use Ash.Resource,
     otp_app: :lex,
@@ -17,30 +18,13 @@ defmodule Lex.Accounts.FormerMember do
     authorizers: [Ash.Policy.Authorizer]
 
   postgres do
-    table("memberships")
-    repo(Lex.Repo)
-    migrate?(false)
+    table "memberships"
+    repo Lex.Repo
+    migrate? false
   end
 
   resource do
-    base_filter(expr(status != :active and not is_nil(slug)))
-  end
-
-  actions do
-    defaults([:read])
-
-    read :by_number do
-      argument :number, :integer do
-        allow_nil? false
-        constraints min: 1
-      end
-    end
-  end
-
-  policies do
-    policy action_type(:read) do
-      authorize_if(Lex.Accounts.Membership.Checks.ActiveMember)
-    end
+    base_filter expr(status != :active and not is_nil(slug))
   end
 
   field_policies do
@@ -53,18 +37,35 @@ defmodule Lex.Accounts.FormerMember do
     end
   end
 
+  actions do
+    defaults [:read]
+
+    read :by_number do
+      argument :number, :integer do
+        allow_nil? false
+        constraints min: 1
+      end
+    end
+  end
+
+  policies do
+    policy action_type(:read) do
+      authorize_if Lex.Accounts.Membership.Checks.ActiveMember
+    end
+  end
+
   multitenancy do
-    strategy(:attribute)
-    attribute(:space_id)
+    strategy :attribute
+    attribute :space_id
   end
 
   attributes do
-    uuid_v7_primary_key(:id)
-    attribute(:space_id, :uuid, allow_nil?: false)
-    attribute(:user_id, :uuid, allow_nil?: false)
-    attribute(:status, :atom, allow_nil?: false)
-    attribute(:slug, :string, public?: true)
-    attribute(:inserted_at, :utc_datetime_usec, allow_nil?: false)
+    uuid_v7_primary_key :id
+    attribute :space_id, :uuid, allow_nil?: false
+    attribute :user_id, :uuid, allow_nil?: false
+    attribute :status, :atom, allow_nil?: false
+    attribute :slug, :string, public?: true
+    attribute :inserted_at, :utc_datetime_usec, allow_nil?: false
   end
 
   def find_by_number(scope, value) do
@@ -100,7 +101,7 @@ defmodule Lex.Accounts.FormerMember do
   def get_membership(_scope, nil), do: nil
 
   def get_membership(scope, %{id: id}) do
-    with true <- scope.user.id == scope.space.owner_id,
+    with true <- Scope.space_owner?(scope),
          {:ok, %Membership{status: status, slug: slug} = membership}
          when status != :active and is_binary(slug) <- scope |> Membership.get(id) do
       membership |> Ash.load!(:hue, scope: scope)

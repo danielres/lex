@@ -1,10 +1,10 @@
 .lexical-editor {
   .wiki-page-embed {
     @apply relative my-4 min-w-0;
-    @apply bg-base-300/20;
-    @apply p-3;
-    @apply rounded-box;
-    @apply border-[1.75px] border-dashed border-base-content/40;
+    /* @apply bg-base-300/20; */
+    /* @apply p-3; */
+    /* @apply rounded-box; */
+    @apply border-l-2 border-dashed border-base-content/20;
 
     .lexical-embedded-page {
       @apply max-h-64 overflow-auto;

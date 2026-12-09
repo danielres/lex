@@ -5,28 +5,38 @@ defmodule LexWeb.CollaborationChannel do
 
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Access
   alias Lex.Collaboration
+  alias Lex.Wiki.Page
   alias Yex.Sync
   alias Yex.Sync.SharedDoc
 
   @membership_retry_interval 2_000
 
   @impl true
-  def join("y_doc:" <> room, _payload, socket) when room != "" do
-    with :ok <- Membership.subscribe(socket.assigns.scope),
-         {:ok, shared_doc} <- Collaboration.open_document(socket.assigns.scope, room),
+  def join("y_doc:" <> room, _payload, socket) do
+    scope = socket.assigns.scope
+
+    with {:ok, %{page: page}} <- Collaboration.fetch_room(scope, room),
+         :ok <- Membership.subscribe(scope),
+         :ok <- subscribe_profile(scope, page),
+         {:ok, shared_doc} <- Collaboration.open_document(scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
       socket =
         socket
         |> assign(:membership_retry_timer, nil)
         |> assign(:membership_status, :active)
+        |> assign(:page, page)
         |> assign(:room, room)
         |> assign(:shared_doc, shared_doc)
 
       {:ok, socket}
     else
-      {:error, reason} -> {:error, %{reason: inspect(reason)}}
+      {:error, reason} when reason in [:invalid_room, :page_not_found] ->
+        {:error, %{reason: inspect(reason)}}
+
+      {:error, reason} ->
+        Logger.warning("Could not join collaboration room #{inspect(room)}: #{inspect(reason)}")
+        {:error, %{reason: ":document_unavailable"}}
     end
   end
 
@@ -66,11 +76,11 @@ defmodule LexWeb.CollaborationChannel do
 
   def handle_in("yjs", message, socket) when is_binary(message) do
     with {:ok, socket} <- refresh_scope(socket) do
-      scope = socket.assigns.scope
+      %{scope: scope, page: page} = socket.assigns
+      document_update? = Collaboration.document_update?(message)
 
-      if scope |> Access.can?(:edit_pages) or
-           !Collaboration.document_update?(message) do
-        membership = socket.assigns.scope.membership
+      if !document_update? or can_edit_page?(scope, page) do
+        membership = scope.membership
 
         :ok = SharedDoc.send_yjs_message(socket.assigns.shared_doc, message)
         :ok = Collaboration.record_update(socket.assigns.room, membership.id, message)
@@ -140,6 +150,13 @@ defmodule LexWeb.CollaborationChannel do
 
   def terminate(_reason, _socket), do: :ok
 
+  defp can_edit_page?(scope, page) do
+    case scope |> Page.host(page) do
+      {:ok, host} -> Page.Host.can_edit_page?(scope, host)
+      {:error, _reason} -> false
+    end
+  end
+
   defp refresh_scope(socket) do
     scope = socket.assigns.scope
 
@@ -147,13 +164,27 @@ defmodule LexWeb.CollaborationChannel do
     |> Membership.get()
     |> case do
       {:ok, %{status: :active} = membership} ->
+        refresh_document_access(socket, %{scope | membership: membership})
+
+      {:ok, _membership} ->
+        :inactive
+
+      {:error, error} ->
+        socket = socket |> mark_membership_unavailable(error)
+        {:unavailable, socket}
+    end
+  end
+
+  defp refresh_document_access(socket, scope) do
+    case Page.get(socket.assigns.page.id, scope: scope, not_found_error?: false) do
+      {:ok, %Page{} = page} ->
         recovering? = socket.assigns.membership_status == :unavailable
-        scope = %{scope | membership: membership}
 
         socket =
           socket
           |> cancel_membership_retry()
           |> assign(:membership_status, :active)
+          |> assign(:page, page)
           |> assign(:scope, scope)
 
         if recovering? do
@@ -162,12 +193,25 @@ defmodule LexWeb.CollaborationChannel do
 
         {:ok, socket}
 
-      {:ok, _membership} ->
+      {:ok, nil} ->
         :inactive
 
       {:error, error} ->
         socket = socket |> mark_membership_unavailable(error)
         {:unavailable, socket}
+    end
+  end
+
+  defp subscribe_profile(_scope, %{membership_id: nil}), do: :ok
+
+  defp subscribe_profile(scope, page) do
+    with {:ok, %{user_id: user_id}} <-
+           Ash.get(Membership, page.membership_id, tenant: page.space_id, authorize?: false) do
+      if user_id == scope.user.id do
+        :ok
+      else
+        scope |> Membership.subscribe(user_id)
+      end
     end
   end
 

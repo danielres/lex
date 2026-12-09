@@ -77,7 +77,9 @@ defmodule Lex.Updates do
   defp read_revisions(scope, cutoff) do
     revisions =
       PageRevision
-      |> Ash.Query.filter(inserted_at >= ^cutoff)
+      |> Ash.Query.filter(
+        inserted_at >= ^cutoff and is_nil(page.topic_id) and is_nil(page.membership_id)
+      )
       |> Ash.Query.sort(inserted_at: :desc, id: :desc)
       |> Ash.Query.limit(@candidate_limit)
       |> Ash.Query.select([
@@ -102,7 +104,12 @@ defmodule Lex.Updates do
         kind = if revision.restored_from_revision_id, do: :restored, else: :updated
 
         [
-          entry(revision.id, kind, revision.page, revision.saved_by_membership_id, revision.inserted_at,
+          entry(
+            revision.id,
+            kind,
+            revision.page,
+            revision.saved_by_membership_id,
+            revision.inserted_at,
             revision: revision.number,
             contributor_membership_ids: Map.get(contributor_membership_ids, revision.id, [])
           )
@@ -129,12 +136,14 @@ defmodule Lex.Updates do
 
   defp group(entry, [previous | rest] = entries) do
     same_burst? =
-      entry.actor_membership_id != nil and entry.actor_membership_id == previous.actor_membership_id and
+      entry.actor_membership_id != nil and
+        entry.actor_membership_id == previous.actor_membership_id and
         DateTime.diff(entry.at, previous.started_at, :microsecond) <= 600_000_000
 
     cond do
       same_burst? and previous.kind == :created and entry.kind == :updated and
-        entry.revision == 1 and Enum.all?(entry.contributor_membership_ids, &(&1 == entry.actor_membership_id)) ->
+        entry.revision == 1 and
+          Enum.all?(entry.contributor_membership_ids, &(&1 == entry.actor_membership_id)) ->
         [%{previous | at: entry.at} | rest]
 
       same_burst? and entry.kind == previous.kind and entry.kind in [:renamed, :updated] ->
@@ -143,7 +152,8 @@ defmodule Lex.Updates do
           | at: entry.at,
             after: entry.after,
             revision: entry.revision,
-            contributor_membership_ids: Enum.uniq(previous.contributor_membership_ids ++ entry.contributor_membership_ids)
+            contributor_membership_ids:
+              Enum.uniq(previous.contributor_membership_ids ++ entry.contributor_membership_ids)
         }
 
         [grouped | rest]
@@ -158,6 +168,8 @@ defmodule Lex.Updates do
   defp credited_membership_ids(%{kind: :joined, target: %Membership{id: id}}),
     do: [id]
 
-  defp credited_membership_ids(%{kind: :updated, contributor_membership_ids: [_ | _] = ids}), do: ids
+  defp credited_membership_ids(%{kind: :updated, contributor_membership_ids: [_ | _] = ids}),
+    do: ids
+
   defp credited_membership_ids(entry), do: List.wrap(entry.actor_membership_id)
 end

@@ -32,10 +32,20 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/wiki/#{page.slug}"
   end
 
-  def to(%Scope{} = scope, %Page{} = page, revision_number)
-      when is_integer(revision_number) or is_binary(revision_number) do
-    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{revision_number}"
+  def to(%Scope{} = scope, %Membership{} = member, number) do
+    ~p"/#{scope.space.slug}/members/#{member.slug}/versions/#{number}"
   end
+
+  def to(%Scope{} = scope, %Topic{} = topic, number) do
+    ~p"/#{scope.space.slug}/topics/#{topic.slug}/versions/#{number}"
+  end
+
+  def to(%Scope{} = scope, %Page{} = page, number) do
+    ~p"/#{scope.space.slug}/wiki/#{page.slug}/versions/#{number}"
+  end
+
+  def index(%Scope{} = scope, %Topic{}), do: topics(scope)
+  def index(%Scope{} = scope, %Page{}), do: wiki(scope)
 
   def spaces, do: ~p"/"
   def sign_in, do: ~p"/sign-in"
@@ -48,6 +58,14 @@ defmodule LexWeb.Router.Path do
 
   def onboarding(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/join"
+  end
+
+  def revisions(%Scope{} = scope, %Membership{} = member) do
+    ~p"/#{scope.space.slug}/members/#{member.slug}/versions"
+  end
+
+  def revisions(%Scope{} = scope, %Topic{} = topic) do
+    ~p"/#{scope.space.slug}/topics/#{topic.slug}/versions"
   end
 
   def revisions(%Scope{} = scope, %Page{} = page) do

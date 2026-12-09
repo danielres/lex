@@ -9,8 +9,6 @@ defmodule Lex.Collaboration do
   alias Lex.Collaboration.Contributors
   alias Lex.Collaboration.Persistence
   alias Lex.Wiki.Page
-  alias Lex.Wiki.PageDocument
-  alias Lex.Wiki.PageRevision
   alias Yex.Sync
   alias Yex.Sync.SharedDoc
 
@@ -18,10 +16,15 @@ defmodule Lex.Collaboration do
   @registry __MODULE__.Registry
   @supervisor __MODULE__.DocumentSupervisor
 
-  def open_document(scope, room) when is_binary(room) do
+  def fetch_room(scope, room) when is_binary(room) do
     with {:ok, document_ref} <- parse_room(room),
          {:ok, page} <- scope |> load_page(document_ref.page_id) do
-      document_ref = %{document_key: document_ref.document_key, page: page}
+      {:ok, %{document_key: document_ref.document_key, page: page}}
+    end
+  end
+
+  def open_document(scope, room) when is_binary(room) do
+    with {:ok, document_ref} <- scope |> fetch_room(room) do
       find_or_start_document(room, document_ref)
     end
   end
@@ -61,70 +64,38 @@ defmodule Lex.Collaboration do
     do: {:error, :missing_document_snapshots}
 
   def save(scope, page, documents, restored_from_revision_id) when is_list(documents) do
-    with :ok <- scope |> validate_source_revision(page, restored_from_revision_id),
-         {:ok, snapshots} <- snapshots(documents),
-         {:ok, main_snapshot} <- main_snapshot(snapshots) do
+    with {:ok, snapshots} <- snapshots(documents),
+         {:ok, _main_snapshot} <- main_snapshot(snapshots) do
       rooms = Enum.map(snapshots, &"#{page.id}/#{&1.document_key}")
       contributions = Contributors.capture(rooms)
 
-      result =
-        with {:ok, counts} <- save_documents(scope, page, snapshots),
-             {:ok, revision} <-
-               scope
-               |> PageRevision.record(
-                 page,
-                 %{
-                   contributor_membership_ids: contributions.contributor_membership_ids,
-                   lexical_state: main_snapshot.lexical_state,
-                   search_text: search_text(snapshots)
-                 },
-                 restored_from_revision_id
-               ) do
-          {:ok, Map.put(counts, :revision, revision)}
-        end
+      metadata = %{
+        contributor_membership_ids: contributions.contributor_membership_ids,
+        restored_from_revision_id: restored_from_revision_id
+      }
 
-      case result do
-        {:ok, _counts} = success ->
-          :ok = Contributors.acknowledge(contributions)
-          success
-
-        {:error, _reason} = error ->
-          error
+      with {:ok, prepared} <- prepare_documents(page, snapshots),
+           :ok <- scope |> Page.save(page, prepared, metadata) do
+        Contributors.acknowledge(contributions)
       end
     end
   end
 
-  defp validate_source_revision(_scope, _page, nil), do: :ok
+  defp prepare_documents(page, snapshots) do
+    snapshots
+    |> Enum.reduce_while({:ok, []}, fn snapshot, {:ok, prepared} ->
+      key = snapshot.document_key
 
-  defp validate_source_revision(scope, page, revision_id) do
-    scope
-    |> PageRevision.get(page, revision_id)
-    |> case do
-      {:ok, nil} -> {:error, :revision_not_found}
-      {:ok, _revision} -> :ok
-      {:error, error} -> {:error, error}
-    end
-  end
-
-  defp save_documents(scope, page, snapshots) do
-    Enum.reduce_while(snapshots, {:ok, %{saved: 0, unchanged: 0}}, fn snapshot, result ->
-      with {:ok, status} <- scope |> save_document(page, snapshot) do
-        {:ok, counts} = result
-        counts = Map.update!(counts, status, &(&1 + 1))
-        {:cont, {:ok, counts}}
+      with {:ok, shared_doc} <- active_document(page, key),
+           {:ok, yjs_state} <- shared_doc |> SharedDoc.get_doc() |> Yex.encode_state_as_update() do
+        {:cont, {:ok, [Map.put(snapshot, :yjs_state, yjs_state) | prepared]}}
       else
-        {:error, reason} ->
-          error = {:document_save_failed, snapshot.document_key, reason}
-          {:halt, {:error, error}}
+        {:error, reason} -> {:halt, {:error, {:document_save_failed, key, reason}}}
       end
     end)
-  end
-
-  defp save_document(scope, page, snapshot) do
-    with {:ok, shared_doc} <- active_document(page, snapshot.document_key) do
-      doc = SharedDoc.get_doc(shared_doc)
-
-      scope |> PageDocument.save(page, snapshot.document_key, doc, snapshot)
+    |> case do
+      {:ok, prepared} -> {:ok, Enum.reverse(prepared)}
+      error -> error
     end
   end
 
@@ -186,13 +157,6 @@ defmodule Lex.Collaboration do
       nil -> {:error, :missing_main_document_snapshot}
       snapshot -> {:ok, snapshot}
     end
-  end
-
-  defp search_text(snapshots) do
-    snapshots
-    |> Enum.map(&String.trim(&1.search_text))
-    |> Enum.reject(&(&1 == ""))
-    |> Enum.join("\n")
   end
 
   defp start_document(room, document_ref) do

@@ -17,7 +17,8 @@ defmodule Lex.Collaboration.ContributorsTest do
 
     capture = Contributors.capture([main_room, caption_room])
 
-    assert Enum.sort(capture.contributor_membership_ids) == Enum.sort([first_membership_id, second_membership_id])
+    assert Enum.sort(capture.contributor_membership_ids) ==
+             Enum.sort([first_membership_id, second_membership_id])
   end
 
   test "acknowledges captured contributions without clearing newer updates" do

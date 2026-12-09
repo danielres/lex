@@ -2,6 +2,7 @@ defmodule Lex.Topics.Topic do
   alias Lex.Accounts
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Changes
+  alias Lex.Wiki.Page
 
   use Ash.Resource,
     otp_app: :lex,
@@ -10,6 +11,11 @@ defmodule Lex.Topics.Topic do
     extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  postgres do
+    table "topics"
+    repo Lex.Repo
+  end
 
   paper_trail do
     primary_key_type :uuid_v7
@@ -23,20 +29,17 @@ defmodule Lex.Topics.Topic do
     mixin {Lex.Updates.History, :version, []}
   end
 
-  postgres do
-    table "topics"
-    repo Lex.Repo
-  end
-
   actions do
     defaults [:read]
 
     create :create do
       accept [:name]
       primary? true
+      touches_resources [Page]
 
       change relate_actor(:author)
       change {Changes.GenerateSlug, from: :name}
+      change {Page.Changes.CreateDescription, foreign_key: :topic_id}
     end
 
     update :rename do

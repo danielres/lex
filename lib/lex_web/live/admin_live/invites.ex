@@ -104,6 +104,6 @@ defmodule LexWeb.AdminLive.Invites do
   defp operation_failed(socket, message, error) do
     Logger.warning("#{message}: #{inspect(error)}")
 
-    socket |> put_flash(:error, message)
+    socket |> Toast.put_toast(:error, message)
   end
 end

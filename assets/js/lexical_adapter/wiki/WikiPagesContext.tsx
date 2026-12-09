@@ -31,7 +31,7 @@ export interface WikiPageContent {
 }
 
 export interface WikiPageRepository {
-  save(id: string, snapshots: DocumentSnapshot[]): Promise<boolean>;
+  save?(id: string, snapshots: DocumentSnapshot[]): Promise<boolean>;
   createCollaboration(id: string): EditorCollaboration;
   ensure(title: string): Promise<WikiPageReference>;
   loadContent(id: string): Promise<WikiPageContent | null>;
@@ -53,7 +53,6 @@ interface WikiPagesContextValue {
   pages: WikiPageReference[];
   resolvePage(id: string): Promise<WikiPageReference | null>;
   repository: WikiPageRepository;
-  savePage(id: string, snapshots: DocumentSnapshot[]): Promise<boolean>;
 }
 
 const WikiPagesContext = createContext<WikiPagesContextValue | null>(null);
@@ -215,11 +214,6 @@ export function WikiPagesProvider({
     );
   }, []);
 
-  const savePage = useCallback(
-    (id: string, snapshots: DocumentSnapshot[]) => repository.save(id, snapshots),
-    [repository],
-  );
-
   const pages = useMemo(
     () =>
       Array.from(pageById.values()).sort((left, right) =>
@@ -248,7 +242,6 @@ export function WikiPagesProvider({
       pages,
       resolvePage,
       repository,
-      savePage,
     }),
     [
       activeInlineEmbed,
@@ -265,7 +258,6 @@ export function WikiPagesProvider({
       pages,
       resolvePage,
       repository,
-      savePage,
     ],
   );
 

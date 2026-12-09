@@ -26,9 +26,9 @@ export const createLexicalHooks = (csrfToken) => ({
       const loadPageContentEvent = this.el.dataset.loadPageContentEvent
       const savePageEvent = this.el.dataset.savePageEvent
       const saveEvent = this.el.dataset.saveEvent
-      const restoreCommitEvent = this.el.dataset.restoreCommitEvent
+      const saveRestoredEvent = this.el.dataset.saveRestoredEvent
       const restorePreserveEvent = this.el.dataset.restorePreserveEvent
-      const restoreRequestEvent = this.el.dataset.restoreRequestEvent
+      const restoreStartedEvent = this.el.dataset.restoreStartedEvent
       const saveRequestEvent = this.el.dataset.saveRequestEvent
 
       const wikiPageRepository = createWikiPageRepository({
@@ -59,7 +59,7 @@ export const createLexicalHooks = (csrfToken) => ({
 
       this.saveRequestRef = this.handleEvent(
         saveRequestEvent,
-        async () => {
+        async ({request_id}) => {
           try {
             if (!this.lexicalEditor) {
               throw new Error('Lexical editor is not mounted')
@@ -70,11 +70,11 @@ export const createLexicalHooks = (csrfToken) => ({
               await this.lexicalEditor.captureDocumentSnapshots()
             const documents = documentSnapshotsToParams(snapshots)
 
-            this.pushEvent(saveEvent, {documents})
+            this.pushEvent(saveEvent, {documents, request_id})
           } catch (error) {
             const reason =
               error instanceof Error ? error.message : String(error)
-            this.pushEvent(saveEvent, {error: reason})
+            this.pushEvent(saveEvent, {error: reason, request_id})
           }
         },
       )
@@ -89,8 +89,8 @@ export const createLexicalHooks = (csrfToken) => ({
         },
       )
 
-      this.restoreRequestRef = this.handleEvent(
-        restoreRequestEvent,
+      this.restoreStartedRef = this.handleEvent(
+        restoreStartedEvent,
         async ({lexical_state, revision_id}) => {
           try {
             if (!this.lexicalEditor)
@@ -107,12 +107,12 @@ export const createLexicalHooks = (csrfToken) => ({
             const snapshots =
               await this.lexicalEditor.restoreRevision(lexical_state)
 
-            this.pushEvent(restoreCommitEvent, {
+            this.pushEvent(saveRestoredEvent, {
               documents: documentSnapshotsToParams(snapshots),
               revision_id,
             })
           } catch (_error) {
-            this.pushEvent(restoreCommitEvent, {
+            this.pushEvent(saveRestoredEvent, {
               error: 'restore_failed',
               revision_id,
             })
@@ -129,7 +129,7 @@ export const createLexicalHooks = (csrfToken) => ({
     destroyed() {
       this.removeHandleEvent(this.saveRequestRef)
       this.removeHandleEvent(this.pageContentUpdatedRef)
-      this.removeHandleEvent(this.restoreRequestRef)
+      this.removeHandleEvent(this.restoreStartedRef)
       this.lexicalEditor?.unmount()
     },
   },

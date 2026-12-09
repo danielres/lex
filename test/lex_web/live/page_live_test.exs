@@ -19,11 +19,10 @@ defmodule LexWeb.PageLiveTest do
   test "a direct visit offers to create a missing page with a title", %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 
-    assert has_element?(view, "[data-testid='missing-page']", "This page doesn’t exist")
+    assert has_element?(view, "[data-testid='missing-page']")
     assert has_element?(view, "[data-testid='page-creation-form']")
-    assert has_element?(view, "[data-testid='page-creation-form'] input[value='New Page']")
     assert has_element?(view, "[data-testid='page-slug-preview']", "wiki/new-page")
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
 
     view
     |> form("[data-testid='page-creation-form']", page: %{name: "Different Page"})
@@ -48,7 +47,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_submit()
 
     assert_redirect(view, ~p"/test-space/wiki/a-better-title")
-    assert [%{name: "A Better Title", slug: "a-better-title"}] = Ash.read!(Page, scope: scope)
+    assert [%{name: "A Better Title", slug: "a-better-title"}] = Page.list!(scope: scope)
   end
 
   test "redirects a noncanonical page URL to its canonical slug", %{conn: conn} do
@@ -70,14 +69,14 @@ defmodule LexWeb.PageLiveTest do
   test "preserves revision routes when canonicalizing a page URL", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
 
-    revisions_path = ~p"/test-space/wiki/Home/revisions"
-    canonical_revisions_path = ~p"/test-space/wiki/home/revisions"
+    revisions_path = ~p"/test-space/wiki/Home/versions"
+    canonical_revisions_path = ~p"/test-space/wiki/home/versions"
 
     assert {:error, {:live_redirect, %{to: ^canonical_revisions_path}}} =
              live(conn, revisions_path)
 
-    revision_path = ~p"/test-space/wiki/Home/revisions/3"
-    canonical_revision_path = ~p"/test-space/wiki/home/revisions/3"
+    revision_path = ~p"/test-space/wiki/Home/versions/3"
+    canonical_revision_path = ~p"/test-space/wiki/home/versions/3"
 
     assert {:error, {:live_redirect, %{to: ^canonical_revision_path}}} =
              live(conn, revision_path)
@@ -86,17 +85,17 @@ defmodule LexWeb.PageLiveTest do
   test "revision routes require an existing page", %{conn: conn, scope: scope} do
     canonical_error =
       assert_raise Ash.Error.Query.NotFound, fn ->
-        get(conn, "/test-space/wiki/missing/revisions")
+        get(conn, "/test-space/wiki/missing/versions")
       end
 
     noncanonical_error =
       assert_raise Ash.Error.Query.NotFound, fn ->
-        get(conn, "/test-space/wiki/Missing/revisions")
+        get(conn, "/test-space/wiki/Missing/versions")
       end
 
     assert Plug.Exception.status(canonical_error) == 404
     assert Plug.Exception.status(noncanonical_error) == 404
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
   end
 
   test "members without page editing privileges can read but cannot edit or create pages", %{
@@ -106,8 +105,6 @@ defmodule LexWeb.PageLiveTest do
     page = scope |> Page.ensure!("Existing Page")
     member = create_user("Reader")
     member_scope = scope |> add_member(member, "Reader")
-    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [])
-    member_scope = %{member_scope | membership: membership}
     conn = conn |> recycle() |> log_in_user(member)
 
     assert {:ok, fetched_page} = member_scope |> Page.fetch_by_slug(page.slug)
@@ -124,7 +121,7 @@ defmodule LexWeb.PageLiveTest do
     |> element("[data-testid='page-info-toggle']")
     |> render_click()
 
-    refute has_element?(view, "[data-testid='rename-open']")
+    refute has_element?(view, "[data-testid='rename-start']")
 
     render_hook(view, "rename:change", %{
       "rename" => %{"name" => "Forbidden Rename"}
@@ -165,6 +162,7 @@ defmodule LexWeb.PageLiveTest do
     scope |> Page.ensure!("Home")
     member = create_user("Connected Editor")
     member_scope = scope |> add_member(member, "Connected Editor")
+    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
     conn = conn |> recycle() |> log_in_user(member)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
@@ -173,7 +171,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-editable='true']")
 
     assert {:ok, _membership} =
-             scope |> Membership.set_privileges(member_scope.membership, [])
+             scope |> Membership.set_privileges(membership, [])
 
     refute has_element?(view, "[data-testid='editing-toggle']")
     assert has_element?(view, "[data-testid='page-editor'][data-editable='false']")
@@ -206,14 +204,14 @@ defmodule LexWeb.PageLiveTest do
   test "revisiting a slug reuses its page id", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Summer Activities")
     {:ok, _view, first_html} = live(conn, ~p"/test-space/wiki/summer-activities")
-    [page] = Ash.read!(Page, scope: scope)
+    [page] = Page.list!(scope: scope)
 
     second_conn = conn |> recycle() |> log_in_user(scope.user)
     {:ok, _view, second_html} = live(second_conn, ~p"/test-space/wiki/summer-activities")
 
     assert first_html =~ ~s(data-document-id="#{page.id}")
     assert second_html =~ ~s(data-document-id="#{page.id}")
-    assert length(Ash.read!(Page, scope: scope)) == 1
+    assert length(Page.list!(scope: scope)) == 1
   end
 
   test "different slugs use different collaboration document ids", %{conn: conn, scope: scope} do
@@ -223,7 +221,7 @@ defmodule LexWeb.PageLiveTest do
     summer_conn = conn |> recycle() |> log_in_user(scope.user)
     {:ok, _view, summer_html} = live(summer_conn, ~p"/test-space/wiki/summer-activities")
 
-    [home, summer] = Page |> Ash.Query.sort(:slug) |> Ash.read!(scope: scope)
+    [home, summer] = Page.list!(scope: scope)
 
     assert home_html =~ ~s(data-document-id="#{home.id}")
     assert summer_html =~ ~s(data-document-id="#{summer.id}")
@@ -248,9 +246,9 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
     snapshot = document_snapshot("main", "Reusable content")
 
-    assert {:ok, :saved} =
+    assert :ok =
              scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                embedded_page,
                "main",
                document("Reusable content"),
@@ -279,9 +277,9 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
     snapshot = document_snapshot("main", "Private content")
 
-    assert {:ok, :saved} =
+    assert :ok =
              other_scope
-             |> PageDocument.save(
+             |> Lex.DataCase.save_page_document(
                other_page,
                "main",
                document("Private content"),
@@ -319,10 +317,10 @@ defmodule LexWeb.PageLiveTest do
     assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
   end
 
-  test "the lock button toggles whether the editor is editable", %{conn: conn, scope: scope} do
+  test "Done saves the editor and returns to the page", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
-    [page] = Ash.read!(Page, scope: scope)
+    [page] = Page.list!(scope: scope)
     {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
     :ok = SharedDoc.observe(shared_doc)
 
@@ -332,22 +330,28 @@ defmodule LexWeb.PageLiveTest do
     enable_editing(view)
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
-    assert has_element?(view, "button[aria-label='End editing']")
-    assert has_element?(view, "[data-testid='revisions-toggle']")
+    assert has_element?(view, "[data-testid='page-done']")
+    refute has_element?(view, "[data-testid='revisions-toggle']")
 
     view
-    |> element("[data-testid='editing-toggle']")
+    |> element("[data-testid='page-done']")
     |> render_click()
 
-    assert_push_event(view, "page_save_requested", %{})
+    assert_push_event(view, "page_save_requested", %{request_id: request_id})
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Saving document'][disabled]")
+    view |> element("[data-testid='page-done']") |> render_click()
+    refute_push_event(view, "page_save_requested", %{})
 
     render_hook(view, "editing:save", %{
+      "request_id" => request_id,
       "documents" => [document_snapshot("main", "Home content")]
     })
 
-    assert_patch(view, ~p"/test-space/wiki/home")
+    refute_patched(view)
+
+    render_click(view, "editing:done")
+    refute_patched(view)
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
     assert has_element?(view, "button[aria-label='Enable editing']")
     assert [page_document] = Ash.read!(PageDocument, scope: scope)
     assert page_document.search_text == "Home content"
@@ -367,16 +371,60 @@ defmodule LexWeb.PageLiveTest do
     enable_editing(view)
 
     view
-    |> element("[data-testid='editing-toggle']")
+    |> element("[data-testid='page-done']")
     |> render_click()
 
-    assert_push_event(view, "page_save_requested", %{})
+    assert_push_event(view, "page_save_requested", %{request_id: request_id})
 
-    render_hook(view, "editing:save", %{"error" => "snapshot_failed"})
+    render_hook(view, "editing:save", %{"request_id" => request_id, "error" => "snapshot_failed"})
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
-    assert has_element?(view, "button[aria-label='End editing']")
+    assert has_element?(view, "[data-testid='page-done']")
     assert render(view) =~ "Could not save the document"
+    refute_patched(view)
+  end
+
+  test "ignores old save replies after navigating to another editing session", %{
+    conn: conn,
+    scope: scope
+  } do
+    original = Page.ensure!(scope, "Original Page")
+    destination = Page.ensure!(scope, "Destination Page")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/original-page")
+
+    enable_editing(view)
+    view |> element("[data-testid='page-done']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{request_id: original_id})
+
+    destination_path = ~p"/test-space/wiki/destination-page"
+    render_patch(view, destination_path)
+    assert_patch(view, destination_path)
+
+    enable_editing(view)
+    view |> element("[data-testid='page-done']") |> render_click()
+    assert_push_event(view, "page_save_requested", %{request_id: destination_id})
+    refute original_id == destination_id
+
+    render_hook(view, "editing:save", %{
+      "request_id" => original_id,
+      "documents" => [document_snapshot("main", "Old content")]
+    })
+
+    assert_reply(view, %{ok: false})
+    render_hook(view, "editing:save", %{"request_id" => original_id, "error" => "late"})
+    assert_reply(view, %{ok: false})
+    refute render(view) =~ "Could not save the document"
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
+    assert [] = PageRevision.list!(scope, original)
+    assert [] = PageRevision.list!(scope, destination)
+
+    render_hook(view, "editing:save", %{
+      "request_id" => destination_id,
+      "error" => "snapshot_failed"
+    })
+
+    assert_reply(view, %{ok: false})
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
   end
 
   test "page info links to the author’s space identity", %{conn: conn, scope: scope} do
@@ -384,6 +432,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, invitation} = Membership.invite(scope, author.id)
     author_scope = %{scope | user: author, membership: invitation}
     {:ok, membership} = Membership.accept(author_scope, invitation, "Space Author")
+    {:ok, membership} = scope |> Membership.set_privileges(membership, [:edit_pages])
     Page.ensure!(%{author_scope | membership: membership}, "Shared Page")
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/shared-page")
@@ -437,6 +486,44 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(second_view, "h2", "Winter Activities")
   end
 
+  test "saves to the renamed page when another tab renames it during editing", %{
+    conn: conn,
+    scope: scope
+  } do
+    page = scope |> Page.ensure!("Summer Activities")
+    {:ok, editor, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+    second_conn = conn |> recycle() |> log_in_user(scope.user)
+    {:ok, renamer, _html} = live(second_conn, ~p"/test-space/wiki/summer-activities")
+    {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
+    :ok = SharedDoc.observe(shared_doc)
+
+    enable_editing(editor)
+
+    renamer
+    |> open_rename()
+    |> form("[data-testid='rename-form']", rename: %{name: "Winter Activities"})
+    |> render_submit()
+
+    assert has_element?(editor, "h2", "Winter Activities")
+    assert has_element?(editor, "[data-testid='page-editor'][data-editable=true]")
+    refute_patched(editor)
+
+    editor |> element("[data-testid='page-done']") |> render_click()
+    assert_push_event(editor, "page_save_requested", %{request_id: request_id})
+
+    render_hook(editor, "editing:save", %{
+      "request_id" => request_id,
+      "documents" => [document_snapshot("main", "Updated activities")]
+    })
+
+    assert_patch(editor, ~p"/test-space/wiki/winter-activities")
+    assert [%PageRevision{search_text: "Updated activities"}] = scope |> PageRevision.list!(page)
+
+    monitor = Process.monitor(shared_doc)
+    :ok = Collaboration.close_document(shared_doc)
+    assert_receive {:DOWN, ^monitor, :process, ^shared_doc, :normal}
+  end
+
   test "refreshes page references when another page is renamed", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
     summer = scope |> Page.ensure!("Summer Activities")
@@ -457,6 +544,22 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-pages*='Summer Activities']")
   end
 
+  test "Done closes the rename dialog and discards the draft", %{conn: conn, scope: scope} do
+    page = Page.ensure!(scope, "Summer Activities")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+
+    view
+    |> open_rename()
+    |> form("[data-testid='rename-form']", rename: %{name: "Unsaved Title"})
+    |> render_change()
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    refute has_element?(view, "[data-testid='rename-form']")
+    assert has_element?(view, "[data-testid='page-info-toggle']")
+    assert Page.get!(page.id, scope: scope).name == "Summer Activities"
+  end
+
   test "cancels an unsaved page title", %{conn: conn, scope: scope} do
     page = scope |> Page.ensure!("Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
@@ -472,7 +575,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_click()
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='rename-open']")
+    assert has_element?(view, "[data-testid='rename-start']")
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
@@ -491,7 +594,7 @@ defmodule LexWeb.PageLiveTest do
     |> render_keydown(%{"key" => "Escape"})
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='rename-open']")
+    assert has_element?(view, "[data-testid='rename-start']")
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
@@ -518,11 +621,11 @@ defmodule LexWeb.PageLiveTest do
     first_revision = scope |> create_revision(page, "First version")
     second_revision = scope |> create_revision(page, "Second version")
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(view, "#revision-preview-#{second_revision.id}")
     assert render(view) =~ "First version"
-    assert has_element?(view, "[aria-label='Enable editing']")
+    assert has_element?(view, "[data-testid='page-done']")
     assert has_element?(view, "a#previous-revision")
     assert has_element?(view, "button#next-revision[disabled]")
 
@@ -530,7 +633,7 @@ defmodule LexWeb.PageLiveTest do
     |> element("a#previous-revision")
     |> render_click()
 
-    assert_patch(view, ~p"/test-space/wiki/home/revisions/1")
+    assert_patch(view, ~p"/test-space/wiki/home/versions/1")
     assert has_element?(view, "#revision-preview-#{first_revision.id}")
 
     assert has_element?(
@@ -540,12 +643,20 @@ defmodule LexWeb.PageLiveTest do
 
     assert has_element?(view, "button#previous-revision[disabled]")
     assert has_element?(view, "a#next-revision")
-    assert has_element?(view, "#current-page-editor.hidden #lexical-editor-#{page.id}")
+    assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
+
+    view |> element("[data-testid='page-done']") |> render_click()
+
+    assert_patch(view, ~p"/test-space/wiki/home")
+
+    render_click(view, "revisions:done")
+    refute_patched(view)
+    refute has_element?(view, "[phx-hook='LexicalRevisionPreview']")
   end
 
   test "shows an empty history before the first version", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert render(view) =~ "No versions yet"
     refute has_element?(view, "button[aria-label='Restore revision']")
@@ -555,7 +666,7 @@ defmodule LexWeb.PageLiveTest do
     page = scope |> Page.ensure!("Home")
     revision = scope |> create_revision(page, "First version")
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(
              view,
@@ -596,7 +707,7 @@ defmodule LexWeb.PageLiveTest do
     _revision = scope |> create_revision(other_page, "Other content")
 
     assert_raise Ash.Error.Query.NotFound, fn ->
-      live(conn, ~p"/test-space/wiki/home/revisions/1")
+      live(conn, ~p"/test-space/wiki/home/versions/1")
     end
   end
 
@@ -610,7 +721,7 @@ defmodule LexWeb.PageLiveTest do
     {:ok, shared_doc} = scope |> Collaboration.open_document("#{page.id}/main")
     :ok = SharedDoc.observe(shared_doc)
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/revisions/1")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions/1")
 
     view
     |> element("button[aria-label='Restore revision']")
@@ -619,7 +730,7 @@ defmodule LexWeb.PageLiveTest do
     lexical_state = source_revision.lexical_state
     revision_id = source_revision.id
 
-    assert_push_event(view, "revision_restore_requested", %{
+    assert_push_event(view, "revision_restore_started", %{
       lexical_state: ^lexical_state,
       revision_id: ^revision_id
     })
@@ -632,7 +743,7 @@ defmodule LexWeb.PageLiveTest do
     assert preserved_revision.restored_from_revision_id == nil
     assert preserved_revision.search_text == "Unsaved collaborative edits"
 
-    render_hook(view, "revisions:commit_restore", %{
+    render_hook(view, "revisions:save_restored", %{
       "documents" => [document_snapshot("main", "First version restored")],
       "revision_id" => source_revision.id
     })
@@ -658,7 +769,7 @@ defmodule LexWeb.PageLiveTest do
       end
 
     assert Plug.Exception.status(error) == 404
-    assert Ash.read!(Page, scope: scope) == []
+    assert Page.list!(scope: scope) == []
   end
 
   defp document(text) do
@@ -689,8 +800,10 @@ defmodule LexWeb.PageLiveTest do
     |> render_click()
 
     view
-    |> element("[data-testid='rename-open']")
+    |> element("[data-testid='rename-start']")
     |> render_click()
+
+    view
   end
 
   defp document_snapshot(document_key, text) do
@@ -709,9 +822,9 @@ defmodule LexWeb.PageLiveTest do
   end
 
   defp create_revision(scope, page, text, contributor_membership_ids \\ []) do
-    assert {:ok, :saved} =
+    assert :ok =
              scope
-             |> PageRevision.record(
+             |> Lex.DataCase.save_page_revision(
                page,
                %{
                  contributor_membership_ids: contributor_membership_ids,

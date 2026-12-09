@@ -1,255 +1,414 @@
 defmodule LexWeb.PageLive do
+  @moduledoc "Shared LiveView for wiki, topic, and member detail pages."
+
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Ash.Notifier.Notification
-  alias Lex.Wiki
+  alias Ash.Error.Query.NotFound
+  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
-  alias LexWeb.Components.Shortcut
-  alias LexWeb.Live.Rename
-  alias LexWeb.PageLive.Creation
-  alias LexWeb.PageLive.Editing
-  alias LexWeb.PageLive.Info
-  alias LexWeb.PageLive.Navigation
-  alias LexWeb.PageLive.Notifications
-  alias LexWeb.PageLive.PageRepository
-  alias LexWeb.PageLive.Revisions
+  alias LexWeb.Layouts
+  alias LexWeb.Live.PageEditor
+  alias LexWeb.Live.PageEditor.Editing
+  alias LexWeb.Live.Revisions
+  alias LexWeb.Live.PageRepository
+  alias LexWeb.PageLive.Member
+  alias LexWeb.PageLive.Rename
+  alias LexWeb.PageLive.Topic
+  alias LexWeb.PageLive.Wiki
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:creation, Creation, info: false)
-  delegate(:rename, Rename, info: false)
   delegate(:editing, Editing, info: false)
-  delegate(:info, Info, info: false, mount: false)
-  delegate(:page_repository, PageRepository, info: false)
+  delegate(:page_repository, PageRepository, events: false, info: false)
+  delegate(:rename, Rename, mount: false, info: false)
   delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
 
   @impl true
   def mount(params, session, socket) do
-    socket = socket |> delegate_mount(params, session)
-    if connected?(socket), do: Wiki.subscribe()
+    if connected?(socket), do: Lex.Wiki.subscribe()
+
+    connect_params = get_connect_params(socket) || %{}
+
+    socket =
+      socket
+      |> delegate_mount(params, session)
+      |> Rename.reset()
+      |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
+
     {:ok, socket}
   end
 
   @impl true
-  def handle_params(params, _uri, socket),
-    do: Navigation.handle_params(socket, params)
+  def handle_params(%{"slug" => slug} = params, uri, socket) do
+    uri = URI.parse(uri)
+    %{variant: variant} = Phoenix.Router.route_info(socket.router, "GET", uri.path, uri.host)
 
-  @impl true
-  def handle_info(%Notification{} = notification, socket),
-    do: Notifications.handle(socket, notification)
+    with :canonical <- canonicalize(variant, socket, slug, params["revision_number"]) do
+      load_page(socket, variant, slug, uri.path, params["revision_number"])
+    end
+  end
 
-  def dialog?(live_action) do
-    live_action == :info ||
-      live_action == :rename ||
-      live_action == :revisions
+  defp canonicalize(Wiki, socket, slug, revision),
+    do: Wiki.canonicalize(socket, slug, revision)
+
+  defp canonicalize(_variant, _socket, _slug, _revision), do: :canonical
+
+  defp load_page(socket, variant, slug, path, revision_number) do
+    previous_resource = get_in(socket.assigns, [:variant_data, :resource])
+
+    result =
+      case socket.assigns do
+        %{variant: ^variant, variant_data: %{resource: %{slug: ^slug}}} -> {:ok, socket}
+        _ -> load_variant(socket, variant, slug)
+      end
+
+    case result do
+      {:ok, socket} ->
+        socket = preserve_editing_session(socket, previous_resource)
+        {:noreply, prepare_page(socket, slug, path, revision_number)}
+
+      {:redirect, path, message} ->
+        {:noreply, socket |> Toast.put_toast(:error, message) |> push_navigate(to: path)}
+    end
+  end
+
+  defp preserve_editing_session(
+         %{
+           assigns: %{
+             live_action: :editing,
+             variant_data: %{resource: %{__struct__: type, id: id}}
+           }
+         } =
+           socket,
+         %{__struct__: type, id: id}
+       ),
+       do: socket
+
+  defp preserve_editing_session(socket, _previous_resource) do
+    socket
+    |> Editing.cancel_pending_save()
+    |> assign(:pending_page_path, nil)
+  end
+
+  defp prepare_page(socket, slug, path, revision_number) do
+    live_action = socket.assigns.live_action
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+
+    if is_nil(resource) and live_action == :revisions do
+      raise NotFound, resource: socket.assigns.variant.resource(), primary_key: %{slug: slug}
+    end
+
+    page_path = if resource, do: Path.to(scope, resource), else: path
+
+    socket = assign(socket, :page_path, page_path)
+
+    if live_action == :revisions, do: Revisions.reload(socket, revision_number), else: socket
+  end
+
+  defp load_variant(socket, variant, slug) do
+    scope = socket.assigns.scope
+    local_settings = socket.assigns.local_settings
+
+    case scope |> variant.load(slug, local_settings) do
+      {:ok, %{} = data} ->
+        socket =
+          socket
+          |> assign(data)
+          |> Rename.reset()
+          |> assign(:info_author, nil)
+          |> variant.after_load()
+          |> assign(:variant, variant)
+          |> PageRepository.reload()
+
+        {:ok, socket}
+
+      {:redirect, _path, _message} = redirect ->
+        redirect
+
+      {:ok, nil} ->
+        raise NotFound, resource: variant.resource(), primary_key: %{slug: slug}
+
+      {:error, error} ->
+        raise error
+    end
   end
 
   @impl true
-  def render(assigns) do
-    ~H"""
-    <Layouts.app
-      active="wiki"
-      flash={@flash}
-      scope={@scope}
-      socket={@socket}
-      ui={@ui}
-    >
-      <:page_head>
-        <Layouts.page_head
-          :if={@page}
-          toolbar?={@live_action == :editing}
-          dialog?={dialog?(@live_action)}
-          close_event={@live_action == :info && "close_dialog"}
-          collapse?={@live_action == :editing}
-        >
-          <:crumb><.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link></:crumb>
+  def handle_event(event, _params, %{assigns: %{variant_data: %{resource: nil}}} = socket)
+      when event in ~w(editing:toggle info:open revisions:toggle revisions:start_restore revisions:save_restored),
+      do: {:noreply, socket}
 
-          <:title>
-            {@page.name}
+  def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
+    resource = socket.assigns.variant_data.resource
+    socket = PageEditor.start_editing(socket, &Page.Host.prepare_page(&1, resource))
 
-            <span class="ml-2">
-              <Rename.button_edit
-                :if={
-                  @live_action == :info && @page.slug != "home" && Ash.can?({@page, :rename}, @scope)
-                }
-                label="Edit page name"
-              />
-            </span>
-          </:title>
-
-          <:actions>
-            <.action_buttons
-              editing={@editing}
-              live_action={@live_action}
-              page={@page}
-              scope={@scope}
-            />
-          </:actions>
-
-          <:dialog>
-            <div :if={@live_action == :rename} class="pt-4">
-              <Rename.render_form
-                form={@rename.form}
-                label="Page title"
-                path_prefix="/wiki/"
-                deletable?={Ash.can?({@page, :destroy}, @scope)}
-              />
-            </div>
-            <Info.render :if={@live_action == :info} page={@page} scope={@scope} info={@info} />
-            <Revisions.render_dialog :if={@live_action == :revisions} {assigns} />
-          </:dialog>
-
-          <:toolbar>
-            <div id={toolbar_id(@page)} phx-update="ignore" />
-          </:toolbar>
-        </Layouts.page_head>
-      </:page_head>
-
-      <Creation.render :if={@page == nil} creation={@creation} scope={@scope} />
-
-      <div
-        :if={@page}
-        class={["stacked flex-1"]}
-      >
-        <section
-          class={[
-            "flex min-w-0 flex-col",
-            @live_action == :revisions && "invisible"
-          ]}
-          id="current-page-editor"
-          inert={@live_action == :revisions}
-        >
-          <.editor
-            editable?={can?(@scope, :edit_pages) && @live_action == :editing && !@editing.saving?}
-            page={@page}
-            page_repository={@page_repository}
-            scope={@scope}
-          />
-        </section>
-
-        <section
-          :if={@live_action == :revisions}
-          class="w-full min-w-0"
-          id="page-revisions"
-        >
-          <.revision
-            page={@page}
-            page_repository={@page_repository}
-            revisions={@revisions}
-            scope={@scope}
-          />
-        </section>
-      </div>
-    </Layouts.app>
-    """
+    {:noreply, socket}
   end
 
-  attr :page, Lex.Wiki.Page, required: true
-  attr :page_repository, :map, required: true
-  attr :revisions, :map, required: true
-  attr :scope, Lex.Scope, required: true
+  def handle_event("editing:toggle", _params, socket), do: {:noreply, socket}
 
-  defp revision(assigns) do
-    ~H"""
-    <Revisions.render
-      data-save-page-event={PageRepository.save_event()}
-      data-load-page-content-event={PageRepository.load_content_event()}
-      data-page-id={@page.id}
-      data-pages={PageRepository.encode(@page_repository, @scope)}
-      data-resolve-page-event={PageRepository.resolve_event()}
-      data-space-id={@scope.space.id}
-      page={@page}
-      revisions={@revisions}
-      scope={@scope}
-      page_repository={@page_repository}
-    />
-    """
+  def handle_event("editing:done", _params, %{assigns: %{live_action: :editing}} = socket) do
+    socket = socket |> PageEditor.transition(&finish_editing/1)
+
+    {:noreply, socket}
   end
 
-  attr :editable?, :boolean, required: true
-  attr :page, Lex.Wiki.Page, required: true
-  attr :page_repository, :map, required: true
-  attr :scope, Lex.Scope, required: true
+  def handle_event("info:open", _params, socket) do
+    socket = PageEditor.transition(socket, &open_info/1)
 
-  defp editor(assigns) do
-    ~H"""
-    <div
-      class="lexical-editor"
-      data-testid="page-editor"
-      data-save-event={Editing.save_event()}
-      data-collaborator-display-name={@scope.user.display_name}
-      data-collaborator-hue={@scope.user.hue}
-      data-document-id={@page.id}
-      data-toolbar-target-id={toolbar_id(@page)}
-      data-editable={@editable? |> to_string()}
-      data-save-page-event={PageRepository.save_event()}
-      data-ensure-page-event={PageRepository.ensure_event()}
-      data-load-page-content-event={PageRepository.load_content_event()}
-      data-pages={PageRepository.encode(@page_repository, @scope)}
-      data-resolve-page-event={PageRepository.resolve_event()}
-      data-restore-commit-event={Revisions.commit_restore_event()}
-      data-restore-preserve-event={Revisions.preserve_event()}
-      data-restore-request-event={Revisions.restore_request_event()}
-      data-save-request-event={Editing.save_request_event()}
-      data-space-id={@scope.space.id}
-      id={"lexical-editor-#{@page.id}"}
-      phx-hook="LexicalEditor"
-      phx-update="ignore"
-    />
-    """
+    {:noreply, socket}
   end
 
-  defp toolbar_id(page), do: "lexical-toolbar-#{page.id}"
+  def handle_event("info:done", _params, %{assigns: %{live_action: :info}} = socket) do
+    socket = socket |> assign(live_action: :show)
 
-  attr :editing, :map, required: true
-  attr :live_action, :atom, required: true
-  attr :page, Lex.Wiki.Page, required: true
-  attr :scope, Lex.Scope, required: true
-
-  defp action_buttons(assigns) do
-    ~H"""
-    <Info.button_toggle active?={@live_action == :info} />
-
-    <Revisions.button_toggle
-      active?={@live_action == :revisions}
-      page={@page}
-      scope={@scope}
-    />
-
-    <Shortcut.render key="e" direction="bottom">
-      <Editing.button_toggle
-        :if={can?(@scope, :edit_pages)}
-        editing={@editing}
-        active?={@live_action == :editing}
-      />
-    </Shortcut.render>
-    """
+    {:noreply, socket}
   end
 
-  def handle_event(
-        "rename:open",
-        _params,
-        %{assigns: %{live_action: :info, page: %Page{} = page, scope: scope}} = socket
-      )
-      when page.slug != "home" do
-    if Ash.can?({page, :rename}, scope) do
-      {:noreply, Rename.open(socket, page)}
+  def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+    path = Path.revisions(scope, resource)
+    socket = socket |> push_patch(to: path)
+
+    {:noreply, socket}
+  end
+
+  def handle_event("revisions:done", _params, %{assigns: %{live_action: :revisions}} = socket) do
+    socket = socket |> return_to_page()
+
+    {:noreply, socket}
+  end
+
+  def handle_event("revisions:start_restore", _params, socket) do
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+    can_edit? = scope |> Page.Host.can_edit_page?(resource)
+    socket = socket |> Revisions.start_restore(can_edit?)
+
+    {:noreply, socket}
+  end
+
+  def handle_event("revisions:save_restored", params, socket),
+    do: socket |> Revisions.save_restored(params, &return_to_page/1)
+
+  def handle_event(event, _params, socket)
+      when event in ~w(editing:done info:done revisions:done revisions:toggle show:done),
+      do: {:noreply, socket}
+
+  def handle_event("page_repository:" <> event, params, socket)
+      when event in ["ensure", "resolve", "load_content", "save"],
+      do: PageRepository.handle_event(event, params, socket)
+
+  def handle_event("page_repository:" <> _event, _params, socket),
+    do: {:reply, %{ok: false}, socket}
+
+  def handle_event("variant:" <> event, params, socket) do
+    variant = socket.assigns.variant
+
+    if function_exported?(variant, :handle_event, 3) do
+      variant.handle_event(event, params, socket)
     else
       {:noreply, socket}
     end
   end
 
-  def handle_event(
-        "rename:delete",
-        _params,
-        %{assigns: %{live_action: :rename, page: page, scope: scope}} = socket
-      ) do
-    {:noreply, Rename.delete(socket, page, "page", Path.wiki(scope))}
+  @impl true
+  def handle_info(%Ash.Notifier.Notification{} = notification, socket) do
+    variant = socket.assigns.variant
+
+    case Rename.handle_notification(socket, notification) do
+      {:noreply, socket} ->
+        {:noreply, socket}
+
+      {:continue, socket} ->
+        socket = PageEditor.handle_notification(socket, notification)
+
+        if function_exported?(variant, :handle_info, 2) do
+          variant.handle_info(notification, socket)
+        else
+          {:noreply, socket}
+        end
+    end
   end
 
-  def handle_event("close_dialog", _params, socket) do
-    {:noreply, socket |> Rename.clear() |> assign(:live_action, :show)}
+  attr :active_section, :string, required: true
+  attr :editing, :map, required: true
+  attr :flash, :map, required: true
+  attr :info_form, Phoenix.HTML.Form, default: nil
+  attr :live_action, :atom, required: true
+  attr :page, Lex.Wiki.Page, default: nil
+  attr :page_repository, :map, required: true
+  attr :revisions, :map, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :socket, Phoenix.LiveView.Socket, required: true
+  attr :ui, :map, required: true
+  attr :variant, :atom, required: true
+  attr :variant_data, :map, required: true
+
+  @impl true
+  def render(assigns) do
+    live_action = assigns.live_action
+    info? = live_action not in [:show, :editing, :revisions]
+    editing? = live_action == :editing
+    can_edit? = assigns.scope |> Page.Host.can_edit_page?(assigns.variant_data.resource)
+
+    done_event =
+      case live_action do
+        :show -> nil
+        action when action in [:info, :editing, :rename, :revisions] -> "#{action}:done"
+        action -> "variant:#{action}:done"
+      end
+
+    assigns =
+      assigns
+      |> assign(:info?, info?)
+      |> assign(:editing?, editing?)
+      |> assign(:can_edit?, can_edit?)
+      |> assign(:done_event, done_event)
+
+    ~H"""
+    <Layouts.app active={@active_section} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+      <:page_head>
+        <Layouts.page_head
+          collapse?={@live_action != :show}
+          dialog?={@info? || @live_action == :revisions}
+          toolbar?={@editing?}
+          done_event={@done_event}
+        >
+          <:crumb>
+            <.variant_crumbs module={@variant} scope={@scope} />
+          </:crumb>
+          <:title>{@title}</:title>
+
+          <:actions :if={@variant_data.resource}>
+            <Layouts.action_button
+              data-testid="page-info-toggle"
+              icon="hero-information-circle-micro"
+              phx-click="info:open"
+              title="Info"
+            />
+            <Revisions.button_toggle active?={false} />
+
+            <PageEditor.edit_button :if={@can_edit?} active?={false} saving?={false} />
+          </:actions>
+
+          <:dialog>
+            <div :if={@info?} class="pt-2">
+              <.variant_info
+                module={@variant}
+                author={@info_author}
+                form={@info_form}
+                resource={@variant_data.resource}
+                scope={@scope}
+              />
+            </div>
+
+            <Revisions.render_dialog
+              :if={@live_action == :revisions}
+              can_edit?={@can_edit?}
+              revision_path={&Path.to(@scope, @variant_data.resource, &1)}
+              revisions={@revisions}
+              scope={@scope}
+            />
+          </:dialog>
+
+          <:toolbar>
+            <PageEditor.toolbar_target :if={@page} page={@page} />
+          </:toolbar>
+        </Layouts.page_head>
+      </:page_head>
+
+      <.variant_body
+        module={@variant}
+        scope={@scope}
+        variant_data={@variant_data}
+        live_action={@live_action}
+      >
+        <:editor :if={@page}>
+          <PageEditor.content
+            can_edit?={@can_edit?}
+            live_action={@live_action}
+            page={@page}
+            page_repository={@page_repository}
+            revisions={@revisions}
+            saving?={not is_nil(@editing.pending_save)}
+            scope={@scope}
+          />
+        </:editor>
+      </.variant_body>
+    </Layouts.app>
+    """
+  end
+
+  defp open_info(socket) do
+    scope = socket.assigns.scope
+    resource = socket.assigns.variant_data.resource
+
+    author =
+      if author_id = Map.get(resource, :author_id) do
+        Membership.find_active_by_user!(scope, author_id)
+      end
+
+    assign(socket, info_author: author, live_action: :info)
+  end
+
+  defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
+
+  defp finish_editing(socket) do
+    path = socket.assigns.pending_page_path
+    socket = assign(socket, live_action: :show, pending_page_path: nil)
+
+    if path && path != socket.assigns.page_path,
+      do: socket |> push_patch(to: path, replace: true),
+      else: socket
+  end
+
+  attr :module, :atom, required: true
+  attr :scope, Lex.Scope, required: true
+
+  defp variant_crumbs(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.crumbs(assigns)
+      Topic -> Topic.crumbs(assigns)
+      Wiki -> Wiki.crumbs(assigns)
+    end
+  end
+
+  attr :module, :atom, required: true
+  attr :author, Membership, default: nil
+  attr :form, Phoenix.HTML.Form, default: nil
+  attr :resource, :map, required: true
+  attr :scope, Lex.Scope, required: true
+
+  defp variant_info(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.info(assigns)
+      Topic -> Topic.info(assigns)
+      Wiki -> Wiki.info(assigns)
+    end
+  end
+
+  attr :module, :atom, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :variant_data, :map, required: true
+  attr :live_action, :atom, required: true
+  slot :editor, required: true
+
+  defp variant_body(%{module: module} = assigns) do
+    assigns = Map.delete(assigns, :module)
+
+    case module do
+      Member -> Member.body(assigns)
+      Topic -> Topic.body(assigns)
+      Wiki -> Wiki.body(assigns)
+    end
   end
 end

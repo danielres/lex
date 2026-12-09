@@ -1,8 +1,7 @@
-defmodule LexWeb.PageLive.Revisions.ButtonToggle do
+defmodule LexWeb.Live.Revisions.ButtonToggle do
   use LexWeb, :html
   use LiveDelegate, path: [:revisions]
 
-  alias LexWeb.Router.Path
   alias LexWeb.Layouts
 
   def render(assigns) do
@@ -12,7 +11,7 @@ defmodule LexWeb.PageLive.Revisions.ButtonToggle do
       icon="hero-clock-solid"
       active?={@active?}
       data-testid="revisions-toggle"
-      patch={(@active? && Path.to(@scope, @page)) || Path.revisions(@scope, @page)}
+      phx-click={delegate_event("toggle")}
     />
     """
   end

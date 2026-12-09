@@ -82,10 +82,12 @@ defmodule LexWeb.TopicsLive do
         <Layouts.page_head
           close_event={@mode != :view && "mode:reset"}
           dialog?={dialog?(@mode)}
+          collapse?={@mode != :view}
+          done_event={if @mode != :view, do: "mode:reset"}
         >
           <:crumb><span class="opacity-80">Topics</span></:crumb>
           <:title>Overview</:title>
-          <:actions><.action_buttons mode={@mode} /></:actions>
+          <:actions><.action_buttons /></:actions>
           <:dialog :if={dialog?(@mode)}>
             <Creation.render_form creation={@creation} topics={@graph.topics} />
           </:dialog>
@@ -104,19 +106,17 @@ defmodule LexWeb.TopicsLive do
     """
   end
 
-  attr :mode, :atom, required: true
-
-  def action_buttons(assigns) do
+  defp action_buttons(assigns) do
     ~H"""
     <Layouts.action_button
-      active?={@mode == :creation}
+      active?={false}
       icon="hero-plus-micro"
       phx-click="toggle_mode:creation"
       title="Add topic"
     />
 
     <Layouts.action_button
-      active?={@mode == :edit}
+      active?={false}
       icon="hero-pencil-micro"
       phx-click="toggle_mode:edit"
       title="Edit topic"

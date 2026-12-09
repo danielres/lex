@@ -46,7 +46,7 @@ defmodule LexWeb.Layouts.Navbar do
         </Shortcut.render>
 
         <:content>
-          <Dropdown.wrapper class="w-36">
+          <Dropdown.wrapper class="w-36 mr-6 mt-5">
             <h3 class="small-caps font-semibold">
               {@scope.membership.display_name}
             </h3>

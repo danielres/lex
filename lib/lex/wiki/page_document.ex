@@ -4,7 +4,6 @@ defmodule Lex.Wiki.PageDocument do
   require Ash.Query
 
   alias Lex.Accounts.Membership.Checks.ActiveMember
-  alias Lex.Accounts.Membership.Checks.HasPrivilege
   alias Lex.Validations.RelationshipInSpace
 
   use Ash.Resource,
@@ -26,6 +25,7 @@ defmodule Lex.Wiki.PageDocument do
     defaults [:read]
 
     create :persist do
+      public? false
       accept [:document_key, :page_id, :yjs_state]
       validate {RelationshipInSpace, relationship: :page}
       upsert? true
@@ -34,6 +34,8 @@ defmodule Lex.Wiki.PageDocument do
     end
 
     create :save do
+      public? false
+
       accept [
         :content_hash,
         :document_key,
@@ -53,11 +55,16 @@ defmodule Lex.Wiki.PageDocument do
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      forbid_unless ActiveMember
+      authorize_if expr(is_nil(page.membership_id) or page.membership.status == :active)
+
+      authorize_if expr(
+                     page.membership.status == :disabled and page.space.owner_id == ^actor(:id)
+                   )
     end
 
     policy action([:persist, :save]) do
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      forbid_if always()
     end
   end
 
@@ -139,36 +146,6 @@ defmodule Lex.Wiki.PageDocument do
     end
   end
 
-  def save(
-        scope,
-        page,
-        document_key,
-        doc,
-        %{lexical_state: lexical_state, search_text: search_text}
-      ) do
-    content_hash = content_hash(lexical_state)
-
-    with {:ok, page_document} <- scope |> get(page, document_key) do
-      if page_document != nil and page_document.content_hash == content_hash do
-        {:ok, :unchanged}
-      else
-        with {:ok, yjs_state} <- Yex.encode_state_as_update(doc),
-             {:ok, _page_document} <-
-               scope
-               |> save(
-                 page,
-                 document_key,
-                 yjs_state,
-                 lexical_state,
-                 search_text,
-                 content_hash
-               ) do
-          {:ok, :saved}
-        end
-      end
-    end
-  end
-
   def restore(scope, page, document_key, doc) do
     with {:ok, page_document} <- scope |> get(page, document_key) do
       restore(page_document, doc)
@@ -221,37 +198,5 @@ defmodule Lex.Wiki.PageDocument do
       tenant: page.space_id
     )
     |> Ash.create(authorize?: false)
-  end
-
-  defp save(
-         scope,
-         page,
-         document_key,
-         yjs_state,
-         lexical_state,
-         search_text,
-         content_hash
-       ) do
-    __MODULE__
-    |> Ash.Changeset.for_create(
-      :save,
-      %{
-        content_hash: content_hash,
-        document_key: document_key,
-        lexical_state: lexical_state,
-        page_id: page.id,
-        search_text: search_text,
-        yjs_state: yjs_state
-      },
-      scope: scope
-    )
-    |> Ash.create()
-  end
-
-  defp content_hash(lexical_state) do
-    lexical_state
-    |> :erlang.term_to_binary([:deterministic])
-    |> then(&:crypto.hash(:sha256, &1))
-    |> Base.encode16(case: :lower)
   end
 end

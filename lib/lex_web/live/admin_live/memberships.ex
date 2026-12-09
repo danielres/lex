@@ -103,49 +103,59 @@ defmodule LexWeb.AdminLive.Memberships do
   attr :scope, :map, required: true
 
   defp membership(assigns) do
-    owner? = assigns.membership.user_id == assigns.scope.space.owner_id
-    self? = assigns.membership.user_id == assigns.scope.user.id
+    %{membership: membership, scope: scope} = assigns
+    owner? = membership.user_id == scope.space.owner_id
+    self? = membership.user_id == scope.user.id
     protected? = owner? or self?
 
     show_actions? =
-      not protected? and assigns.membership.status != :invited and
-        can?(assigns.scope, :manage_members)
+      not protected? and membership.status != :invited and can?(scope, :manage_members)
+
+    privileges = if self?, do: Access.effective_privileges(scope), else: membership.privileges
 
     assigns =
       assigns
       |> assign(:owner?, owner?)
       |> assign(:show_actions?, show_actions?)
-      |> assign(:show_privileges?, not protected? and can?(assigns.scope, :manage_privileges))
+      |> assign(:privileges, privileges)
+      |> assign(:privileges_editable?, not protected? and can?(scope, :manage_privileges))
 
     ~H"""
-    <div class="flex flex-wrap items-center gap-2">
-      <%= if @membership.status == :active do %>
-        <.link class="clickable" navigate={Path.to(@scope, @membership)}>
-          <.member_label membership={@membership} />
-        </.link>
-      <% else %>
-        <span class="opacity-50">
-          <.member_label membership={@membership} />
-        </span>
-      <% end %>
+    <div class={[
+      @membership.status == :disabled && "saturate-0"
+    ]}>
+      <div class={[
+        "flex flex-wrap items-center gap-2"
+      ]}>
+        <%= if @membership.status == :active do %>
+          <.link class="clickable" navigate={Path.to(@scope, @membership)}>
+            <.member_label membership={@membership} />
+          </.link>
+        <% else %>
+          <span class="opacity-50">
+            <.member_label membership={@membership} />
+          </span>
+        <% end %>
 
-      <div class="ml-auto">
-        <.status_badge
-          membership={@membership}
-          owner?={@owner?}
-          show_actions?={@show_actions?}
+        <div class="ml-auto">
+          <.status_badge
+            membership={@membership}
+            owner?={@owner?}
+            show_actions?={@show_actions?}
+          />
+        </div>
+      </div>
+
+      <div class={[
+        "flex flex-wrap gap-2",
+        "mt-4"
+      ]}>
+        <.privilege_controls
+          editable?={@privileges_editable?}
+          membership_id={@membership.id}
+          privileges={@privileges}
         />
       </div>
-    </div>
-
-    <div
-      :if={@show_privileges?}
-      class={[
-        "flex flex-wrap gap-2",
-        "mt-4 border-t border-base-content/10 pt-3"
-      ]}
-    >
-      <.privilege_controls membership={@membership} />
     </div>
     """
   end
@@ -235,12 +245,14 @@ defmodule LexWeb.AdminLive.Memberships do
     """
   end
 
-  attr :membership, Membership, required: true
+  attr :editable?, :boolean, required: true
+  attr :membership_id, :string, required: true
+  attr :privileges, :list, required: true
 
   defp privilege_controls(assigns) do
     ~H"""
-    <%= for privilege <- Access.available_privileges() do %>
-      <% selected? = privilege in @membership.privileges %>
+    <%= for privilege <- Privilege.values() do %>
+      <% selected? = privilege in @privileges %>
       <button
         aria-pressed={selected?}
         class={[
@@ -248,13 +260,13 @@ defmodule LexWeb.AdminLive.Memberships do
           if(selected?, do: "btn-info", else: "btn-soft opacity-60 hover:btn-info transition")
         ]}
         data-testid="membership-privilege"
+        inert={!@editable?}
         phx-click={delegate_event("toggle_privilege")}
-        phx-value-membership_id={@membership.id}
+        phx-value-membership_id={@membership_id}
         phx-value-privilege={privilege}
-        title={Privilege.description(privilege)}
         type="button"
       >
-        {Privilege.label(privilege)}
+        {Privilege.description(privilege)}
       </button>
     <% end %>
     """
@@ -273,7 +285,7 @@ defmodule LexWeb.AdminLive.Memberships do
   defp apply_membership_update(socket, error, message) do
     Logger.warning("#{message}: #{inspect(error)}")
 
-    socket |> put_flash(:error, message)
+    socket |> Toast.put_toast(:error, message)
   end
 
   defp sort_key(%Membership{status: :active} = member), do: {0, name_sort_key(member)}

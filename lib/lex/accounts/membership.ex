@@ -10,6 +10,7 @@ defmodule Lex.Accounts.Membership do
   alias Lex.Accounts.Privilege
   alias Lex.Accounts.Space
   alias Lex.Accounts.User
+  alias Lex.Wiki.Page
 
   use Ash.Resource,
     otp_app: :lex,
@@ -18,6 +19,16 @@ defmodule Lex.Accounts.Membership do
     extensions: [AshPaperTrail.Resource],
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
+
+  postgres do
+    table "memberships"
+    repo Lex.Repo
+
+    references do
+      reference :space, on_delete: :delete
+      reference :user, on_delete: :delete
+    end
+  end
 
   paper_trail do
     primary_key_type :uuid_v7
@@ -29,16 +40,6 @@ defmodule Lex.Accounts.Membership do
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
     mixin {Lex.Updates.History, :membership_version, []}
-  end
-
-  postgres do
-    table "memberships"
-    repo Lex.Repo
-
-    references do
-      reference :space, on_delete: :delete
-      reference :user, on_delete: :delete
-    end
   end
 
   code_interface do
@@ -70,12 +71,14 @@ defmodule Lex.Accounts.Membership do
 
     update :accept do
       require_atomic? false
+      touches_resources [Page]
 
       argument :display_name, :string
 
       validate attribute_equals(:status, :invited)
       change SetIdentity
       change set_attribute(:status, :active)
+      change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
 
     update :decline do
@@ -209,7 +212,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :privileges, {:array, Privilege} do
       allow_nil? false
-      default [:edit_pages]
+      default [:edit_own_member_page]
       public? true
     end
   end
@@ -245,7 +248,11 @@ defmodule Lex.Accounts.Membership do
     |> Ash.create()
   end
 
-  def subscribe(%Lex.Scope{space: %Space{id: space_id}, user: %User{id: user_id}}) do
+  def subscribe(%Lex.Scope{user: %User{id: user_id}} = scope) do
+    scope |> subscribe(user_id)
+  end
+
+  def subscribe(%Lex.Scope{space: %Space{id: space_id}}, user_id) do
     Phoenix.PubSub.subscribe(Lex.PubSub, "membership:#{space_id}:#{user_id}")
   end
 
@@ -324,10 +331,8 @@ defmodule Lex.Accounts.Membership do
     Ash.Query.load(__MODULE__, [:hue, :invited_name])
   end
 
-  def list_invitable_users!(
-        %Lex.Scope{space: %Space{id: space_id}, user: %User{id: user_id}} = scope
-      ) do
-    case Access.check_privilege(user_id, space_id, :manage_members) do
+  def list_invitable_users!(%Lex.Scope{space: %Space{id: space_id}, user: %User{} = user} = scope) do
+    case user |> Access.check_privilege(space_id, :manage_members) do
       {:ok, true} -> :ok
       {:ok, false} -> raise Ash.Error.Forbidden
       {:error, error} -> raise error

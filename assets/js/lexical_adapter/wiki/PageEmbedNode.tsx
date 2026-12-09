@@ -101,7 +101,6 @@ function PageEmbedComponent({
     activeInlineEmbed,
     applyContent,
     beginInlineEdit,
-    savePage,
     collaborator,
     endInlineEdit,
     integration,
@@ -111,6 +110,7 @@ function PageEmbedComponent({
     repository,
     contentByPageId,
   } = useWikiPages();
+  const savePage = repository.save;
   const page = pageById.get(pageId);
   const pageContent = contentByPageId.get(pageId);
   const [missing, setMissing] = useState(false);
@@ -199,7 +199,7 @@ function PageEmbedComponent({
 
   const finishEditing = async () => {
     const mountedEditor = inlineEditor.current;
-    if (mountedEditor === null || saving) {
+    if (mountedEditor === null || saving || !savePage) {
       return;
     }
 
@@ -261,7 +261,7 @@ function PageEmbedComponent({
         <button disabled={saving} type="button" onClick={finishEditing}>
           {saving ? 'Saving…' : 'Done'}
         </button>
-      ) : (
+      ) : savePage ? (
         <button
           disabled={activeInlineEmbed !== null || page === undefined}
           type="button"
@@ -269,7 +269,7 @@ function PageEmbedComponent({
         >
           Edit
         </button>
-      )}
+      ) : null}
       {saveError ? (
         <span className="wiki-page-embed-save-error">Could not save page</span>
       ) : null}

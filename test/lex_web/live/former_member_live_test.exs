@@ -31,22 +31,23 @@ defmodule LexWeb.FormerMemberLiveTest do
     {:ok, _viewer} = Membership.set_privileges(scope, viewer_scope.membership, [:manage_members])
     {:ok, former} = Membership.disable(scope, former_scope.membership)
     path = ~p"/test-space/members/former/1"
+    profile_selector = "[data-testid='former-member-profile']"
 
-    {:ok, _view, owner_html} = live(conn, path)
-    assert owner_html =~ "Only the space owner can see this section"
-    assert owner_html =~ "Former Display Name"
-    assert owner_html =~ "A retained endorsement"
+    {:ok, owner_view, owner_html} = live(conn, path)
+    assert has_element?(owner_view, profile_selector, "Former Display Name")
+    assert has_element?(owner_view, profile_selector, "A retained endorsement")
     refute owner_html =~ "Private Account Name"
 
     viewer_conn = conn |> recycle() |> log_in_user(viewer_scope.user)
-    {:ok, _view, viewer_html} = live(viewer_conn, path)
+    {:ok, viewer_view, viewer_html} = live(viewer_conn, path)
+
     assert {:ok, %{slug: %Ash.ForbiddenField{}}} =
              Ash.get(FormerMember, former.id, scope: viewer_scope)
 
-    assert viewer_html =~ "Former member 1"
+    assert has_element?(viewer_view, "[data-testid='former-member']")
+    refute has_element?(viewer_view, profile_selector)
     refute viewer_html =~ "Former Display Name"
     refute viewer_html =~ "A retained endorsement"
-    refute viewer_html =~ "Only the space owner can see this section"
 
     {:ok, reinvited} = Membership.reinvite(scope, former)
     assert {:ok, %{id: id}} = FormerMember.find_by_number(scope, 1)
@@ -54,8 +55,8 @@ defmodule LexWeb.FormerMemberLiveTest do
     {:ok, active} = Membership.accept(former_scope, reinvited, nil)
     assert active.slug == former.slug
 
-    {:ok, _view, expired_html} = live(viewer_conn, path)
-    assert expired_html =~ "Profile unavailable"
+    {:ok, expired_view, expired_html} = live(viewer_conn, path)
+    refute has_element?(expired_view, "[data-testid='former-member']")
     refute expired_html =~ "Former Display Name"
 
     {:ok, disabled_again} = Membership.disable(scope, active)

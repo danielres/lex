@@ -2,6 +2,7 @@ defmodule LexWeb.OnboardingLive do
   use LexWeb, :live_view
 
   alias Lex.Accounts.Membership
+  alias Lex.Scope
   alias LexWeb.Router.Path
 
   @impl true
@@ -91,7 +92,7 @@ defmodule LexWeb.OnboardingLive do
 
           <div class="flex justify-between gap-3">
             <button
-              :if={@scope.space.owner_id != @scope.user.id}
+              :if={!Scope.space_owner?(@scope)}
               class="btn btn-ghost"
               data-testid="decline-membership"
               phx-click="decline"

@@ -1,7 +1,8 @@
-defmodule LexWeb.PageLive.PageRepository do
+defmodule LexWeb.Live.PageRepository do
   use LexWeb, :live_view
   use LiveDelegate, path: [:page_repository]
 
+  alias Ash.Notifier.Notification
   alias Lex.Collaboration
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
@@ -17,6 +18,42 @@ defmodule LexWeb.PageLive.PageRepository do
 
     socket |> delegate_assign(:pages, pages)
   end
+
+  def refresh(
+        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,
+        %Notification{
+          resource: Page,
+          action: %{name: action},
+          data: %Page{space_id: space_id, topic_id: nil, membership_id: nil}
+        }
+      )
+      when action in [:create, :rename, :destroy] do
+    socket |> reload()
+  end
+
+  def refresh(
+        socket,
+        %Notification{
+          resource: PageDocument,
+          action: %{name: :save},
+          data: %{document_key: "main"} = document
+        }
+      ) do
+    page_repository = socket.assigns.page_repository
+
+    if page_repository |> includes?(document.page_id) do
+      socket
+      |> push_event(content_updated_event(), %{
+        content_hash: document.content_hash,
+        lexical_state: document.lexical_state,
+        page_id: document.page_id
+      })
+    else
+      socket
+    end
+  end
+
+  def refresh(socket, _notification), do: socket
 
   def encode(page_repository, scope) do
     page_repository.pages
@@ -57,12 +94,12 @@ defmodule LexWeb.PageLive.PageRepository do
     scope = socket.assigns.scope
 
     case Page.get(id, scope: scope) do
-      {:ok, page} ->
+      {:ok, %{topic_id: nil, membership_id: nil} = page} ->
         reference = scope |> page_reference(page)
 
         {:reply, %{ok: true, page: reference}, socket}
 
-      {:error, _error} ->
+      _result ->
         {:reply, %{ok: false}, socket}
     end
   end
@@ -87,8 +124,8 @@ defmodule LexWeb.PageLive.PageRepository do
     scope = socket.assigns.scope
 
     with {:ok, page} <- Page.get(page_id, scope: scope),
-         {:ok, result} <- scope |> Collaboration.save(page, documents) do
-      {:reply, %{ok: true, result: result}, socket}
+         :ok <- scope |> Collaboration.save(page, documents) do
+      {:reply, %{ok: true}, socket}
     else
       {:error, reason} -> {:reply, %{ok: false, error: inspect(reason)}, socket}
     end

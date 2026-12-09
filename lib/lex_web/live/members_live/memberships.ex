@@ -57,7 +57,7 @@ defmodule LexWeb.MembersLive.Memberships do
 
   defp membership(assigns) do
     owner? = assigns.membership.user_id == assigns.scope.space.owner_id
-    assigns = assigns |> assign(:owner?, owner?)
+    assigns = assigns |> assign(owner?: owner?)
 
     ~H"""
     <.link

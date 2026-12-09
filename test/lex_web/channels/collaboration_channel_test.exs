@@ -185,10 +185,10 @@ defmodule LexWeb.CollaborationChannelTest do
       document_snapshot("caption-1", "Caption")
     ]
 
-    assert {:ok, %{revision: :saved, saved: 2, unchanged: 0}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
-    assert {:ok, %{revision: :unchanged, saved: 0, unchanged: 2}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
     page_documents =
@@ -301,7 +301,7 @@ defmodule LexWeb.CollaborationChannelTest do
     page = scope |> Page.ensure!(unique_slug())
     room = "#{page.id}/main"
     editor = create_user("Editor")
-    editor_scope = scope |> member_scope(editor, "Editor")
+    editor_scope = scope |> member_scope(editor, "Editor") |> grant_page_editing(scope)
     socket = editor_scope |> join_channel(room)
 
     {:ok, _membership} = scope |> Membership.set_privileges(editor_scope.membership, [])
@@ -331,14 +331,15 @@ defmodule LexWeb.CollaborationChannelTest do
     page = scope |> Page.ensure!(unique_slug())
     room = "#{page.id}/main"
     editor = create_user("Editor")
-    editor_scope = scope |> member_scope(editor, "Editor")
+    editor_scope = scope |> member_scope(editor, "Editor") |> grant_page_editing(scope)
     socket = editor_scope |> join_channel(room)
     channel_pid = socket.channel_pid
     {:ok, shared_doc} = editor_scope |> Collaboration.open_document(room)
     monitor = Process.monitor(shared_doc)
-    invalid_scope = %{editor_scope | space: nil}
+    invalid_tenant = %{editor_scope | space: %{editor_scope.space | id: "invalid-tenant"}}
 
-    replace_channel_scope(socket, invalid_scope)
+    assert {:error, _error} = Membership.get(invalid_tenant)
+    replace_channel_scope(socket, invalid_tenant)
 
     sync_reference = push(socket, "yjs_sync", {:binary, sync_step1_message()})
     update_reference = push(socket, "yjs", {:binary, document_update_message("blocked")})
@@ -400,8 +401,13 @@ defmodule LexWeb.CollaborationChannelTest do
     caption_room = "#{page.id}/caption-1"
     main_editor = create_user("Main Editor")
     caption_editor = create_user("Caption Editor")
-    main_editor_scope = scope |> member_scope(main_editor, "Main Editor")
-    caption_editor_scope = scope |> member_scope(caption_editor, "Caption Editor")
+
+    main_editor_scope =
+      scope |> member_scope(main_editor, "Main Editor") |> grant_page_editing(scope)
+
+    caption_editor_scope =
+      scope |> member_scope(caption_editor, "Caption Editor") |> grant_page_editing(scope)
+
     saver_socket = scope |> join_channel(main_room)
     main_socket = main_editor_scope |> join_channel(main_room)
     caption_socket = caption_editor_scope |> join_channel(caption_room)
@@ -429,18 +435,21 @@ defmodule LexWeb.CollaborationChannelTest do
       document_snapshot("caption-1", "Caption")
     ]
 
-    assert {:ok, %{revision: :saved}} = scope |> Collaboration.save(page, documents)
+    assert :ok = scope |> Collaboration.save(page, documents)
 
     [revision] = scope |> PageRevision.list!(page)
     contributor_membership_ids = Enum.map(revision.contributors, & &1.id)
 
     assert revision.saved_by_membership.id == scope.membership.id
-    assert Enum.sort(contributor_membership_ids) == Enum.sort([main_editor_scope.membership.id, caption_editor_scope.membership.id])
+
+    assert Enum.sort(contributor_membership_ids) ==
+             Enum.sort([main_editor_scope.membership.id, caption_editor_scope.membership.id])
+
     assert Contributors.capture([main_room, caption_room]).contributor_membership_ids == []
 
     :ok = Contributors.record(main_room, main_editor_scope.membership.id)
 
-    assert {:ok, %{revision: :unchanged}} =
+    assert :ok =
              scope |> Collaboration.save(page, documents)
 
     assert Contributors.capture([main_room]).contributor_membership_ids == []
@@ -451,6 +460,7 @@ defmodule LexWeb.CollaborationChannelTest do
   end
 
   test "invalid and nonexistent page rooms cannot join", %{scope: scope} do
+    assert {:error, %{reason: ":invalid_room"}} = scope |> join_error("")
     assert {:error, %{reason: ":invalid_room"}} = scope |> join_error("not-a-page/main")
 
     page = scope |> Page.ensure!(unique_slug())
@@ -480,10 +490,15 @@ defmodule LexWeb.CollaborationChannelTest do
       },
       scope: scope
     )
-    |> Ash.create!()
+    |> Ash.create!(authorize?: false)
 
-    assert {:error, %{reason: reason}} = scope |> join_error("#{page.id}/main")
-    assert reason =~ "could not restore Yjs document"
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, %{reason: ":document_unavailable"}} =
+                 scope |> join_error("#{page.id}/main")
+      end)
+
+    assert log =~ "could not restore Yjs document"
   end
 
   defp close_channel(socket) do
@@ -538,6 +553,13 @@ defmodule LexWeb.CollaborationChannelTest do
     member = create_user("Reader")
     member_scope = scope |> member_scope(member, "Reader")
     {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [])
+
+    %{member_scope | membership: membership}
+  end
+
+  defp grant_page_editing(member_scope, owner_scope) do
+    {:ok, membership} =
+      owner_scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
 
     %{member_scope | membership: membership}
   end

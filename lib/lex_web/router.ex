@@ -50,14 +50,34 @@ defmodule LexWeb.Router do
         live "/help", HelpLive
         live "/admin", AdminLive
         live "/members", MembersLive
-        live "/members/former/:number", FormerMemberLive
-        live "/members/:member_slug", MemberLive
         live "/topics", TopicsLive
-        live "/topics/:topic_slug", TopicLive, :show
         live "/wiki", WikiLive
-        live "/wiki/:page_slug", PageLive, :show
-        live "/wiki/:page_slug/versions", PageLive, :revisions
-        live "/wiki/:page_slug/versions/:revision_number", PageLive, :revisions
+
+        live "/wiki/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Wiki}
+
+        live "/wiki/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Wiki}
+
+        live "/wiki/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Wiki}
+
+        live "/topics/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Topic}
+
+        live "/topics/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Topic}
+
+        live "/topics/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Topic}
+
+        live "/members/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Member}
+
+        live "/members/:slug/versions", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Member}
+
+        live "/members/:slug/versions/:revision_number", PageLive, :revisions,
+          metadata: %{variant: LexWeb.PageLive.Member}
+
+        live "/members/former/:number", FormerMemberLive
       end
     end
   end

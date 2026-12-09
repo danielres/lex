@@ -5,6 +5,7 @@ defmodule LexWeb.Layouts do
   """
   use LexWeb, :html
 
+  alias LexWeb.Components.Shortcut
   alias LexWeb.Layouts.Drawer
   alias LexWeb.Layouts.Navbar
 
@@ -82,6 +83,7 @@ defmodule LexWeb.Layouts do
   attr :dialog?, :boolean, default: false
   attr :toolbar?, :boolean, default: false
   attr :close_event, :string, required: false
+  attr :done_event, :string, default: nil
 
   slot :actions, required: false
   slot :dialog, required: false
@@ -104,8 +106,8 @@ defmodule LexWeb.Layouts do
 
     <div
       class={[
-        !@dialog? && "bg-base-200",
-        @dialog? && "bg-base-300"
+        !@collapse? && "bg-base-200",
+        @collapse? && "bg-base-300"
       ]}
       id="page_head_crumbs"
       phx-hook="AutoAnimate"
@@ -133,8 +135,9 @@ defmodule LexWeb.Layouts do
     ]}>
       <div class={[
         "border-b border-base-content/10 py-2",
-        !@dialog? && "bg-base-200",
-        @dialog? && "bg-base-300"
+        "transition",
+        !@collapse? && "bg-base-200",
+        @collapse? && "bg-base-300"
       ]}>
         <div class="container">
           <div class="flex items-center gap-2">
@@ -143,7 +146,19 @@ defmodule LexWeb.Layouts do
             </h2>
             <div class="flex gap-2">
               <.action_button title="spacer" icon="hero-arrows-up-down" class="invisible" />
-              {render_slot(@actions)}
+              <%= if @done_event do %>
+                <Shortcut.render key="x" direction="left">
+                  <.action_button
+                    class="bg-info/50 hover:bg-info transition"
+                    data-testid="page-done"
+                    icon="hero-x-mark-micro"
+                    phx-click={@done_event}
+                    title="Done"
+                  />
+                </Shortcut.render>
+              <% else %>
+                {render_slot(@actions)}
+              <% end %>
             </div>
           </div>
 
