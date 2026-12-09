@@ -209,7 +209,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         <:assessment_actions :let={group} :if={is_nil(@form) and @own_profile?}>
           <Layouts.action_button
             :if={group.self_assessment}
-            class="btn-xs"
+            class="btn-xs btn-ghost clickable"
             data-testid="assessment-edit"
             icon="hero-pencil-micro"
             phx-click={event("start_edit")}
@@ -221,7 +221,7 @@ defmodule LexWeb.PageLive.Member.Taggings do
         <:endorsement_actions :let={entry} :if={is_nil(@form)}>
           <Layouts.action_button
             :if={entry.endorsement.tagged_by_membership_id == @scope.membership.id}
-            class="btn-xs"
+            class="btn-xs btn-ghost clickable"
             data-testid="endorsement-edit"
             icon="hero-pencil-micro"
             phx-click={event("start_edit")}

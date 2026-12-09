@@ -58,63 +58,68 @@ defmodule LexWeb.Live.Tagging.ProfileForm do
         />
       </div>
 
-      <div
-        class={[
-          "transition-[filter,opacity] duration-300",
-          @topic && "saturate-100 opacity-100",
-          !@topic && "saturate-0 opacity-10"
-        ]}
-        inert={!@topic}
-      >
-        <div class="space-y-2">
-          <.dimension
-            :for={dimension <- @form.dimensions}
-            dimension={dimension}
-            form={@form}
+      <div id="profile-tagging-form-details-panel" class="relative space-y-4" phx-hook="AutoAnimate">
+        <div
+          :if={@topic}
+          class={[
+            "transition-[filter,opacity] duration-300",
+            "saturate-100 opacity-100"
+          ]}
+        >
+          <div class="space-y-2">
+            <.dimension
+              :for={dimension <- @form.dimensions}
+              dimension={dimension}
+              form={@form}
+            />
+          </div>
+
+          <.input
+            field={@form.data[:text]}
+            label={if @form.own_profile?, do: "Notes", else: nil}
+            placeholder={
+              if @form.own_profile?, do: "Share a little more", else: "What would you like to say?"
+            }
+            phx-mounted={JS.focus()}
+            type="textarea"
           />
         </div>
 
-        <.input
-          field={@form.data[:text]}
-          label={if @form.own_profile?, do: "Notes", else: "Endorsement"}
-          placeholder={
-            if @form.own_profile?, do: "Share a little more", else: "What would you like to say?"
-          }
-          type="textarea"
-        />
-      </div>
-
-      <div class="flex gap-2">
-        <button
-          :if={@mode == :edit_tagging}
-          type="button"
-          class="btn hover:btn-error btn-soft"
-          data-testid="assessment-remove"
-          phx-click={@event_prefix <> "remove"}
-          phx-value-topic-id={@topic.id}
-          data-confirm={
-            if @form.own_profile?,
-              do: ~s(Remove your assessment about "#{@topic.name}"?),
-              else: ~s(Remove your endorsement about "#{@topic.name}"?)
-          }
+        <div
+          :if={@topic}
+          class="flex gap-2"
         >
-          Remove
-        </button>
+          <button
+            :if={@mode == :edit_tagging}
+            type="button"
+            class="btn btn-sm hover:btn-error btn-soft"
+            data-testid="assessment-remove"
+            phx-click={@event_prefix <> "remove"}
+            phx-value-topic-id={@topic.id}
+            data-confirm={
+              if @form.own_profile?,
+                do: ~s(Remove your assessment about "#{@topic.name}"?),
+                else: ~s(Remove your endorsement about "#{@topic.name}"?)
+            }
+          >
+            Remove
+          </button>
 
-        <button
-          type="submit"
-          class="btn btn-info ml-auto"
-          disabled={is_nil(@topic)}
-          phx-disable-with="Saving..."
-        >
-          <%= if @form.own_profile? do %>
-            <span :if={@mode == :add_tagging}>Add topic</span>
-            <span :if={@mode == :edit_tagging}>Update topic</span>
-          <% else %>
-            <span :if={@mode == :add_tagging}>Add endorsement</span>
-            <span :if={@mode == :edit_tagging}>Update endorsement</span>
-          <% end %>
-        </button>
+          <button
+            type="submit"
+            class="btn btn-sm btn-info ml-auto"
+            disabled={is_nil(@topic)}
+            phx-disable-with="Saving..."
+          >
+            <%= if @form.own_profile? do %>
+              <span :if={@mode == :add_tagging}>Add topic</span>
+              <span :if={@mode == :edit_tagging}>Update</span>
+            <% else %>
+              <span :if={@mode == :add_tagging}>Endorse</span>
+              <span :if={@mode == :edit_tagging}>Update</span>
+            <% end %>
+          </button>
+        </div>
       </div>
     </.form>
     """

@@ -39,13 +39,14 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def assessment(assigns) do
     ~H"""
-    <div class="mt-2 mb-3 flex flex-wrap gap-x-4 gap-y-2">
+    <div class="flex flex-wrap gap-x-4 gap-y-2 mt-1">
       <%= for definition <- @dimensions do %>
         <% level = Map.get(@levels, definition.key, 0) %>
         <.dimension :if={level > 0} dimension={definition} level={level} />
       <% end %>
     </div>
-    <Components.text_preview :if={@text} class="text-sm opacity-80" text={@text} />
+
+    <Components.text_preview :if={@text} class="text-sm opacity-80 mt-2" text={@text} />
     """
   end
 
@@ -53,7 +54,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def endorsements(assigns) do
     ~H"""
-    <div class="mt-4 space-y-2">
+    <div class="mt-2 space-y-2">
       <%!-- <h3 class="small-caps opacity-80 flex items-center gap-2"> --%>
       <%!--   <span>Endorsements</span> --%>
       <%!--   <span class="border-t grow h-0 border-base-content/20" /> --%>
@@ -86,7 +87,7 @@ defmodule LexWeb.Live.Tagging.Components do
       <Avatar.neutral :if={!@author} />
 
       <div class="grow">
-        <div class="text-xs flex">
+        <div class="text-xs flex leading-none">
           <.link
             :if={@author}
             class="clickable"
@@ -96,7 +97,7 @@ defmodule LexWeb.Live.Tagging.Components do
           </.link>
           <span :if={!@author}>A member</span>
 
-          <div class="ml-auto">{render_slot(@action_buttons)}</div>
+          <div class="ml-auto h-0">{render_slot(@action_buttons)}</div>
         </div>
 
         <.assessment
