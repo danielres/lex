@@ -79,14 +79,15 @@ defmodule LexWeb.PageLive.Backlinks do
     assigns = assign(assigns, :groups, groups)
 
     ~H"""
-    <section :if={@groups != []} class="mt-4 space-y-2" data-testid="page-backlinks">
+    <section :if={@groups != []} class="space-y-1" data-testid="page-backlinks">
       <h3 class="small-caps">Backlinks</h3>
+
       <div class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
         <section
           :for={{heading, links} <- @groups}
-          class="col-span-2 grid grid-cols-subgrid text-sm"
+          class="col-span-2 grid grid-cols-subgrid text-sm ml-2"
         >
-          <h4 class="font-medium">{heading}</h4>
+          <h4 class="opacity-70 font-semibold">{heading}</h4>
           <ul class="flex flex-wrap">
             <li :for={link <- links} class="[&:not(:last-child)>a]:after:content-[','] mr-1.5">
               <.link patch={link.path} class="clickable">{link.title}</.link>

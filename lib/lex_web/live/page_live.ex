@@ -309,7 +309,7 @@ defmodule LexWeb.PageLive do
           </:actions>
 
           <:dialog>
-            <div :if={@info?} class="pt-2">
+            <div :if={@info?} class="pt-1 space-y-4">
               <.variant_info
                 module={@variant}
                 author={@info_author}

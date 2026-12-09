@@ -65,8 +65,14 @@ defmodule LexWeb.PageLive.Member do
 
   def info(assigns) do
     ~H"""
-    <div data-testid="member-info">Member for: {Time.relative(@resource.inserted_at)}</div>
     <Backlinks.render backlinks={@backlinks} scope={@scope} />
+
+    <div class="flex">
+      <div data-testid="member-info" class="opacity-70 ml-auto">
+        <h3 class="opacity-80 small-caps inline mr-1 Xtext-sm">Joined</h3>
+        <span class="text-xs">{Time.relative(@resource.inserted_at)}</span>
+      </div>
+    </div>
     """
   end
 
