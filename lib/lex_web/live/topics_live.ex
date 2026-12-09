@@ -2,6 +2,7 @@ defmodule LexWeb.TopicsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias Lex.Accounts.Membership
   alias Lex.Topics
   alias LexWeb.Layouts
   alias LexWeb.TopicsLive.Creation
@@ -23,12 +24,12 @@ defmodule LexWeb.TopicsLive do
   end
 
   @impl true
-  def handle_info(%{resource: Topics.Graph} = msg, socket) do
+  def handle_info(%{resource: resource} = msg, socket)
+      when resource in [Topics.Graph, Topics.Topic, Membership] do
     Graph.handle_info(msg, socket)
   end
 
-  @impl true
-  def handle_info(%{resource: Topics.Topic} = msg, socket) do
+  def handle_info({:topic_counts_changed, _space_id} = msg, socket) do
     Graph.handle_info(msg, socket)
   end
 
@@ -96,7 +97,7 @@ defmodule LexWeb.TopicsLive do
 
       <div inert={dialog?(@mode)} class="sm:-ml-1">
         <Graph.render
-          edit?={@mode == :edit}
+          mode={if @mode == :edit, do: :edit, else: :view}
           focus_topic_id={@focus_topic_id}
           graph={@graph}
           scope={@scope}

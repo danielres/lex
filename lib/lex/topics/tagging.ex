@@ -36,6 +36,13 @@ defmodule Lex.Topics.Tagging do
       filter expr(exists(tagged_by_membership, true))
     end
 
+    read :topic_members do
+      filter expr(
+               taggable_type == "membership" and exists(tagged_by_membership, true) and
+                 exists(tagged_membership, status == :active)
+             )
+    end
+
     read :former_profile do
       public? false
 
@@ -111,6 +118,12 @@ defmodule Lex.Topics.Tagging do
     publish :destroy, ["taggings", "topic", :topic_id]
     publish :update, ["taggings", :taggable_type, :taggable_id]
     publish :update, ["taggings", "topic", :topic_id]
+
+    publish :create, ["taggings", "space", :space_id],
+      transform: &__MODULE__.topic_counts_changed/1
+
+    publish :destroy, ["taggings", "space", :space_id],
+      transform: &__MODULE__.topic_counts_changed/1
   end
 
   multitenancy do
@@ -203,8 +216,8 @@ defmodule Lex.Topics.Tagging do
 
     query =
       __MODULE__
-      |> Ash.Query.for_read(:list)
-      |> Ash.Query.filter(topic_id == ^id and taggable_type == "membership")
+      |> Ash.Query.for_read(:topic_members, %{}, scope: scope)
+      |> Ash.Query.filter(topic_id == ^id)
       |> Ash.Query.load([:tagged_by_membership, tagged_membership: active_memberships])
 
     with {:ok, taggings} <- Ash.read(query, scope: scope) do
@@ -270,6 +283,12 @@ defmodule Lex.Topics.Tagging do
     {taggable_type, taggable_id} = target_ref(target)
     "topics:taggings:#{taggable_type}:#{taggable_id}"
   end
+
+  def subscribe_topic_counts(%Lex.Scope{space: %{id: space_id}}) do
+    Phoenix.PubSub.subscribe(Lex.PubSub, "topics:taggings:space:#{space_id}")
+  end
+
+  def topic_counts_changed(%{data: %{space_id: space_id}}), do: {:topic_counts_changed, space_id}
 
   defp persist(target, topic, tagged_by_membership, dimensions, text, opts) do
     scope = Keyword.fetch!(opts, :scope)

@@ -4,8 +4,10 @@ defmodule LexWeb.TopicsLive.Graph do
 
   require Logger
 
+  alias Lex.Accounts.Membership
   alias Lex.Scope
   alias Lex.Topics.Graph
+  alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive.Graph.Attachment
@@ -46,12 +48,25 @@ defmodule LexWeb.TopicsLive.Graph do
   defp graph_error(_error), do: "Could not update topic graph"
 
   @impl true
-  def handle_info(%{action: %{name: action}}, socket)
-      when action in [:create, :update, :rename, :destroy] do
+  def handle_info(
+        {:topic_counts_changed, space_id},
+        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
+      ) do
     {:noreply, reload_data(socket)}
   end
 
-  attr :edit?, :boolean, required: true
+  def handle_info(
+        %{resource: resource, action: %{name: action}, data: %{space_id: space_id}},
+        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
+      )
+      when resource in [Graph, Topic] and action in [:create, :update, :rename, :destroy]
+      when resource == Membership and action in [:accept, :disable] do
+    {:noreply, reload_data(socket)}
+  end
+
+  def handle_info(_notification, socket), do: {:noreply, socket}
+
+  attr :mode, :atom, values: [:view, :edit, :compact], required: true
   attr :focus_topic_id, :string, required: true
   attr :graph, :map, required: true
   attr :patch?, :boolean, default: false
@@ -152,7 +167,7 @@ defmodule LexWeb.TopicsLive.Graph do
           node={node}
           parent_candidate_ids={@parent_candidate_ids}
           patch?={@patch?}
-          edit?={@edit?}
+          mode={@mode}
         />
       </ul>
     </div>
@@ -160,7 +175,7 @@ defmodule LexWeb.TopicsLive.Graph do
   end
 
   attr :attaching?, :boolean, required: true
-  attr :edit?, :boolean, required: true
+  attr :mode, :atom, values: [:view, :edit, :compact], required: true
   attr :focus_topic_id, :string, required: true
   attr :node, :map, required: true
   attr :parent_candidate_ids, :any, required: true
@@ -179,7 +194,7 @@ defmodule LexWeb.TopicsLive.Graph do
       <div
         class={[
           "flex items-center gap-8 transition rounded",
-          @edit? && !@attaching? && "hover:bg-base-300/80",
+          @mode == :edit && !@attaching? && "hover:bg-base-300/80",
           @attaching? && !@parent_candidate? && "opacity-30"
         ]}
         inert={@attaching? && !@parent_candidate?}
@@ -205,23 +220,27 @@ defmodule LexWeb.TopicsLive.Graph do
           patch={if @patch?, do: Path.to(@scope, @node.topic)}
           class={[
             "grow",
+            "flex",
             "py-1 px-2",
             "group",
-            "leading-tight"
+            "leading-tight",
+            "clickable"
           ]}
         >
           <span class={[
-            "opacity-80 group-hover:opacity-100 transition",
             @focus_topic_id == @node.topic.id && "font-bold opacity-100"
           ]}>
             {@node.topic.name}
           </span>
+
+          <% show_stats? = @mode == :view && !@attaching? %>
+          <.stats :if={show_stats?} member_count={@node.topic.tagged_member_count} />
         </.link>
 
-        <% show_buttons? = @edit? && !@attaching? %>
+        <% show_buttons? = @mode == :edit && !@attaching? %>
 
         <div
-          :if={@edit?}
+          :if={@mode == :edit}
           id={"#{@node.dom_id}_action_buttons"}
           class={[
             "flex gap-2 transition-opacity",
@@ -278,7 +297,7 @@ defmodule LexWeb.TopicsLive.Graph do
       >
         <.topic_node
           :for={child <- @node.children}
-          edit?={@edit?}
+          mode={@mode}
           focus_topic_id={@focus_topic_id}
           attaching?={@attaching?}
           patch?={@patch?}
@@ -291,12 +310,46 @@ defmodule LexWeb.TopicsLive.Graph do
     """
   end
 
+  attr :member_count, :integer, required: true
+
+  defp stats(assigns) do
+    ~H"""
+    <span class={[
+      "flex",
+      "ml-auto",
+      "-mr-5",
+      "opacity-80",
+      "group-hover:opacity-100",
+      "[&_sup]:inline-block",
+      "[&_sup]:min-w-6",
+      "[&_sup]:text-[10px]",
+      "[&_sup]:-ml-1",
+      "[&_sup]:font-bold",
+      "[&_.icon]:size-4",
+      "[&_.icon]:transition",
+      "[&_.icon]:opacity-30",
+      "[&_.icon]:group-hover:opacity-50"
+    ]}>
+      <span>
+        <.icon name="hero-user-mini" />
+        <sup
+          data-testid="topic-member-count"
+          class={[
+            @member_count == 0 && "opacity-50"
+          ]}
+        >{@member_count}</sup>
+        <span class="sr-only">tagged members</span>
+      </span>
+    </span>
+    """
+  end
+
   defp reload_data(socket) do
     scope = socket.assigns.scope
 
     # Read the graph first so newly referenced topics cannot be mistaken for dangling IDs.
     graph = Graph |> Ash.read_one!(scope: scope)
-    topics = Topic |> Ash.read!(scope: scope)
+    topics = Topic.list_for_graph!(scope)
 
     children = repair_graph_children(graph, topics, scope)
     tree = Graph.tree(topics, children)
@@ -324,6 +377,8 @@ defmodule LexWeb.TopicsLive.Graph do
     if connected?(socket) do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
+      Tagging.subscribe_topic_counts(socket.assigns.scope)
+      Membership.subscribe_profiles(socket.assigns.scope)
     end
 
     socket
