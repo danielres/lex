@@ -13,6 +13,40 @@ defmodule Lex.Topics.TaggingTest do
     {:ok, owner_scope: owner_scope, second_scope: second_scope}
   end
 
+  test "graph counts distinct active members for each topic in the space", %{
+    owner_scope: scope,
+    second_scope: second_scope
+  } do
+    member = add_member(scope, "Tagged Member")
+    {:ok, topic} = create_topic(scope, "Elixir")
+    {:ok, empty} = create_topic(scope, "Empty")
+    {:ok, foreign} = create_topic(second_scope, "Foreign")
+    content = %{dimensions: %{}, text: "Tagged"}
+
+    assert {:ok, self_assessment} =
+             Tagging.set(member.membership, topic, member.membership, content, scope: member)
+
+    assert {:ok, _} =
+             Tagging.set(member.membership, topic, scope.membership, content, scope: scope)
+
+    assert {:ok, _} =
+             Tagging.set(scope.membership, topic, scope.membership, content, scope: scope)
+
+    assert {:ok, _} =
+             Tagging.set(second_scope.membership, foreign, second_scope.membership, content,
+               scope: second_scope
+             )
+
+    counts = fn -> Map.new(Topic.list_for_graph!(scope), &{&1.id, &1.tagged_member_count}) end
+    assert counts.() == %{topic.id => 2, empty.id => 0}
+
+    assert {:ok, _} = Tagging.remove(self_assessment, scope: member)
+    assert counts.() == %{topic.id => 2, empty.id => 0}
+
+    assert {:ok, _} = Membership.disable(scope, member.membership)
+    assert counts.() == %{topic.id => 1, empty.id => 0}
+  end
+
   test "taggings enforce their author, target, and space boundaries", %{
     owner_scope: owner_scope,
     second_scope: second_scope

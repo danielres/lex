@@ -5,6 +5,7 @@ defmodule LexWeb.PageLiveTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Collaboration
+  alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
@@ -212,6 +213,34 @@ defmodule LexWeb.PageLiveTest do
 
     assert_reply(view, %{ok: true, page: %{kind: "wiki"}})
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
+  end
+
+  test "only the topic overview graph shows the live tagged member count", %{
+    conn: conn,
+    scope: scope
+  } do
+    topic = Ash.create!(Topic, %{name: "Hobbies"}, scope: scope)
+    {:ok, overview, _html} = live(conn, ~p"/test-space/topics")
+    {:ok, detail, _html} = live(conn, ~p"/test-space/topics/hobbies")
+    counter = "[data-testid='topic-member-count']"
+
+    assert has_element?(overview, counter, "0")
+    refute has_element?(detail, counter)
+
+    assert {:ok, tagging} =
+             Tagging.set(
+               scope.membership,
+               topic,
+               scope.membership,
+               %{dimensions: %{}, text: "Notes"},
+               scope: scope
+             )
+
+    assert has_element?(overview, counter, "1")
+    refute has_element?(detail, counter)
+
+    assert {:ok, _} = Tagging.remove(tagging, scope: scope)
+    assert has_element?(overview, counter, "0")
   end
 
   test "refreshes link targets after a topic rename or member deactivation", %{

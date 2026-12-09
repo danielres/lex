@@ -104,7 +104,7 @@ defmodule LexWeb.PageLive.Topic do
 
       <aside :if={!@editor_only?} class="min-w-32 max-w-48 text-sm max-md:hidden">
         <Graph.render
-          edit?={false}
+          mode={:compact}
           focus_topic_id={@variant_data.resource.id}
           graph={@variant_data.graph}
           patch?
@@ -116,11 +116,12 @@ defmodule LexWeb.PageLive.Topic do
   end
 
   defp subscribe_to_graph(socket) do
-    if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
+    if connected?(socket) && !socket.assigns[:topic_graph_subscribed?] do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
+      assign(socket, :topic_graph_subscribed?, true)
+    else
+      socket
     end
-
-    socket
   end
 
   defp reload_graph(socket) do

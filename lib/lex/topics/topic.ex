@@ -2,6 +2,7 @@ defmodule Lex.Topics.Topic do
   alias Lex.Accounts
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Changes
+  alias Lex.Topics.Tagging
   alias Lex.Wiki.Page
 
   use Ash.Resource,
@@ -115,6 +116,21 @@ defmodule Lex.Topics.Topic do
   relationships do
     belongs_to :author, Accounts.User, allow_nil?: false
     belongs_to :space, Accounts.Space, allow_nil?: false
+    has_many :member_taggings, Tagging
+  end
+
+  aggregates do
+    count :tagged_member_count, :member_taggings do
+      read_action :topic_members
+      field :taggable_id
+      uniq? true
+    end
+  end
+
+  def list_for_graph!(scope) do
+    __MODULE__
+    |> Ash.Query.load(:tagged_member_count)
+    |> Ash.read!(scope: scope)
   end
 
   identities do
