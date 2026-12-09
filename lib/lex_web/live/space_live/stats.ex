@@ -3,7 +3,6 @@ defmodule LexWeb.SpaceLive.Stats do
   use LiveDelegate, path: [:stats]
 
   alias LexWeb.Components.Avatar
-  alias LexWeb.Components.Shortcut
   alias LexWeb.Router.Path
   alias Utils.Time
 
@@ -26,17 +25,17 @@ defmodule LexWeb.SpaceLive.Stats do
   @impl true
   def render(assigns) do
     ~H"""
-    <.cell to={Path.wiki(@scope)} key="1">
+    <.cell to={Path.wiki(@scope)}>
       <:title>Wiki pages</:title>
       <:count>{@stats.space.pages_count}</:count>
     </.cell>
 
-    <.cell to={Path.topics(@scope)} key="2">
+    <.cell to={Path.topics(@scope)}>
       <:title>Topics</:title>
       <:count>{@stats.space.topics_count}</:count>
     </.cell>
 
-    <.cell to={Path.members(@scope)} key="3">
+    <.cell to={Path.members(@scope)}>
       <:title>Members</:title>
       <:count>{@stats.space.active_memberships_count}</:count>
     </.cell>
@@ -62,7 +61,6 @@ defmodule LexWeb.SpaceLive.Stats do
   end
 
   attr :to, :string, default: nil
-  attr :key, :string, default: nil
   slot :count, required: false
   slot :custom, required: false
   slot :title, required: true
@@ -75,13 +73,7 @@ defmodule LexWeb.SpaceLive.Stats do
         navigate={@to}
         class="p-4 block clickable"
       >
-        <Shortcut.render
-          class="w-full"
-          direction="bottom"
-          key={@key}
-        >
-          <.cell_content {assigns} />
-        </Shortcut.render>
+        <.cell_content {assigns} />
       </.link>
 
       <div

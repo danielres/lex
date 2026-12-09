@@ -8,6 +8,7 @@ defmodule LexWeb.Components.Shortcut do
   attr :key, :string, default: nil
   attr :class, :string, default: nil
   attr :direction, :string, default: "top"
+  attr :id, :string, default: ""
   slot :inner_block, required: true
 
   def render(%{key: key} = assigns) when is_binary(key) do
@@ -31,7 +32,7 @@ defmodule LexWeb.Components.Shortcut do
         @direction_class,
         @class
       ]}
-      id={"shortcut-#{@key}"}
+      id={if @id == "", do: "shortcut-#{@key}", else: @id}
       phx-hook="ShortcutComponent"
       phx-hook-shortcut-key={@key}
     >
