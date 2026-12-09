@@ -331,14 +331,15 @@ defmodule LexWeb.CollaborationChannelTest do
     page = scope |> Page.ensure!(unique_slug())
     room = "#{page.id}/main"
     editor = create_user("Editor")
-    editor_scope = scope |> member_scope(editor, "Editor")
+    editor_scope = scope |> member_scope(editor, "Editor") |> grant_page_editing(scope)
     socket = editor_scope |> join_channel(room)
     channel_pid = socket.channel_pid
     {:ok, shared_doc} = editor_scope |> Collaboration.open_document(room)
     monitor = Process.monitor(shared_doc)
-    invalid_scope = %{editor_scope | space: nil}
+    invalid_tenant = %{editor_scope | space: %{editor_scope.space | id: "invalid-tenant"}}
 
-    replace_channel_scope(socket, invalid_scope)
+    assert {:error, _error} = Membership.get(invalid_tenant)
+    replace_channel_scope(socket, invalid_tenant)
 
     sync_reference = push(socket, "yjs_sync", {:binary, sync_step1_message()})
     update_reference = push(socket, "yjs", {:binary, document_update_message("blocked")})
@@ -459,6 +460,7 @@ defmodule LexWeb.CollaborationChannelTest do
   end
 
   test "invalid and nonexistent page rooms cannot join", %{scope: scope} do
+    assert {:error, %{reason: ":invalid_room"}} = scope |> join_error("")
     assert {:error, %{reason: ":invalid_room"}} = scope |> join_error("not-a-page/main")
 
     page = scope |> Page.ensure!(unique_slug())
@@ -488,10 +490,15 @@ defmodule LexWeb.CollaborationChannelTest do
       },
       scope: scope
     )
-    |> Ash.create!()
+    |> Ash.create!(authorize?: false)
 
-    assert {:error, %{reason: reason}} = scope |> join_error("#{page.id}/main")
-    assert reason =~ "could not restore Yjs document"
+    log =
+      ExUnit.CaptureLog.capture_log(fn ->
+        assert {:error, %{reason: ":document_unavailable"}} =
+                 scope |> join_error("#{page.id}/main")
+      end)
+
+    assert log =~ "could not restore Yjs document"
   end
 
   defp close_channel(socket) do

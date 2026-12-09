@@ -13,14 +13,13 @@ defmodule LexWeb.CollaborationChannel do
   @membership_retry_interval 2_000
 
   @impl true
-  def join("y_doc:" <> room, _payload, socket) when room != "" do
+  def join("y_doc:" <> room, _payload, socket) do
     scope = socket.assigns.scope
 
-    with [page_id, _key] <- String.split(room, "/", parts: 2),
-         {:ok, page} <- Page.get(page_id, scope: scope),
+    with {:ok, %{page: page}} <- Collaboration.fetch_room(scope, room),
          :ok <- Membership.subscribe(scope),
          :ok <- subscribe_profile(scope, page),
-         {:ok, shared_doc} <- Collaboration.open_document(socket.assigns.scope, room),
+         {:ok, shared_doc} <- Collaboration.open_document(scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
       socket =
         socket
@@ -32,8 +31,12 @@ defmodule LexWeb.CollaborationChannel do
 
       {:ok, socket}
     else
-      {:error, reason} -> {:error, %{reason: inspect(reason)}}
-      _ -> {:error, %{reason: "invalid document room"}}
+      {:error, reason} when reason in [:invalid_room, :page_not_found] ->
+        {:error, %{reason: inspect(reason)}}
+
+      {:error, reason} ->
+        Logger.warning("Could not join collaboration room #{inspect(room)}: #{inspect(reason)}")
+        {:error, %{reason: ":document_unavailable"}}
     end
   end
 

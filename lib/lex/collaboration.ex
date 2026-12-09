@@ -16,10 +16,15 @@ defmodule Lex.Collaboration do
   @registry __MODULE__.Registry
   @supervisor __MODULE__.DocumentSupervisor
 
-  def open_document(scope, room) when is_binary(room) do
+  def fetch_room(scope, room) when is_binary(room) do
     with {:ok, document_ref} <- parse_room(room),
          {:ok, page} <- scope |> load_page(document_ref.page_id) do
-      document_ref = %{document_key: document_ref.document_key, page: page}
+      {:ok, %{document_key: document_ref.document_key, page: page}}
+    end
+  end
+
+  def open_document(scope, room) when is_binary(room) do
+    with {:ok, document_ref} <- scope |> fetch_room(room) do
       find_or_start_document(room, document_ref)
     end
   end
