@@ -176,7 +176,7 @@ defmodule Lex.Accounts.MembershipTest do
 
     assert editor_scope |> Page.Host.can_edit_page?(profile)
 
-    other_space = create_scope("Other Space")
+    other_space = create_scope("Other Space", create_user("Other Owner"))
     refute editor_scope |> Page.Host.can_edit_page?(other_space.membership)
 
     {:ok, disabled_profile} = owner |> Membership.disable(profile)

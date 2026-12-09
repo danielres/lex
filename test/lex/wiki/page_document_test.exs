@@ -130,7 +130,7 @@ defmodule Lex.Wiki.PageDocumentTest do
 
   test "rejects a page from another space", %{scope: scope} do
     page = scope |> Page.ensure!("Home")
-    other_scope = create_scope("Other Space")
+    other_scope = create_scope("Other Space", create_user("Other Owner"))
     content = %{lexical_state: lexical_state("Edit", format: 0), search_text: "Edit"}
 
     assert {:error, _error} =

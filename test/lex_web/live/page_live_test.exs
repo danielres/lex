@@ -396,7 +396,10 @@ defmodule LexWeb.PageLiveTest do
     view |> element("[data-testid='page-done']") |> render_click()
     assert_push_event(view, "page_save_requested", %{request_id: original_id})
 
-    render_patch(view, ~p"/test-space/wiki/destination-page")
+    destination_path = ~p"/test-space/wiki/destination-page"
+    render_patch(view, destination_path)
+    assert_patch(view, destination_path)
+
     enable_editing(view)
     view |> element("[data-testid='page-done']") |> render_click()
     assert_push_event(view, "page_save_requested", %{request_id: destination_id})
@@ -799,6 +802,8 @@ defmodule LexWeb.PageLiveTest do
     view
     |> element("[data-testid='rename-start']")
     |> render_click()
+
+    view
   end
 
   defp document_snapshot(document_key, text) do
