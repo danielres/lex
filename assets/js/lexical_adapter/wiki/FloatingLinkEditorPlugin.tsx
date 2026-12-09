@@ -152,13 +152,13 @@ function PageLinkPicker({
         page.slug.toLocaleLowerCase().includes(normalizedQuery),
     )
     .slice(0, 8);
-  const hasExactWikiPage = pages.some(
+  const exactWikiPage = pages.find(
     page =>
       page.kind === 'wiki' &&
       (page.title.toLocaleLowerCase() === normalizedQuery ||
         page.slug.toLocaleLowerCase() === normalizedQuery),
   );
-  const showCreate = title !== '' && !hasExactWikiPage;
+  const showCreate = title !== '' && !exactWikiPage;
   const canCreate = showCreate && slug !== '' && !isSaving;
   const optionIds = matchingPages.map(page => page.id);
   if (canCreate) optionIds.push('create');
@@ -202,7 +202,8 @@ function PageLinkPicker({
     const selectedId =
       (submitter instanceof HTMLButtonElement && submitter.value) ||
       activeOption ||
-      matchingPages[0]?.id;
+      exactWikiPage?.id ||
+      'create';
 
     if (selectedId === 'create' && canCreate) {
       setError(null);
@@ -217,7 +218,7 @@ function PageLinkPicker({
         setIsSaving(false);
       }
     } else {
-      const page = matchingPages.find(page => page.id === selectedId);
+      const page = pages.find(page => page.id === selectedId);
       if (page) onSelect(page);
     }
   };
@@ -249,7 +250,7 @@ function PageLinkPicker({
         role="combobox"
         value={query}
       />
-      {/* The form's default button submits the active result when Enter is pressed in the input. */}
+      {/* The default button lets Enter submit the search input. */}
       <button hidden type="submit" />
       <div
         id={listId}
