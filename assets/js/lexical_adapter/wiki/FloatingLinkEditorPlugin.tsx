@@ -109,6 +109,21 @@ type SelectedWikiLink = {
   pageId: string;
 };
 
+const sampleLinkTargets = [
+  {
+    id: 'sample-topic',
+    title: 'Alex Morgan',
+    slug: 'alex-morgan',
+    kind: 'Topic',
+  },
+  {
+    id: 'sample-member',
+    title: 'Alex Morgan',
+    slug: 'alex-morgan',
+    kind: 'Member',
+  },
+] as const;
+
 function slugPreview(title: string): string {
   return title
     .normalize('NFC')
@@ -142,6 +157,7 @@ function FloatingLinkEditor({
   const [editedLinkUrl, setEditedLinkUrl] = useState('https://');
   const [linkMode, setLinkMode] = useState<'wiki' | 'external'>('wiki');
   const [wikiQuery, setWikiQuery] = useState('');
+  const [selectedSample, setSelectedSample] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSelection, setLastSelection] = useState<BaseSelection | null>(
@@ -149,7 +165,8 @@ function FloatingLinkEditor({
   );
   const selectedWikiPage = wikiLink ? pageById.get(wikiLink.pageId) : undefined;
   const normalizedWikiQuery = wikiQuery.trim().toLocaleLowerCase();
-  const matchingPages = pages
+  const wikiLinkTargets = pages.map(page => ({...page, kind: 'Wiki' as const}));
+  const matchingPages = [...sampleLinkTargets, ...wikiLinkTargets]
     .filter(
       page =>
         page.title.toLocaleLowerCase().includes(normalizedWikiQuery) ||
@@ -330,6 +347,8 @@ function FloatingLinkEditor({
         setWikiQuery('');
         setEditedLinkUrl('https://');
       }
+    } else {
+      setSelectedSample(null);
     }
   }, [isLink, isLinkEditMode, linkUrl, selectedWikiPage?.title, wikiLink]);
 
@@ -472,7 +491,7 @@ function FloatingLinkEditor({
               onClick={() => setLinkMode('wiki')}
               role="tab"
               type="button">
-              Wiki page
+              Page
             </button>
             <button
               aria-selected={linkMode === 'external'}
@@ -484,10 +503,18 @@ function FloatingLinkEditor({
           </div>
 
           {linkMode === 'wiki' ? (
-            <div className="wiki-link-page-picker">
+            <div
+              className="wiki-link-page-picker"
+              onKeyDown={event => {
+                if (event.key === 'Escape') {
+                  event.preventDefault();
+                  setIsLink(false);
+                  setIsLinkEditMode(false);
+                }
+              }}>
               <input
                 ref={inputRef}
-                aria-label="Search or create a wiki page"
+                aria-label="Search pages"
                 className="link-input"
                 onChange={event => setWikiQuery(event.target.value)}
                 placeholder="Page title"
@@ -497,11 +524,22 @@ function FloatingLinkEditor({
                 {matchingPages.map(page => (
                   <button
                     key={page.id}
-                    onClick={() => insertWikiPage(page)}
+                    aria-pressed={
+                      page.kind === 'Wiki'
+                        ? undefined
+                        : page.id === selectedSample
+                    }
+                    onClick={() => {
+                      if (page.kind === 'Wiki') {
+                        insertWikiPage(page);
+                      } else {
+                        setSelectedSample(page.id);
+                      }
+                    }}
                     onMouseDown={preventDefault}
                     type="button">
                     <span>{page.title}</span>
-                    <small>/{page.slug}</small>
+                    <small>{page.kind}</small>
                   </button>
                 ))}
                 {wikiQuery.trim() !== '' && !hasExactPage ? (
@@ -510,7 +548,7 @@ function FloatingLinkEditor({
                     onClick={() => void createWikiPage()}
                     onMouseDown={preventDefault}
                     type="button">
-                    <span>Create “{wikiQuery.trim()}”</span>
+                    <span>Create wiki page “{wikiQuery.trim()}”</span>
                     <small>/{slugPreview(wikiQuery)}</small>
                   </button>
                 ) : null}
