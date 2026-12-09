@@ -116,6 +116,7 @@ defmodule Lex.Wiki.PageLinkTest do
     previous = Page.ensure!(scope, "Previous Target")
     current = Page.ensure!(scope, "Current Target")
     assert :ok = save_links(scope, source, [previous.id])
+    :ok = Lex.Wiki.subscribe()
 
     Repo.query!("ALTER TABLE page_links ADD CONSTRAINT reject_page_link CHECK (false) NOT VALID")
 
@@ -132,6 +133,7 @@ defmodule Lex.Wiki.PageLinkTest do
       end)
 
     assert log =~ "Could not refresh links for page #{source.id}"
+    refute_received %Ash.Notifier.Notification{resource: PageLink}
     assert {:ok, %{lexical_state: state}} = PageDocument.get_content(scope, source, "main")
     assert Lexical.target_ids(state) == MapSet.new([current.id])
     assert [%PageRevision{lexical_state: ^state} | _] = PageRevision.list!(scope, source)

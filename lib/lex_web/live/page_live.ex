@@ -233,7 +233,10 @@ defmodule LexWeb.PageLive do
         {:noreply, socket}
 
       {:continue, socket} ->
-        socket = PageEditor.handle_notification(socket, notification)
+        socket =
+          socket
+          |> PageEditor.handle_notification(notification)
+          |> Backlinks.handle_notification(notification)
 
         if function_exported?(variant, :handle_info, 2) do
           variant.handle_info(notification, socket)

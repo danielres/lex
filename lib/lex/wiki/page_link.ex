@@ -6,7 +6,8 @@ defmodule Lex.Wiki.PageLink do
   use Ash.Resource,
     domain: Lex.Wiki,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer]
+    authorizers: [Ash.Policy.Authorizer],
+    notifiers: [Ash.Notifier.PubSub]
 
   postgres do
     table "page_links"
@@ -52,6 +53,15 @@ defmodule Lex.Wiki.PageLink do
     policy action_type([:create, :destroy]) do
       forbid_if always()
     end
+  end
+
+  pub_sub do
+    module Phoenix.PubSub
+    name Lex.PubSub
+    prefix "wiki"
+
+    publish :create, "pages"
+    publish :destroy, "pages"
   end
 
   multitenancy do

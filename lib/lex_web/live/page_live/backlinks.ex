@@ -1,7 +1,11 @@
 defmodule LexWeb.PageLive.Backlinks do
   use LexWeb, :html
 
+  alias Ash.Notifier.Notification
+  alias Lex.Accounts.Membership
+  alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias Lex.Wiki.PageLink
   alias LexWeb.PageReference
 
   def reset(socket), do: assign(socket, :backlinks, %{pages: [], more?: false})
@@ -13,6 +17,35 @@ defmodule LexWeb.PageLive.Backlinks do
   end
 
   def load_more(socket), do: socket
+
+  def handle_notification(
+        %{assigns: %{live_action: mode, page: %Page{id: page_id, space_id: space_id}}} = socket,
+        notification
+      )
+      when mode in [:info, :rename] do
+    case notification do
+      %Notification{
+        resource: PageLink,
+        action: %{name: action},
+        data: %{space_id: ^space_id, target_page_id: ^page_id}
+      }
+      when action in [:create, :destroy] ->
+        load(socket)
+
+      %Notification{resource: resource, action: %{name: action}, data: %{space_id: ^space_id}}
+      when resource in [Page, Topic] and action in [:rename, :destroy] ->
+        load(socket)
+
+      %Notification{resource: Membership, action: %{name: action}, data: %{space_id: ^space_id}}
+      when action in [:accept, :disable] ->
+        load(socket)
+
+      _notification ->
+        socket
+    end
+  end
+
+  def handle_notification(socket, _notification), do: socket
 
   defp fetch(%{assigns: %{page: %Page{id: page_id}}} = socket, after_id) do
     case Page.backlinks(socket.assigns.scope, page_id, after_id) do

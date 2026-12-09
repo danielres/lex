@@ -87,6 +87,7 @@ defmodule Lex.Wiki.Page.Links do
     |> Ash.bulk_destroy(:destroy, %{},
       tenant: space_id,
       authorize?: false,
+      notify?: true,
       return_errors?: true,
       strategy: [:atomic]
     )
@@ -102,6 +103,7 @@ defmodule Lex.Wiki.Page.Links do
     |> Ash.bulk_create(PageLink, :create,
       tenant: space_id,
       authorize?: false,
+      notify?: true,
       return_errors?: true
     )
     |> result()

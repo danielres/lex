@@ -247,27 +247,46 @@ defmodule LexWeb.PageLiveTest do
     end
   end
 
-  test "shows backlinks in the Info panel", %{conn: conn, scope: scope} do
+  test "updates an open Info panel when links are added and removed", %{conn: conn, scope: scope} do
     target = Page.ensure!(scope, "Target")
     source = Page.ensure!(scope, "Source")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
+    refute has_element?(view, "[data-testid='page-backlinks']")
 
-    state = %{
-      "root" => %{"children" => [%{"type" => "wiki-link", "pageId" => target.id}]}
-    }
+    assert :ok = save_backlinks(scope, source, [target])
+    assert has_element?(view, "[data-testid='page-backlinks']", "Source")
 
-    assert :ok =
-             Lex.DataCase.save_page_revision(
-               scope,
-               source,
-               %{lexical_state: state, search_text: ""},
-               nil
-             )
+    assert :ok = save_backlinks(scope, source, [])
+    refute has_element?(view, "[data-testid='page-backlinks']")
+  end
+
+  test "updates an open Info panel when backlink sources change", %{conn: conn, scope: scope} do
+    target = Page.ensure!(scope, "Target")
+    source = Page.ensure!(scope, "Source")
+    profile = add_member(scope, create_user("Profile Account"), "Active Profile")
+    {:ok, member_page} = Page.description(scope, profile.membership)
+    assert :ok = save_backlinks(scope, source, [target])
+    assert :ok = save_backlinks(profile, member_page, [target])
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
-
     view |> element("[data-testid='page-info-toggle']") |> render_click()
-
     assert has_element?(view, "[data-testid='page-backlinks']", "Source")
+    assert has_element?(view, "[data-testid='page-backlinks']", "Active Profile")
+
+    source = Page.rename!(source, "Renamed Source", scope: scope)
+
+    assert has_element?(
+             view,
+             "[data-testid='page-backlinks'] a[href='/test-space/wiki/renamed-source']",
+             "Renamed Source"
+           )
+
+    assert {:ok, _membership} = Membership.disable(scope, profile.membership)
+    refute has_element?(view, "[data-testid='page-backlinks']", "Active Profile")
+
+    assert :ok = Ash.destroy(source, scope: scope)
+    refute has_element?(view, "[data-testid='page-backlinks']")
   end
 
   test "opens a missing page when it is created by another viewer", %{conn: conn, scope: scope} do
@@ -850,6 +869,13 @@ defmodule LexWeb.PageLiveTest do
 
     assert Plug.Exception.status(error) == 404
     assert Page.list!(scope: scope) == []
+  end
+
+  defp save_backlinks(scope, source, targets) do
+    links = Enum.map(targets, &%{"type" => "wiki-link", "pageId" => &1.id})
+    state = %{"root" => %{"children" => links}}
+
+    Lex.DataCase.save_page_revision(scope, source, %{lexical_state: state, search_text: ""}, nil)
   end
 
   defp document(text) do
