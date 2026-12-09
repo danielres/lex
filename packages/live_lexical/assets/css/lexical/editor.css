@@ -859,13 +859,22 @@
         cursor: pointer;
       }
 
+      &:is(.link-edit, .link-trash)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: currentColor;
+        -webkit-mask: var(--lexical-link-action-icon) center / 16px no-repeat;
+        mask: var(--lexical-link-action-icon) center / 16px no-repeat;
+      }
+
       &.link-edit {
-        background-image: url(/assets/lexical/images/icons/pencil-fill.svg);
+        --lexical-link-action-icon: url(/assets/lexical/images/icons/pencil-fill.svg);
         right: 30px;
       }
 
       &.link-trash {
-        background-image: url(/assets/lexical/images/icons/trash.svg);
+        --lexical-link-action-icon: url(/assets/lexical/images/icons/trash.svg);
       }
 
       &.link-cancel {
