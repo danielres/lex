@@ -30,22 +30,38 @@ defmodule LexWeb.PageLive.Backlinks do
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
-    links =
+    links_by_kind =
       assigns.backlinks.pages
       |> Enum.map(&PageReference.from_page(assigns.scope, &1))
       |> Enum.reject(&is_nil/1)
+      |> Enum.group_by(& &1.kind)
 
-    assigns = assign(assigns, :links, links)
+    groups =
+      for {kind, heading} <- [{"wiki", "Wiki"}, {"topic", "Topics"}, {"member", "Members"}],
+          links = Map.get(links_by_kind, kind, []),
+          links != [] do
+        {heading, Enum.sort_by(links, &String.downcase(&1.title))}
+      end
+
+    assigns = assign(assigns, :groups, groups)
 
     ~H"""
-    <section :if={@links != []} class="mt-4 space-y-2" data-testid="page-backlinks">
+    <section :if={@groups != []} class="mt-4 space-y-2" data-testid="page-backlinks">
       <h3 class="small-caps">Backlinks</h3>
-      <ul class="space-y-1 text-sm">
-        <li :for={link <- @links}>
-          <.link patch={link.path} class="clickable">{link.title}</.link>
-          <span class="ml-1 text-xs text-base-content/60">{kind_label(link.kind)}</span>
-        </li>
-      </ul>
+      <div class="grid grid-cols-[max-content_minmax(0,1fr)] gap-x-4 gap-y-1">
+        <section
+          :for={{heading, links} <- @groups}
+          class="col-span-2 grid grid-cols-subgrid text-sm"
+        >
+          <h4 class="font-medium">{heading}</h4>
+          <ul class="flex flex-wrap">
+            <li :for={link <- links} class="[&:not(:last-child)>a]:after:content-[','] mr-1.5">
+              <.link patch={link.path} class="clickable">{link.title}</.link>
+            </li>
+          </ul>
+        </section>
+      </div>
+
       <button
         :if={@backlinks.more?}
         class="btn btn-ghost btn-sm"
@@ -57,8 +73,4 @@ defmodule LexWeb.PageLive.Backlinks do
     </section>
     """
   end
-
-  defp kind_label("wiki"), do: "Wiki"
-  defp kind_label("topic"), do: "Topic"
-  defp kind_label("member"), do: "Member"
 end

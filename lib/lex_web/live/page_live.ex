@@ -359,8 +359,12 @@ defmodule LexWeb.PageLive do
     resource = socket.assigns.variant_data.resource
 
     author =
-      if author_id = Map.get(resource, :author_id) do
-        Membership.find_active_by_user!(scope, author_id)
+      case resource do
+        %Lex.Topics.Topic{author_id: author_id} when not is_nil(author_id) ->
+          Membership.find_active_by_user!(scope, author_id)
+
+        _resource ->
+          nil
       end
 
     socket

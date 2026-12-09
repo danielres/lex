@@ -507,24 +507,24 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
   end
 
-  test "page info links to the author’s space identity", %{conn: conn, scope: scope} do
+  test "topic info links to the author’s space identity", %{conn: conn, scope: scope} do
     author = create_user("Private Account Name")
     {:ok, invitation} = Membership.invite(scope, author.id)
     author_scope = %{scope | user: author, membership: invitation}
     {:ok, membership} = Membership.accept(author_scope, invitation, "Space Author")
-    {:ok, membership} = scope |> Membership.set_privileges(membership, [:edit_pages])
-    Page.ensure!(%{author_scope | membership: membership}, "Shared Page")
+    author_scope = %{author_scope | membership: membership}
+    Ash.create!(Topic, %{name: "Shared Topic"}, action: :create, scope: author_scope)
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/shared-page")
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/shared-topic")
     view |> element("[data-testid='page-info-toggle']") |> render_click()
 
     assert has_element?(
              view,
-             "[data-testid='page-author'] a[href='/test-space/members/space-author']",
+             "[data-testid='topic-author'] a[href='/test-space/members/space-author']",
              "Space Author"
            )
 
-    refute has_element?(view, "[data-testid='page-author']", "Private Account Name")
+    refute has_element?(view, "[data-testid='topic-author']", "Private Account Name")
   end
 
   test "renames a page from page info", %{conn: conn, scope: scope} do
