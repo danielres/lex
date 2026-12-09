@@ -56,13 +56,16 @@ import * as React from 'react';
 import {
   type Dispatch,
   type JSX,
+  type RefObject,
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
 } from 'react';
 import {createPortal} from 'react-dom';
 
+import {capitalizeFirstLetter} from '../../hooks/CapitalizeFirstLetter';
 import {
   type WikiPageReference,
   useWikiPages,
@@ -120,6 +123,174 @@ function slugPreview(title: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
+function PageLinkPicker({
+  inputRef,
+  initialQuery,
+  onSelect,
+  onDismiss,
+}: {
+  inputRef: RefObject<HTMLInputElement | null>;
+  initialQuery: string;
+  onSelect: (page: WikiPageReference) => void;
+  onDismiss: () => void;
+}): JSX.Element {
+  const {ensurePage, pages} = useWikiPages();
+  const listId = useId();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [query, setQuery] = useState(initialQuery);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
+
+  const title = query.trim();
+  const normalizedQuery = title.toLocaleLowerCase();
+  const slug = slugPreview(title);
+  const matchingPages = pages
+    .filter(
+      page =>
+        page.title.toLocaleLowerCase().includes(normalizedQuery) ||
+        page.slug.toLocaleLowerCase().includes(normalizedQuery),
+    )
+    .slice(0, 8);
+  const hasExactWikiPage = pages.some(
+    page =>
+      page.kind === 'wiki' &&
+      (page.title.toLocaleLowerCase() === normalizedQuery ||
+        page.slug.toLocaleLowerCase() === normalizedQuery),
+  );
+  const showCreate = title !== '' && !hasExactWikiPage;
+  const canCreate = showCreate && slug !== '' && !isSaving;
+  const optionIds = matchingPages.map(page => page.id);
+  if (canCreate) optionIds.push('create');
+  const activeIndex = activeId === null ? -1 : optionIds.indexOf(activeId);
+  const activeOption = optionIds[activeIndex];
+
+  const updateQuery = (input: HTMLInputElement, isComposing = false) => {
+    if (!isComposing) capitalizeFirstLetter(input);
+    setQuery(input.value);
+    setActiveId(null);
+  };
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLFormElement>) => {
+    if (event.nativeEvent.isComposing) return;
+
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      onDismiss();
+      return;
+    }
+
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (optionIds.length === 0) return;
+
+    event.preventDefault();
+    const lastIndex = optionIds.length - 1;
+    const nextIndex =
+      event.key === 'ArrowDown'
+        ? Math.min(activeIndex + 1, lastIndex)
+        : activeIndex === -1
+          ? lastIndex
+          : Math.max(activeIndex - 1, 0);
+
+    setActiveId(optionIds[nextIndex]);
+    listRef.current?.children[nextIndex]?.scrollIntoView({block: 'nearest'});
+  };
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const {submitter} = event.nativeEvent as SubmitEvent;
+    const selectedId =
+      (submitter instanceof HTMLButtonElement && submitter.value) ||
+      activeOption ||
+      matchingPages[0]?.id;
+
+    if (selectedId === 'create' && canCreate) {
+      setError(null);
+      setIsSaving(true);
+      try {
+        onSelect(await ensurePage(title));
+      } catch (reason) {
+        setError(
+          reason instanceof Error ? reason.message : 'Could not create page',
+        );
+      } finally {
+        setIsSaving(false);
+      }
+    } else {
+      const page = matchingPages.find(page => page.id === selectedId);
+      if (page) onSelect(page);
+    }
+  };
+
+  return (
+    <form
+      className="wiki-link-page-picker"
+      onKeyDown={handleKeyDown}
+      onSubmit={handleSubmit}>
+      <input
+        ref={inputRef}
+        aria-activedescendant={
+          activeOption ? `${listId}-${activeOption}` : undefined
+        }
+        aria-autocomplete="list"
+        aria-controls={listId}
+        aria-expanded="true"
+        aria-label="Search pages"
+        autoComplete="off"
+        className="link-input"
+        onChange={event =>
+          updateQuery(
+            event.currentTarget,
+            (event.nativeEvent as InputEvent).isComposing,
+          )
+        }
+        onCompositionEnd={event => updateQuery(event.currentTarget)}
+        placeholder="Page title"
+        role="combobox"
+        value={query}
+      />
+      {/* The form's default button submits the active result when Enter is pressed in the input. */}
+      <button hidden type="submit" />
+      <div
+        id={listId}
+        ref={listRef}
+        aria-label="Page results"
+        className="wiki-link-results"
+        role="listbox">
+        {matchingPages.map(page => (
+          <button
+            key={page.id}
+            id={`${listId}-${page.id}`}
+            aria-selected={activeOption === page.id}
+            onMouseDown={preventDefault}
+            role="option"
+            tabIndex={-1}
+            type="submit"
+            value={page.id}>
+            <span>{page.title}</span>
+            <small>{pageKinds[page.kind]}</small>
+          </button>
+        ))}
+        {showCreate ? (
+          <button
+            id={`${listId}-create`}
+            aria-selected={activeOption === 'create'}
+            disabled={!canCreate}
+            onMouseDown={preventDefault}
+            role="option"
+            tabIndex={-1}
+            type="submit"
+            value="create">
+            <span>Create wiki page “{title}”</span>
+            <small>/{slug}</small>
+          </button>
+        ) : null}
+      </div>
+      {error ? <p className="wiki-link-error">{error}</p> : null}
+    </form>
+  );
+}
+
 function FloatingLinkEditor({
   editor,
   isLink,
@@ -139,31 +310,14 @@ function FloatingLinkEditor({
 }): JSX.Element {
   const editorRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const {ensurePage, pageById, pages} = useWikiPages();
+  const {pageById} = useWikiPages();
   const [linkUrl, setLinkUrl] = useState('');
   const [editedLinkUrl, setEditedLinkUrl] = useState('https://');
   const [linkMode, setLinkMode] = useState<'wiki' | 'external'>('wiki');
-  const [wikiQuery, setWikiQuery] = useState('');
-  const [error, setError] = useState<string | null>(null);
-  const [isSaving, setIsSaving] = useState(false);
   const [lastSelection, setLastSelection] = useState<BaseSelection | null>(
     null,
   );
   const selectedWikiPage = wikiLink ? pageById.get(wikiLink.pageId) : undefined;
-  const normalizedWikiQuery = wikiQuery.trim().toLocaleLowerCase();
-  const matchingPages = pages
-    .filter(
-      page =>
-        page.title.toLocaleLowerCase().includes(normalizedWikiQuery) ||
-        page.slug.toLocaleLowerCase().includes(normalizedWikiQuery),
-    )
-    .slice(0, 8);
-  const hasExactPage = pages.some(
-    page =>
-      page.kind === 'wiki' &&
-      (page.title.toLocaleLowerCase() === normalizedWikiQuery ||
-        page.slug.toLocaleLowerCase() === normalizedWikiQuery),
-  );
   const visible = isLink || isLinkEditMode;
 
   const scrollerElem = getParentElement(anchorElem);
@@ -321,20 +475,17 @@ function FloatingLinkEditor({
 
   useEffect(() => {
     if (isLinkEditMode) {
-      setError(null);
       if (wikiLink) {
         setLinkMode('wiki');
-        setWikiQuery(selectedWikiPage?.title ?? '');
       } else if (isLink) {
         setLinkMode('external');
         setEditedLinkUrl(linkUrl);
       } else {
         setLinkMode('wiki');
-        setWikiQuery('');
         setEditedLinkUrl('https://');
       }
     }
-  }, [isLink, isLinkEditMode, linkUrl, selectedWikiPage?.title, wikiLink]);
+  }, [isLink, isLinkEditMode, linkUrl, wikiLink]);
 
   useEffect(() => {
     if (isLinkEditMode && inputRef.current) {
@@ -421,24 +572,6 @@ function FloatingLinkEditor({
     [editor, lastSelection, setIsLink, setIsLinkEditMode, wikiLink],
   );
 
-  const createWikiPage = useCallback(async () => {
-    if (wikiQuery.trim() === '') {
-      return;
-    }
-
-    setError(null);
-    setIsSaving(true);
-    try {
-      insertWikiPage(await ensurePage(wikiQuery));
-    } catch (reason) {
-      setError(
-        reason instanceof Error ? reason.message : 'Could not create page',
-      );
-    } finally {
-      setIsSaving(false);
-    }
-  }, [ensurePage, insertWikiPage, wikiQuery]);
-
   const unlinkWikiPage = useCallback(() => {
     if (!wikiLink) {
       return;
@@ -487,47 +620,15 @@ function FloatingLinkEditor({
           </div>
 
           {linkMode === 'wiki' ? (
-            <div
-              className="wiki-link-page-picker"
-              onKeyDown={event => {
-                if (event.key === 'Escape') {
-                  event.preventDefault();
-                  setIsLink(false);
-                  setIsLinkEditMode(false);
-                }
-              }}>
-              <input
-                ref={inputRef}
-                aria-label="Search pages"
-                className="link-input"
-                onChange={event => setWikiQuery(event.target.value)}
-                placeholder="Page title"
-                value={wikiQuery}
-              />
-              <div className="wiki-link-results">
-                {matchingPages.map(page => (
-                  <button
-                    key={page.id}
-                    onClick={() => insertWikiPage(page)}
-                    onMouseDown={preventDefault}
-                    type="button">
-                    <span>{page.title}</span>
-                    <small>{pageKinds[page.kind]}</small>
-                  </button>
-                ))}
-                {wikiQuery.trim() !== '' && !hasExactPage ? (
-                  <button
-                    disabled={isSaving || slugPreview(wikiQuery) === ''}
-                    onClick={() => void createWikiPage()}
-                    onMouseDown={preventDefault}
-                    type="button">
-                    <span>Create wiki page “{wikiQuery.trim()}”</span>
-                    <small>/{slugPreview(wikiQuery)}</small>
-                  </button>
-                ) : null}
-              </div>
-              {error ? <p className="wiki-link-error">{error}</p> : null}
-            </div>
+            <PageLinkPicker
+              inputRef={inputRef}
+              initialQuery={selectedWikiPage?.title ?? ''}
+              onSelect={insertWikiPage}
+              onDismiss={() => {
+                setIsLink(false);
+                setIsLinkEditMode(false);
+              }}
+            />
           ) : (
             <div className="wiki-link-external-editor">
               <input
