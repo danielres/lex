@@ -267,7 +267,7 @@ defmodule LexWeb.Live.Revisions do
         <button
           :if={!previous_number(@revisions)}
           aria-label="Previous revision"
-          class="btn btn-square hover:btn-info"
+          class="btn btn-square hover:btn-info btn-ghost"
           disabled
           id="previous-revision"
           type="button"
@@ -286,13 +286,14 @@ defmodule LexWeb.Live.Revisions do
         <button
           :if={!next_number(@revisions)}
           aria-label="Next revision"
-          class="btn btn-square hover:btn-info"
+          class="btn btn-square hover:btn-info btn-ghost"
           disabled
           id="next-revision"
           type="button"
         >
           <.icon name="hero-chevron-right-micro" class="size-4" />
         </button>
+
         <button
           :if={@can_edit?}
           aria-label="Restore revision"
@@ -301,7 +302,11 @@ defmodule LexWeb.Live.Revisions do
           phx-click="revisions:start_restore"
           type="button"
         >
-          <span :if={@revisions.restoring?} class="loading loading-spinner loading-xs"></span> Restore
+          <span
+            :if={@revisions.restoring?}
+            class="loading loading-spinner loading-xs"
+          />
+          <span>Restore</span>
         </button>
       </div>
     </div>
