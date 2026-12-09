@@ -49,10 +49,10 @@ defmodule LexWeb.SpaceLive.Stats do
       :if={@stats.space.owner_membership}
       to={Path.to(@scope, @stats.space.owner_membership)}
     >
-      <:title>By</:title>
+      <:title>Owner</:title>
       <:custom>
-        <span class="text-sm font-bold flex gap-2">
-          {@stats.space.owner_membership.display_name}
+        <span class="text-sm font-bold flex gap-2 items-center">
+          <%!-- {@stats.space.owner_membership.display_name} --%>
           <Avatar.render for={@stats.space.owner_membership} />
         </span>
       </:custom>

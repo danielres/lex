@@ -33,7 +33,7 @@ defmodule LexWeb.SpaceLive do
       </:page_head>
 
       <main class="space-y-8">
-        <section class={["autogrid gap-4"]}>
+        <section class={["autogrid gap-3 sm:gap-3 [--autogrid-min:10rem]"]}>
           <Stats.render stats={@stats} scope={@scope} />
         </section>
 
