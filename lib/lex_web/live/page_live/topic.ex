@@ -114,7 +114,6 @@ defmodule LexWeb.PageLive.Topic do
 
   defp subscribe_to_graph(socket) do
     if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
     end
 

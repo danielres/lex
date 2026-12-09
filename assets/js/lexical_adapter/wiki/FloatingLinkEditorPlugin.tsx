@@ -109,20 +109,7 @@ type SelectedWikiLink = {
   pageId: string;
 };
 
-const sampleLinkTargets = [
-  {
-    id: 'sample-topic',
-    title: 'Alex Morgan',
-    slug: 'alex-morgan',
-    kind: 'Topic',
-  },
-  {
-    id: 'sample-member',
-    title: 'Alex Morgan',
-    slug: 'alex-morgan',
-    kind: 'Member',
-  },
-] as const;
+const pageKinds = {wiki: 'Wiki', topic: 'Topic', member: 'Member'} as const;
 
 function slugPreview(title: string): string {
   return title
@@ -157,7 +144,6 @@ function FloatingLinkEditor({
   const [editedLinkUrl, setEditedLinkUrl] = useState('https://');
   const [linkMode, setLinkMode] = useState<'wiki' | 'external'>('wiki');
   const [wikiQuery, setWikiQuery] = useState('');
-  const [selectedSample, setSelectedSample] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [lastSelection, setLastSelection] = useState<BaseSelection | null>(
@@ -165,8 +151,7 @@ function FloatingLinkEditor({
   );
   const selectedWikiPage = wikiLink ? pageById.get(wikiLink.pageId) : undefined;
   const normalizedWikiQuery = wikiQuery.trim().toLocaleLowerCase();
-  const wikiLinkTargets = pages.map(page => ({...page, kind: 'Wiki' as const}));
-  const matchingPages = [...sampleLinkTargets, ...wikiLinkTargets]
+  const matchingPages = pages
     .filter(
       page =>
         page.title.toLocaleLowerCase().includes(normalizedWikiQuery) ||
@@ -175,8 +160,9 @@ function FloatingLinkEditor({
     .slice(0, 8);
   const hasExactPage = pages.some(
     page =>
-      page.title.toLocaleLowerCase() === normalizedWikiQuery ||
-      page.slug.toLocaleLowerCase() === normalizedWikiQuery,
+      page.kind === 'wiki' &&
+      (page.title.toLocaleLowerCase() === normalizedWikiQuery ||
+        page.slug.toLocaleLowerCase() === normalizedWikiQuery),
   );
   const visible = isLink || isLinkEditMode;
 
@@ -347,8 +333,6 @@ function FloatingLinkEditor({
         setWikiQuery('');
         setEditedLinkUrl('https://');
       }
-    } else {
-      setSelectedSample(null);
     }
   }, [isLink, isLinkEditMode, linkUrl, selectedWikiPage?.title, wikiLink]);
 
@@ -524,22 +508,11 @@ function FloatingLinkEditor({
                 {matchingPages.map(page => (
                   <button
                     key={page.id}
-                    aria-pressed={
-                      page.kind === 'Wiki'
-                        ? undefined
-                        : page.id === selectedSample
-                    }
-                    onClick={() => {
-                      if (page.kind === 'Wiki') {
-                        insertWikiPage(page);
-                      } else {
-                        setSelectedSample(page.id);
-                      }
-                    }}
+                    onClick={() => insertWikiPage(page)}
                     onMouseDown={preventDefault}
                     type="button">
                     <span>{page.title}</span>
-                    <small>{page.kind}</small>
+                    <small>{pageKinds[page.kind]}</small>
                   </button>
                 ))}
                 {wikiQuery.trim() !== '' && !hasExactPage ? (

@@ -12,6 +12,7 @@ import {
 
 export interface MountedWikiRevisionPreview {
   setPageContent(pageId: string, content: WikiPageContent): void;
+  setPages(pages: WikiPageReference[]): void;
   unmount(): void;
 }
 
@@ -21,10 +22,11 @@ export function mountRevisionPreview(
   currentPageId: string,
   lexicalState: SerializedEditorState,
   previousLexicalState: SerializedEditorState | null,
-  pages: WikiPageReference[],
+  initialPages: WikiPageReference[],
   repository: WikiPageRepository,
 ): MountedWikiRevisionPreview {
   let contentUpdates = new Map<string, WikiPageContent>();
+  let pages = initialPages;
   const preview = mountEditorRevisionPreview(
     element,
     collaborator,
@@ -48,6 +50,10 @@ export function mountRevisionPreview(
   return {
     setPageContent(pageId, content) {
       contentUpdates = new Map(contentUpdates).set(pageId, content);
+      preview.refresh();
+    },
+    setPages(nextPages) {
+      pages = nextPages;
       preview.refresh();
     },
     unmount: preview.unmount,

@@ -45,7 +45,9 @@ defmodule Lex.Wiki.Page do
 
   code_interface do
     define :get, action: :read, get_by: [:id]
+    define :get_link_target, action: :link_targets, get_by: [:id]
     define :list, action: :list
+    define :list_link_targets, action: :link_targets
     define :rename, action: :rename, args: [:name]
   end
 
@@ -55,6 +57,11 @@ defmodule Lex.Wiki.Page do
     read :list do
       filter expr(is_nil(topic_id) and is_nil(membership_id))
       prepare build(load: [:author, :last_updated_at], sort: :name)
+    end
+
+    read :link_targets do
+      filter expr(is_nil(membership_id) or membership.status == :active)
+      prepare build(load: [:topic, :membership])
     end
 
     create :create do

@@ -5,6 +5,7 @@ defmodule LexWeb.PageLiveTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Collaboration
+  alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
@@ -179,15 +180,71 @@ defmodule LexWeb.PageLiveTest do
 
   test "preloads page references and creates missing link targets", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Home")
-    scope |> Page.ensure!("Summer Activities")
+    wiki_page = scope |> Page.ensure!("Summer Activities")
+    topic = Ash.create!(Topic, %{name: "Summer Activities"}, action: :create, scope: scope)
+    profile = scope |> add_member(create_user("Profile Account"), "Summer Member")
+    {:ok, topic_page} = scope |> Page.description(topic)
+    {:ok, member_page} = scope |> Page.description(profile.membership)
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
 
-    assert has_element?(view, "[data-testid='page-editor'][data-pages*='Summer Activities']")
-    assert render(view) =~ "/test-space/wiki/summer-activities"
+    targets = editor_link_targets(view)
+
+    for {id, kind, path, title, slug} <- [
+          {wiki_page.id, "wiki", "/test-space/wiki/summer-activities", "Summer Activities",
+           "summer-activities"},
+          {topic_page.id, "topic", "/test-space/topics/summer-activities", "Summer Activities",
+           "summer-activities"},
+          {member_page.id, "member", "/test-space/members/summer-member", "Summer Member",
+           "summer-member"}
+        ] do
+      assert %{"id" => ^id, "kind" => ^kind, "title" => ^title, "slug" => ^slug, "path" => ^path} =
+               targets[id]
+
+      render_hook(view, "page_repository:resolve", %{"id" => id})
+
+      assert_reply(view, %{
+        ok: true,
+        page: %{id: ^id, kind: ^kind, title: ^title, slug: ^slug, path: ^path}
+      })
+    end
 
     render_hook(view, "page_repository:ensure", %{"title" => "Winter Plans"})
 
+    assert_reply(view, %{ok: true, page: %{kind: "wiki"}})
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
+  end
+
+  test "refreshes link targets after a topic rename or member deactivation", %{
+    conn: conn,
+    scope: scope
+  } do
+    scope |> Page.ensure!("Home")
+    topic = Ash.create!(Topic, %{name: "Old Topic"}, action: :create, scope: scope)
+    profile = scope |> add_member(create_user("Profile Account"), "Active Profile")
+    other_scope = create_scope("Other Space", create_user("Other Owner"))
+    other_page = other_scope |> Page.ensure!("Other Page")
+    {:ok, %{id: topic_id}} = scope |> Page.description(topic)
+    {:ok, %{id: member_id}} = scope |> Page.description(profile.membership)
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
+
+    assert %{"title" => "Old Topic"} = editor_link_targets(view)[topic_id]
+    assert %{"title" => "Active Profile"} = editor_link_targets(view)[member_id]
+    refute Map.has_key?(editor_link_targets(view), other_page.id)
+
+    topic
+    |> Ash.Changeset.for_update(:rename, %{name: "New Topic"}, scope: scope)
+    |> Ash.update!()
+
+    assert %{"title" => "New Topic", "path" => "/test-space/topics/new-topic"} =
+             editor_link_targets(view)[topic_id]
+
+    assert {:ok, _membership} = scope |> Membership.disable(profile.membership)
+    refute Map.has_key?(editor_link_targets(view), member_id)
+
+    for id <- [member_id, other_page.id] do
+      render_hook(view, "page_repository:resolve", %{"id" => id})
+      assert_reply(view, %{ok: false})
+    end
   end
 
   test "opens a missing page when it is created by another viewer", %{conn: conn, scope: scope} do
@@ -784,6 +841,18 @@ defmodule LexWeb.PageLiveTest do
     {:ok, membership} = member_scope |> Membership.accept(membership, display_name)
 
     %{member_scope | membership: membership}
+  end
+
+  defp editor_link_targets(view) do
+    [{_tag, attrs, _children}] =
+      view
+      |> render()
+      |> LazyHTML.from_fragment()
+      |> LazyHTML.query("[data-testid='page-editor']")
+      |> LazyHTML.to_tree()
+
+    {"data-pages", encoded} = List.keyfind(attrs, "data-pages", 0)
+    encoded |> Jason.decode!() |> Map.new(&{&1["id"], &1})
   end
 
   defp enable_editing(view) do
