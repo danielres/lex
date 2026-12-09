@@ -315,10 +315,14 @@ function FloatingLinkEditor({
   const [linkUrl, setLinkUrl] = useState('');
   const [editedLinkUrl, setEditedLinkUrl] = useState('https://');
   const [linkMode, setLinkMode] = useState<'wiki' | 'external'>('wiki');
-  const [lastSelection, setLastSelection] = useState<BaseSelection | null>(
-    null,
-  );
+  const [lastSelection, setLastSelection] = useState<{
+    selection: BaseSelection;
+    text: string;
+  } | null>(null);
   const selectedWikiPage = wikiLink ? pageById.get(wikiLink.pageId) : undefined;
+  const initialPageTitle = wikiLink
+    ? selectedWikiPage?.title
+    : lastSelection?.text;
   const visible = isLink || isLinkEditMode;
 
   const scrollerElem = getParentElement(anchorElem);
@@ -427,7 +431,15 @@ function FloatingLinkEditor({
           refs.setPositionReference(selectionRange);
         }
       }
-      setLastSelection(selection);
+      const text =
+        $isRangeSelection(selection) && !selection.isCollapsed()
+          ? selection.getTextContent().replace(/\s+/gu, ' ').trim()
+          : '';
+      setLastSelection(previous =>
+        previous?.selection === selection && previous.text === text
+          ? previous
+          : {selection, text},
+      );
     } else if (!activeElement || !editorRef.current?.contains(activeElement)) {
       setLastSelection(null);
       setIsLinkEditMode(false);
@@ -526,7 +538,7 @@ function FloatingLinkEditor({
     event.preventDefault();
     if (lastSelection !== null && editedLinkUrl.trim() !== '') {
       editor.update(() => {
-        $setSelection(lastSelection.clone());
+        $setSelection(lastSelection.selection.clone());
         editor.dispatchCommand(TOGGLE_LINK_COMMAND, {
           rel: 'noopener noreferrer',
           target: '_blank',
@@ -563,7 +575,7 @@ function FloatingLinkEditor({
             node.setPageId(page.id);
           }
         } else {
-          $setSelection(lastSelection.clone());
+          $setSelection(lastSelection.selection.clone());
           $getSelection()?.insertNodes([$createWikiLinkNode(page.id)]);
         }
       });
@@ -623,7 +635,7 @@ function FloatingLinkEditor({
           {linkMode === 'wiki' ? (
             <PageLinkPicker
               inputRef={inputRef}
-              initialQuery={selectedWikiPage?.title ?? ''}
+              initialQuery={initialPageTitle ?? ''}
               onSelect={insertWikiPage}
               onDismiss={() => {
                 setIsLink(false);
@@ -764,17 +776,16 @@ function useFloatingLinkEditorToolbar(
         const node = nodes[0];
         const parent = node.getParent();
         if ($isWikiLinkNode(node)) {
-          setWikiLink(currentWikiLink => {
-            const nextWikiLink = {
-              nodeKey: node.getKey(),
-              pageId: node.getPageId(),
-            };
-
-            return currentWikiLink?.nodeKey === nextWikiLink.nodeKey &&
-              currentWikiLink.pageId === nextWikiLink.pageId
+          const nextWikiLink = {
+            nodeKey: node.getKey(),
+            pageId: node.getPageId(),
+          };
+          setWikiLink(currentWikiLink =>
+            currentWikiLink?.nodeKey === nextWikiLink.nodeKey &&
+            currentWikiLink.pageId === nextWikiLink.pageId
               ? currentWikiLink
-              : nextWikiLink;
-          });
+              : nextWikiLink,
+          );
           setIsLink(true);
         } else if ($isLinkNode(parent) || $isLinkNode(node)) {
           setWikiLink(null);
