@@ -23,6 +23,7 @@ function InsertPageEmbedDialog({
 
     return pages.filter(
       (page) =>
+        page.kind === 'wiki' &&
         page.id !== currentPageId &&
         (normalizedQuery === '' ||
           page.title.toLocaleLowerCase().includes(normalizedQuery)),

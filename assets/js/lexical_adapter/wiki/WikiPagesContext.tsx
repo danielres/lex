@@ -20,6 +20,7 @@ import type {DocumentSnapshot} from 'live_lexical/mount';
 
 export interface WikiPageReference {
   id: string;
+  kind: 'wiki' | 'topic' | 'member';
   path: string;
   slug: string;
   title: string;
@@ -97,6 +98,7 @@ export function WikiPagesProvider({
   const [pageById, setPageById] = useState(
     () => new Map(initialPages.map((page) => [page.id, page])),
   );
+  const catalog = useRef(initialPages);
   const [contentByPageId, setContentByPageId] = useState(
     () => new Map<string, WikiPageContent>(),
   );
@@ -105,6 +107,7 @@ export function WikiPagesProvider({
   );
 
   useEffect(() => {
+    catalog.current = initialPages;
     setPageById(new Map(initialPages.map((page) => [page.id, page])));
   }, [initialPages]);
 
@@ -128,7 +131,8 @@ export function WikiPagesProvider({
     setPageById((currentPages) => {
       const currentPage = currentPages.get(page.id);
       if (
-        currentPage?.path === page.path &&
+        currentPage?.kind === page.kind &&
+        currentPage.path === page.path &&
         currentPage.slug === page.slug &&
         currentPage.title === page.title
       ) {
@@ -173,8 +177,9 @@ export function WikiPagesProvider({
         return cachedPage;
       }
 
+      const currentCatalog = catalog.current;
       const page = await repository.resolve(id);
-      return page ? rememberPage(page) : null;
+      return page && currentCatalog === catalog.current ? rememberPage(page) : null;
     },
     [pageById, rememberPage, repository],
   );

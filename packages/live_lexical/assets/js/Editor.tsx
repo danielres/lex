@@ -130,7 +130,9 @@ export default function Editor({
         className={`lexical-editor-container ${showTreeView ? 'tree-view' : ''} ${
           !isRichText ? 'plain-text' : ''
         }`}>
-        <ComponentPickerPlugin />
+        <ComponentPickerPlugin
+          setIsLinkEditMode={isRichText ? setIsLinkEditMode : undefined}
+        />
         <EmojiPickerPlugin />
         <AutoEmbedPlugin />
         <MentionsPlugin />

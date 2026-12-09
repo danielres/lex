@@ -173,6 +173,8 @@ defmodule Lex.Accounts.Membership do
     publish_all :update, [:space_id, :user_id]
     publish :accept, ["access", :user_id]
     publish :disable, ["access", :user_id]
+    publish :accept, ["profiles", :space_id]
+    publish :disable, ["profiles", :space_id]
   end
 
   changes do
@@ -258,6 +260,10 @@ defmodule Lex.Accounts.Membership do
 
   def subscribe_access(%Lex.Scope{user: %User{id: user_id}}) do
     Phoenix.PubSub.subscribe(Lex.PubSub, "membership:access:#{user_id}")
+  end
+
+  def subscribe_profiles(%Lex.Scope{space: %Space{id: space_id}}) do
+    Phoenix.PubSub.subscribe(Lex.PubSub, "membership:profiles:#{space_id}")
   end
 
   def accept(scope, membership, display_name) do

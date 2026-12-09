@@ -8,6 +8,7 @@ defmodule LexWeb.PageLive.Topic do
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias LexWeb.Components.ResourceInfo
+  alias LexWeb.PageLive.Backlinks
   alias LexWeb.PageLive.Rename
   alias LexWeb.PageLive.Topic.Taggings
   alias LexWeb.Router.Path
@@ -57,6 +58,7 @@ defmodule LexWeb.PageLive.Topic do
 
   attr :form, Phoenix.HTML.Form, default: nil
   attr :author, :map, default: nil
+  attr :backlinks, :map, required: true
   attr :resource, Topic, required: true
   attr :scope, Lex.Scope, required: true
 
@@ -70,6 +72,7 @@ defmodule LexWeb.PageLive.Topic do
       inserted_at={@resource.inserted_at}
       scope={@scope}
     />
+    <Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 
@@ -114,7 +117,6 @@ defmodule LexWeb.PageLive.Topic do
 
   defp subscribe_to_graph(socket) do
     if connected?(socket) && socket.assigns[:variant] != __MODULE__ do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
     end
 

@@ -146,6 +146,13 @@ defmodule Lex.Wiki.PageDocument do
     end
   end
 
+  def saved_main_state(space_id, page_id) do
+    __MODULE__
+    |> Ash.Query.filter(page_id == ^page_id and document_key == "main")
+    |> Ash.Query.select([:lexical_state])
+    |> Ash.read_one(tenant: space_id, authorize?: false)
+  end
+
   def restore(scope, page, document_key, doc) do
     with {:ok, page_document} <- scope |> get(page, document_key) do
       restore(page_document, doc)

@@ -42,7 +42,7 @@ defmodule LexWeb.Components.ResourceInfo do
 
   def path_preview(assigns) do
     ~H"""
-    <div class="opacity-80 font-mono">{decode_path(@path)}</div>
+    <div class="opacity-80 font-mono text-sm">{decode_path(@path)}</div>
     """
   end
 

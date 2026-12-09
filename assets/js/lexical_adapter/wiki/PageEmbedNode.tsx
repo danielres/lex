@@ -168,6 +168,10 @@ function PageEmbedComponent({
     };
   }, [collaborator, embeddedPath, inline, integration, pageId, repository]);
 
+  useEffect(() => {
+    inlineEditor.current?.refresh();
+  }, [pages]);
+
   const select = (event: MouseEvent) => {
     if (!isEditable || inline) {
       return;

@@ -829,7 +829,7 @@
       border-radius: 15px;
       font-size: var(--lexical-font-size);
       color: var(--lexical-editor-text-color, rgb(5, 5, 5));
-      background-color: var(--lexical-link-editor-field-background, transparent);
+      /* background-color: var(--lexical-link-editor-field-background, transparent); */
       border: 0;
       outline: 0;
       position: relative;
@@ -859,13 +859,22 @@
         cursor: pointer;
       }
 
+      &:is(.link-edit, .link-trash)::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background-color: currentColor;
+        -webkit-mask: var(--lexical-link-action-icon) center / 16px no-repeat;
+        mask: var(--lexical-link-action-icon) center / 16px no-repeat;
+      }
+
       &.link-edit {
-        background-image: url(/assets/lexical/images/icons/pencil-fill.svg);
+        --lexical-link-action-icon: url(/assets/lexical/images/icons/pencil-fill.svg);
         right: 30px;
       }
 
       &.link-trash {
-        background-image: url(/assets/lexical/images/icons/trash.svg);
+        --lexical-link-action-icon: url(/assets/lexical/images/icons/trash.svg);
       }
 
       &.link-cancel {

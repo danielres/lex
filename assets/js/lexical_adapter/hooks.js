@@ -46,12 +46,13 @@ export const createLexicalHooks = (csrfToken) => ({
         ? this.el.ownerDocument.getElementById(toolbarTargetId)
         : null
 
+      this.pageReferences = this.el.dataset.pages || '[]'
       this.lexicalEditor = mountLexicalEditor(this.el, {
         collaborator: collaboratorFromElement(this.el),
         csrfToken,
         documentId: this.el.dataset.documentId,
         initialEditable: this.el.dataset.editable === 'true',
-        initialPages: JSON.parse(this.el.dataset.pages || '[]'),
+        initialPages: JSON.parse(this.pageReferences),
         spaceId: this.el.dataset.spaceId,
         toolbarTarget,
         wikiPageRepository,
@@ -123,7 +124,11 @@ export const createLexicalHooks = (csrfToken) => ({
 
     updated() {
       this.lexicalEditor?.setEditable(this.el.dataset.editable === 'true')
-      this.lexicalEditor?.setPages(JSON.parse(this.el.dataset.pages || '[]'))
+      const pages = this.el.dataset.pages || '[]'
+      if (pages !== this.pageReferences) {
+        this.pageReferences = pages
+        this.lexicalEditor?.setPages(JSON.parse(pages))
+      }
     },
 
     destroyed() {
@@ -148,13 +153,14 @@ export const createLexicalHooks = (csrfToken) => ({
         spaceId: this.el.dataset.spaceId,
       })
 
+      this.pageReferences = this.el.dataset.pages || '[]'
       this.revisionPreview = mountRevisionPreview(
         this.el,
         collaboratorFromElement(this.el),
         this.el.dataset.pageId,
         JSON.parse(this.el.dataset.lexicalState),
         JSON.parse(this.el.dataset.previousLexicalState),
-        JSON.parse(this.el.dataset.pages || '[]'),
+        JSON.parse(this.pageReferences),
         wikiPageRepository,
       )
 
@@ -167,6 +173,14 @@ export const createLexicalHooks = (csrfToken) => ({
           })
         },
       )
+    },
+
+    updated() {
+      const pages = this.el.dataset.pages || '[]'
+      if (pages !== this.pageReferences) {
+        this.pageReferences = pages
+        this.revisionPreview?.setPages(JSON.parse(pages))
+      }
     },
 
     destroyed() {

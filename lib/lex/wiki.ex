@@ -9,6 +9,7 @@ defmodule Lex.Wiki do
     resource Lex.Wiki.Page
     resource Lex.Wiki.Page.Version
     resource Lex.Wiki.PageDocument
+    resource Lex.Wiki.PageLink
     resource Lex.Wiki.PageRevision
     resource Lex.Wiki.PageRevisionContributor
   end
