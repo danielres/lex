@@ -205,17 +205,21 @@ defmodule LexWeb.TopicsLive.Graph do
           patch={if @patch?, do: Path.to(@scope, @node.topic)}
           class={[
             "grow",
+            "flex",
             "py-1 px-2",
             "group",
-            "leading-tight"
+            "leading-tight",
+            "clickable"
           ]}
         >
           <span class={[
-            "opacity-80 group-hover:opacity-100 transition",
             @focus_topic_id == @node.topic.id && "font-bold opacity-100"
           ]}>
             {@node.topic.name}
           </span>
+
+          <% show_stats? = !@edit? && !@attaching? %>
+          <.stats :if={show_stats?} class="ml-auto" />
         </.link>
 
         <% show_buttons? = @edit? && !@attaching? %>
@@ -288,6 +292,45 @@ defmodule LexWeb.TopicsLive.Graph do
         />
       </ul>
     </li>
+    """
+  end
+
+  attr :class, :string, default: ""
+
+  defp stats(assigns) do
+    ~H"""
+    <div class={[
+      "flex",
+      "-mr-3",
+      "opacity-80",
+      "group-hover:opacity-100",
+      "[&_sup]:inline-block",
+      "[&_sup]:min-w-6",
+      "[&_sup]:text-[10px]",
+      "[&_sup]:font-mono",
+      "[&_sup]:-ml-0.5",
+      "[&_sup]:font-bold",
+      "[&_.icon]:size-4",
+      "[&_.icon]:transition",
+      "[&_.icon]:opacity-30",
+      "[&_.icon]:group-hover:opacity-50",
+      @class
+    ]}>
+      <span>
+        <.icon name="hero-book-open-mini" />
+        <sup>3</sup>
+      </span>
+
+      <span>
+        <.icon name="hero-tag-mini" />
+        <sup>3</sup>
+      </span>
+
+      <span>
+        <.icon name="hero-user-mini" />
+        <sup>3</sup>
+      </span>
+    </div>
     """
   end
 
