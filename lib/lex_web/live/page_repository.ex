@@ -8,7 +8,7 @@ defmodule LexWeb.Live.PageRepository do
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
-  alias LexWeb.Router.Path
+  alias LexWeb.PageReference
 
   def on_mount(_params, _session, socket) do
     if connected?(socket) do
@@ -84,7 +84,7 @@ defmodule LexWeb.Live.PageRepository do
 
   def encode(page_repository, scope) do
     page_repository.pages
-    |> Enum.map(fn page -> scope |> page_reference(page) end)
+    |> Enum.map(&PageReference.from_page(scope, &1))
     |> Enum.reject(&is_nil/1)
     |> Jason.encode!()
   end
@@ -109,7 +109,7 @@ defmodule LexWeb.Live.PageRepository do
     |> Page.ensure(title)
     |> case do
       {:ok, page} ->
-        reference = scope |> page_reference(page)
+        reference = PageReference.from_page(scope, page)
 
         {:reply, %{ok: true, page: reference}, socket}
 
@@ -124,7 +124,7 @@ defmodule LexWeb.Live.PageRepository do
     scope = socket.assigns.scope
 
     with {:ok, %Page{} = page} <- Page.get_link_target(id, scope: scope, not_found_error?: false),
-         %{} = reference <- scope |> page_reference(page) do
+         %{} = reference <- PageReference.from_page(scope, page) do
       {:reply, %{ok: true, page: reference}, socket}
     else
       _result -> {:reply, %{ok: false}, socket}
@@ -161,21 +161,4 @@ defmodule LexWeb.Live.PageRepository do
   def handle_event("save", _params, socket) do
     {:reply, %{ok: false, error: "invalid save"}, socket}
   end
-
-  defp page_reference(scope, %Page{topic_id: nil, membership_id: nil} = page),
-    do: page_reference(scope, page.id, "wiki", page, page.name)
-
-  defp page_reference(scope, %Page{topic: %Topic{} = topic} = page),
-    do: page_reference(scope, page.id, "topic", topic, topic.name)
-
-  defp page_reference(scope, %Page{membership: %Membership{status: :active} = member} = page),
-    do: page_reference(scope, page.id, "member", member, member.display_name)
-
-  defp page_reference(_scope, %Page{}), do: nil
-
-  defp page_reference(scope, id, kind, %{slug: slug} = target, title)
-       when is_binary(slug) and is_binary(title),
-       do: %{id: id, kind: kind, path: Path.to(scope, target), slug: slug, title: title}
-
-  defp page_reference(_scope, _id, _kind, _target, _title), do: nil
 end

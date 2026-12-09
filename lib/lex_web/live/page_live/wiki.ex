@@ -7,6 +7,7 @@ defmodule LexWeb.PageLive.Wiki do
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
   alias LexWeb.Components.ResourceInfo
+  alias LexWeb.PageLive.Backlinks
   alias LexWeb.PageLive.Rename
   alias LexWeb.Router.Path
   alias Utils.Slugify
@@ -168,6 +169,7 @@ defmodule LexWeb.PageLive.Wiki do
 
   attr :form, Phoenix.HTML.Form, default: nil
   attr :author, :map, default: nil
+  attr :backlinks, :map, required: true
   attr :resource, Page, required: true
   attr :scope, Lex.Scope, required: true
 
@@ -181,6 +183,7 @@ defmodule LexWeb.PageLive.Wiki do
       inserted_at={@resource.inserted_at}
       scope={@scope}
     />
+    <Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 

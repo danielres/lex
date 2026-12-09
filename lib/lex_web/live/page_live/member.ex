@@ -6,6 +6,7 @@ defmodule LexWeb.PageLive.Member do
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
+  alias LexWeb.PageLive.Backlinks
   alias LexWeb.PageLive.Member.Taggings
   alias LexWeb.Router.Path
   alias Utils.Time
@@ -59,10 +60,13 @@ defmodule LexWeb.PageLive.Member do
   end
 
   attr(:resource, Membership, required: true)
+  attr(:backlinks, :map, required: true)
+  attr(:scope, Lex.Scope, required: true)
 
   def info(assigns) do
     ~H"""
     <div data-testid="member-info">Member for: {Time.relative(@resource.inserted_at)}</div>
+    <Backlinks.render backlinks={@backlinks} scope={@scope} />
     """
   end
 

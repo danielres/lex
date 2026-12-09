@@ -12,6 +12,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
+  alias LexWeb.PageLive.Backlinks
   alias LexWeb.PageLive.Member
   alias LexWeb.PageLive.Rename
   alias LexWeb.PageLive.Topic
@@ -35,6 +36,7 @@ defmodule LexWeb.PageLive do
       socket
       |> delegate_mount(params, session)
       |> Rename.reset()
+      |> Backlinks.reset()
       |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
@@ -118,6 +120,7 @@ defmodule LexWeb.PageLive do
           socket
           |> assign(data)
           |> Rename.reset()
+          |> Backlinks.reset()
           |> assign(:info_author, nil)
           |> variant.after_load()
           |> assign(:variant, variant)
@@ -167,6 +170,11 @@ defmodule LexWeb.PageLive do
 
     {:noreply, socket}
   end
+
+  def handle_event("backlinks:more", _params, %{assigns: %{live_action: :info}} = socket),
+    do: {:noreply, Backlinks.load_more(socket)}
+
+  def handle_event("backlinks:more", _params, socket), do: {:noreply, socket}
 
   def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
     scope = socket.assigns.scope
@@ -236,6 +244,7 @@ defmodule LexWeb.PageLive do
   end
 
   attr :active_section, :string, required: true
+  attr :backlinks, :map, required: true
   attr :editing, :map, required: true
   attr :flash, :map, required: true
   attr :info_form, Phoenix.HTML.Form, default: nil
@@ -301,6 +310,7 @@ defmodule LexWeb.PageLive do
               <.variant_info
                 module={@variant}
                 author={@info_author}
+                backlinks={@backlinks}
                 form={@info_form}
                 resource={@variant_data.resource}
                 scope={@scope}
@@ -353,7 +363,9 @@ defmodule LexWeb.PageLive do
         Membership.find_active_by_user!(scope, author_id)
       end
 
-    assign(socket, info_author: author, live_action: :info)
+    socket
+    |> assign(info_author: author, live_action: :info)
+    |> Backlinks.load()
   end
 
   defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
@@ -382,6 +394,7 @@ defmodule LexWeb.PageLive do
 
   attr :module, :atom, required: true
   attr :author, Membership, default: nil
+  attr :backlinks, :map, required: true
   attr :form, Phoenix.HTML.Form, default: nil
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true

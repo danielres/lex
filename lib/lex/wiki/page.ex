@@ -8,8 +8,9 @@ defmodule Lex.Wiki.Page do
   alias Lex.Topics.Topic
   alias Lex.Validations.RelationshipInSpace
   alias Lex.Wiki.Page.Changes.SetNameAndSlug
-  alias Lex.Wiki.PageSlug
+  alias Lex.Wiki.PageLink
   alias Lex.Wiki.PageName
+  alias Lex.Wiki.PageSlug
 
   use Ash.Resource,
     domain: Lex.Wiki,
@@ -21,9 +22,26 @@ defmodule Lex.Wiki.Page do
   def save(scope, page, snapshots, metadata),
     do: __MODULE__.Save.run(scope, page, snapshots, metadata)
 
+  @backlinks_page_size 25
+
+  def backlinks(scope, page_id, after_id \\ nil) do
+    query = __MODULE__ |> Ash.Query.sort(:id) |> Ash.Query.limit(@backlinks_page_size + 1)
+    query = if after_id, do: Ash.Query.filter(query, id > ^after_id), else: query
+
+    with {:ok, %{backlinks: sources}} <-
+           get(page_id, scope: scope, load: [backlinks: query]) do
+      {sources, remaining} = Enum.split(sources, @backlinks_page_size)
+      {:ok, sources, remaining != []}
+    end
+  end
+
   postgres do
     table "pages"
     repo Lex.Repo
+
+    custom_indexes do
+      index [:id, :space_id], unique: true
+    end
 
     references do
       reference :topic, on_delete: :delete
@@ -145,6 +163,22 @@ defmodule Lex.Wiki.Page do
   end
 
   relationships do
+    many_to_many :backlinks, __MODULE__ do
+      through PageLink
+      source_attribute_on_join_resource :target_page_id
+      destination_attribute_on_join_resource :source_page_id
+      read_action :link_targets
+      writable? false
+    end
+
+    many_to_many :outgoing_links, __MODULE__ do
+      through PageLink
+      source_attribute_on_join_resource :source_page_id
+      destination_attribute_on_join_resource :target_page_id
+      read_action :link_targets
+      writable? false
+    end
+
     belongs_to :topic, Topic, attribute_public?: true
     belongs_to :membership, Membership, attribute_public?: true
 

@@ -247,6 +247,29 @@ defmodule LexWeb.PageLiveTest do
     end
   end
 
+  test "shows backlinks in the Info panel", %{conn: conn, scope: scope} do
+    target = Page.ensure!(scope, "Target")
+    source = Page.ensure!(scope, "Source")
+
+    state = %{
+      "root" => %{"children" => [%{"type" => "wiki-link", "pageId" => target.id}]}
+    }
+
+    assert :ok =
+             Lex.DataCase.save_page_revision(
+               scope,
+               source,
+               %{lexical_state: state, search_text: ""},
+               nil
+             )
+
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
+
+    view |> element("[data-testid='page-info-toggle']") |> render_click()
+
+    assert has_element?(view, "[data-testid='page-backlinks']", "Source")
+  end
+
   test "opens a missing page when it is created by another viewer", %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 

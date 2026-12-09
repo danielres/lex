@@ -5,6 +5,7 @@ defmodule Lex.Wiki.Page.Save do
 
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
+  alias Lex.Wiki.Page.Links
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
 
@@ -23,7 +24,10 @@ defmodule Lex.Wiki.Page.Save do
         metadata =
           Map.merge(metadata, %{lexical_state: main.lexical_state, search_text: search_text})
 
-        persist(scope, page, snapshots, metadata)
+        with :ok <- persist(scope, page, snapshots, metadata) do
+          Links.refresh(scope.space.id, page.id)
+          :ok
+        end
     end
   end
 
@@ -33,16 +37,20 @@ defmodule Lex.Wiki.Page.Save do
     Ash.transact(
       Page,
       fn ->
-        with {:ok, %Lex.Scope{} = current_scope} <-
+        with {:ok, %Lex.Scope{} = scope} <-
                Membership.Access.fetch_scope(scope.user, space_id),
              {:ok, %Page{} = current_page} <-
-               Page.get(page.id, scope: current_scope, lock: :for_update, not_found_error?: false),
-             {:ok, host} <- current_scope |> Page.host(current_page),
-             true <- current_scope |> Page.Host.can_edit_page?(host),
+               Page.get(page.id,
+                 scope: scope,
+                 lock: "FOR NO KEY UPDATE",
+                 not_found_error?: false
+               ),
+             {:ok, host} <- scope |> Page.host(current_page),
+             true <- scope |> Page.Host.can_edit_page?(host),
              :ok <-
-               validate_source(current_scope, current_page, metadata.restored_from_revision_id),
-             :ok <- save_documents(current_scope, current_page, snapshots) do
-          current_scope |> record(current_page, metadata)
+               validate_source(scope, current_page, metadata.restored_from_revision_id),
+             :ok <- save_documents(scope, current_page, snapshots) do
+          scope |> record(current_page, metadata)
         else
           {:ok, nil} -> {:error, :editing_not_permitted}
           false -> {:error, :editing_not_permitted}
