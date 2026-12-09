@@ -155,6 +155,7 @@ defmodule LexWeb.WikiLive do
                     "hover:text-info",
                     "transition"
                   ]}
+                  data-testid="wiki-page-link"
                   navigate={Path.to(@scope, page)}
                 >
                   {page.name}

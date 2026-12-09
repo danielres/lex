@@ -54,7 +54,7 @@ defmodule LexWeb.FormerMemberLive do
         </Layouts.page_head>
       </:page_head>
 
-      <div :if={@former_number} class="space-y-8">
+      <div :if={@former_number} class="space-y-8" data-testid="former-member">
         <div class="space-y-4">
           <Avatar.neutral size="xl" />
           <p class="text-sm">This member is no longer active.</p>
@@ -75,14 +75,17 @@ defmodule LexWeb.FormerMemberLive do
 
   defp former_profile(assigns) do
     ~H"""
-    <section class={[
-      "bg-accent/20",
-      "border border-accent",
-      "rounded",
-      "space-y-4",
-      "opacity-80",
-      "relative"
-    ]}>
+    <section
+      class={[
+        "bg-accent/20",
+        "border border-accent",
+        "rounded",
+        "space-y-4",
+        "opacity-80",
+        "relative"
+      ]}
+      data-testid="former-member-profile"
+    >
       <h2 class={[
         "bg-accent px-1",
         "absolute top-0 right-0",

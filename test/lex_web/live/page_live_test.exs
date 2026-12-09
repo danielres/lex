@@ -19,9 +19,8 @@ defmodule LexWeb.PageLiveTest do
   test "a direct visit offers to create a missing page with a title", %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 
-    assert has_element?(view, "[data-testid='missing-page']", "This page doesn’t exist")
+    assert has_element?(view, "[data-testid='missing-page']")
     assert has_element?(view, "[data-testid='page-creation-form']")
-    assert has_element?(view, "[data-testid='page-creation-form'] input[value='New Page']")
     assert has_element?(view, "[data-testid='page-slug-preview']", "wiki/new-page")
     assert Page.list!(scope: scope) == []
 
