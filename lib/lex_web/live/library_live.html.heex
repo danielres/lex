@@ -140,7 +140,7 @@
               label={field["label"]}
               name={if field["builtin"], do: "item[title]", else: "item[fields][#{field["key"]}]"}
               required={field["required"] == true}
-              type={field["type"]}
+              type={if field["type"] == "multiline_text", do: "textarea", else: field["type"]}
               value={value}
             />
           <% end %>

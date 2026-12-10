@@ -4,7 +4,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     "name": "Media",
     "fields": [
       {"key": "url", "label": "URL", "type": "url", "required": true},
-      {"key": "description", "label": "Description", "type": "textarea"}
+      {"key": "description", "label": "Description", "type": "multiline_text"}
     ],
     "steps": [
       [{"field": "url"}, {"field": "title", "readonly": true}, {"field": "description", "readonly": true}],
@@ -74,7 +74,7 @@ defmodule LexWeb.LibraryLive.ItemType do
   defp validate(%{"name" => name, "fields" => fields} = definition, id)
        when is_binary(name) and is_list(fields) do
     name = String.trim(name)
-
+    fields = Enum.map(fields, &normalize_field/1)
     rules = Map.get(definition, "automations", [])
 
     with true <- name != "",
@@ -96,6 +96,9 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp validate(_definition, _id), do: {:error, "Provide a name and a list of fields."}
 
+  defp normalize_field(%{"type" => "textarea"} = field), do: %{field | "type" => "multiline_text"}
+  defp normalize_field(field), do: field
+
   defp validate_fields(fields) do
     if Enum.all?(fields, &valid_field?/1) do
       keys = Enum.map(fields, & &1["key"])
@@ -105,12 +108,12 @@ defmodule LexWeb.LibraryLive.ItemType do
         else: {:error, "Field keys must be unique."}
     else
       {:error,
-       "Each field needs a key, a label, and a type (text, textarea, or url). Use true or false for required."}
+       "Each field needs a key, a label, and a type (text, multiline_text, or url). Use true or false for required."}
     end
   end
 
   defp valid_field?(%{"key" => key, "label" => label, "type" => type} = field)
-       when is_binary(key) and is_binary(label) and type in ~w(text textarea url) do
+       when is_binary(key) and is_binary(label) and type in ~w(text multiline_text url) do
     Regex.match?(~r/^[a-z][a-z0-9_]*$/, key) and String.trim(label) != "" and
       is_boolean(Map.get(field, "required", false))
   end
