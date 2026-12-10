@@ -1,0 +1,148 @@
+<Layouts.app active="library" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+  <:page_head>
+    <Layouts.page_head>
+      <:title>Library</:title>
+      <:actions>
+        <%= if @mode == :list do %>
+          <button
+            :if={Scope.space_owner?(@scope)}
+            class="btn btn-ghost btn-sm"
+            disabled={!@ready?}
+            phx-click="add-type"
+            type="button"
+          >
+            Add type
+          </button>
+          <button class="btn btn-sm" disabled={!@ready?} phx-click="add-item" type="button">
+            Add item
+          </button>
+        <% else %>
+          <button class="btn btn-ghost btn-sm" phx-click="back" type="button">Back to Library</button>
+        <% end %>
+      </:actions>
+    </Layouts.page_head>
+  </:page_head>
+
+  <div id="library" phx-hook="Library" data-space-id={@scope.space.id}>
+    <p :if={@storage_error?} role="alert" class="mb-3 text-error">
+      Browser storage is unavailable. Changes may be lost when you leave this page.
+    </p>
+
+    <section hidden={@mode != :list}>
+      <p :if={!@ready?} role="status">Loading Library…</p>
+      <p :if={@ready? and @items == []} class="text-sm opacity-70">No items yet.</p>
+
+      <ul id="library-items" phx-update="stream" class="divide-y divide-base-300">
+        <li :for={{dom_id, item} <- @streams.items} id={dom_id}>
+          <button
+            class="flex w-full items-baseline justify-between gap-4 py-2 text-left"
+            phx-click="view"
+            phx-value-id={item["id"]}
+            type="button"
+          >
+            <span class="clickable break-words">{item["title"]}</span>
+            <span class="shrink-0 text-sm opacity-70">{find_type(
+              @presets ++ @custom_types,
+              item["type_id"]
+            )["name"]}</span>
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section :if={@mode == :view} class="max-w-xl space-y-4">
+      <% type = find_type(@presets ++ @custom_types, @selected_item["type_id"]) %>
+      <header>
+        <p class="text-sm opacity-70">{type["name"]}</p>
+        <h2 class="text-xl font-semibold">{@selected_item["title"]}</h2>
+      </header>
+
+      <dl class="space-y-3">
+        <div :for={field <- type["fields"]} :if={@selected_item["fields"][field["key"]] != ""}>
+          <dt class="text-sm font-medium">{field["label"]}</dt>
+          <dd class="break-words whitespace-pre-wrap">
+            {@selected_item["fields"][field["key"]]}
+          </dd>
+        </div>
+      </dl>
+
+      <button
+        class="btn btn-soft btn-error btn-sm"
+        data-confirm="Delete this library item?"
+        phx-click="delete"
+        phx-value-id={@selected_item["id"]}
+        type="button"
+      >
+        Delete item
+      </button>
+    </section>
+
+    <section :if={@mode == :add_item} class="max-w-xl space-y-3">
+      <h2 class="text-xl font-semibold">Add item</h2>
+
+      <.form for={%{}} as={:item} phx-change="choose-type">
+        <.input
+          id="library-item-type"
+          label="Type"
+          name="item[type_id]"
+          options={Enum.map(@presets ++ @custom_types, &{&1["name"], &1["id"]})}
+          type="select"
+          value={@selected_type["id"]}
+        />
+      </.form>
+
+      <.form
+        id={"library-item-form-#{@selected_type["id"]}"}
+        for={%{}}
+        as={:item}
+        class="space-y-3"
+        data-type-id={@selected_type["id"]}
+        data-paste-field={@selected_type["automation"]["on_paste"]}
+        data-paste-destination={@selected_type["automation"]["write_to"]}
+        phx-submit="save-item"
+      >
+        <.input
+          errors={List.wrap(@item_errors[:title])}
+          id="library-item-title"
+          label="Title"
+          name="item[title]"
+          required
+          type="text"
+          value={@item_values["title"]}
+        />
+
+        <.input
+          :for={field <- @selected_type["fields"]}
+          errors={List.wrap(@item_errors[field["key"]])}
+          id={"library-field-#{field["key"]}"}
+          label={field["label"]}
+          name={"item[fields][#{field["key"]}]"}
+          required={field["required"] == true}
+          type={field["type"]}
+          value={@item_values["fields"][field["key"]]}
+        />
+
+        <button class="btn btn-sm" type="submit">Save item</button>
+      </.form>
+    </section>
+
+    <section :if={@mode == :add_type} class="max-w-2xl space-y-3">
+      <h2 class="text-xl font-semibold">Add type</h2>
+
+      <.form for={%{}} as={:type} class="space-y-3" phx-submit="save-type">
+        <.input
+          errors={List.wrap(@type_error)}
+          id="library-type-json"
+          label="Type definition (JSON)"
+          name="type[json]"
+          required
+          rows="12"
+          spellcheck="false"
+          type="textarea"
+          value={@type_json}
+        />
+        <button class="btn btn-sm" type="submit">Save type</button>
+      </.form>
+    </section>
+  </div>
+</Layouts.app>

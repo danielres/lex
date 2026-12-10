@@ -84,6 +84,10 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/members"
   end
 
+  def library(%Scope{} = scope) do
+    ~p"/#{scope.space.slug}/library"
+  end
+
   def wiki(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/wiki"
   end

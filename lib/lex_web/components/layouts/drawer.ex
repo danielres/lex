@@ -50,6 +50,14 @@ defmodule LexWeb.Layouts.Drawer do
         />
 
         <.aside_link
+          active?={@active == "library"}
+          expand?={@open?}
+          icon="hero-archive-box-mini"
+          label="Library"
+          navigate={Path.library(@scope)}
+        />
+
+        <.aside_link
           :if={Scope.space_owner?(@scope)}
           active?={@active == "admin"}
           expand?={@open?}

@@ -52,6 +52,7 @@ defmodule LexWeb.Router do
         live "/members", MembersLive
         live "/topics", TopicsLive
         live "/wiki", WikiLive
+        live "/library", LibraryLive
 
         live "/wiki/:slug", PageLive, :show, metadata: %{variant: LexWeb.PageLive.Wiki}
 
