@@ -2,6 +2,7 @@ defmodule LexWeb.LibraryLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias Lex.Library.AutoMedia
   alias Lex.Library.Automations
   alias Lex.Scope
   alias LexWeb.LibraryLive.ItemType
@@ -110,7 +111,7 @@ defmodule LexWeb.LibraryLive do
     socket = merge_item_values(socket, Map.get(params, "item", %{}))
     %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
     {values, errors} = ItemType.validate_item(type, draft)
-    steps = ItemType.form_steps(type)
+    steps = ItemType.form_steps(type, draft["provider"])
 
     if step + 1 < length(steps) do
       errors = Map.take(errors, steps |> Enum.at(step) |> Enum.map(&item_error_key/1))
@@ -199,6 +200,9 @@ defmodule LexWeb.LibraryLive do
         |> Enum.filter(&(&1["on_paste"] == field))
         |> Enum.reduce(socket.assigns.item_values, fn rule, draft ->
           case Automations.run(rule["action"], url) do
+            {:ok, %{provider: provider, values: values}} ->
+              apply_media_preview(draft, provider, values, field, url)
+
             {:ok, outputs} ->
               apply_automation_outputs(
                 draft,
@@ -225,7 +229,7 @@ defmodule LexWeb.LibraryLive do
 
     draft =
       type
-      |> ItemType.form_steps()
+      |> ItemType.form_steps(draft["provider"])
       |> Enum.at(step)
       |> Enum.reduce(draft, fn
         %{"readonly" => true}, values ->
@@ -239,7 +243,7 @@ defmodule LexWeb.LibraryLive do
           Map.put(values, "fields", fields)
       end)
 
-    assign(socket, item_values: draft)
+    assign(socket, item_values: clear_changed_media(draft))
   end
 
   defp item_error_key(%{"builtin" => true}), do: :title
@@ -255,9 +259,46 @@ defmodule LexWeb.LibraryLive do
      |> push_event("library:store", %{collection: "items", id: item["id"], entry: item})}
   end
 
-  defp save_item(socket, _type, values, errors) do
-    {:noreply, assign(socket, item_values: values, item_errors: errors)}
+  defp save_item(socket, _type, _values, errors) do
+    {:noreply, assign(socket, item_errors: errors)}
   end
+
+  defp apply_media_preview(draft, provider, values, field, url) do
+    preview = draft["media_preview"] || %{}
+    title = values["title"]
+    replace_title? = draft["title"] in [nil, "", preview[:title]]
+
+    fields =
+      Enum.reduce(AutoMedia.fields(provider), draft["fields"], fn %{"key" => key}, fields ->
+        case values[key] do
+          nil -> fields
+          value -> Map.put(fields, AutoMedia.field_key(key), value)
+        end
+      end)
+
+    draft =
+      Map.merge(draft, %{
+        "provider" => provider,
+        "fields" => fields,
+        "media_preview" => %{field: field, url: url, title: if(replace_title?, do: title)}
+      })
+
+    if replace_title?, do: Map.put(draft, "title", title), else: draft
+  end
+
+  defp clear_changed_media(%{"media_preview" => preview} = draft) do
+    if String.trim(draft["fields"][preview.field] || "") == preview.url do
+      draft
+    else
+      keys = Enum.map(AutoMedia.fields(draft["provider"]), &AutoMedia.field_key(&1["key"]))
+      fields = Map.drop(draft["fields"], keys)
+      draft = draft |> Map.drop(["provider", "media_preview"]) |> Map.put("fields", fields)
+
+      if draft["title"] == preview.title, do: Map.delete(draft, "title"), else: draft
+    end
+  end
+
+  defp clear_changed_media(draft), do: draft
 
   defp apply_automation_outputs(draft, outputs, mapping, timezone) do
     Enum.reduce(mapping, draft, fn {output, field}, draft ->

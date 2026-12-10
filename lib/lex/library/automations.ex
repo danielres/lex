@@ -10,5 +10,7 @@ defmodule Lex.Library.Automations do
     {:ok, %{"value" => Enum.join(phrase, " ")}}
   end
 
+  def run("auto_media", url), do: Lex.Library.AutoMedia.run(url)
+
   def run(_action, _url), do: :error
 end

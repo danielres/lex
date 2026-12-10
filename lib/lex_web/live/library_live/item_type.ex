@@ -1,19 +1,28 @@
 defmodule LexWeb.LibraryLive.ItemType do
+  alias Lex.Library.AutoMedia
+
   @media ~S"""
   {
     "name": "Media",
     "fields": [
       {"key": "url", "label": "URL", "type": "url", "required": true},
-      {"key": "description", "label": "Description", "type": "multiline_text"}
+      {"key": "description", "label": "Description", "type": "multiline_text"},
+      {"key": "notes", "label": "Notes", "type": "multiline_text"}
     ],
     "steps": [
-      [{"field": "url"}, {"field": "title", "readonly": true}, {"field": "description", "readonly": true}],
-      [{"field": "title"}, {"field": "description"}, {"field": "url", "readonly": true}]
+      [{"field": "url"}, {"field": "title", "readonly": true}],
+      [
+        {"field": "title"},
+        {"field": "channel", "source": "auto_media"},
+        {"field": "artist", "source": "auto_media"},
+        {"field": "notes"},
+        {"field": "duration", "source": "auto_media"},
+        {"field": "address", "source": "auto_media"},
+        {"field": "description"},
+        {"field": "url", "readonly": true}
+      ]
     ],
-    "automations": [
-      {"on_paste": "url", "action": "current_datetime", "map_outputs": {"timestamp": "description"}},
-      {"on_paste": "url", "action": "random_string", "map_outputs": {"value": "title"}}
-    ]
+    "automations": [{"on_paste": "url", "action": "auto_media"}]
   }
   """
 
@@ -136,6 +145,12 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp validate_automations(_rules, _fields), do: {:error, "Provide an array of automations."}
 
+  defp validate_automation(%{"on_paste" => source, "action" => "auto_media"}, fields) do
+    if Enum.any?(fields, &(&1["key"] == source and &1["type"] == "url")),
+      do: {:ok, %{"on_paste" => source, "action" => "auto_media"}},
+      else: {:error, "Auto Media needs a URL field."}
+  end
+
   defp validate_automation(
          %{"on_paste" => source, "action" => action, "map_outputs" => outputs},
          fields
@@ -162,7 +177,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp validate_automation(_automation, _fields), do: {:error, "Unknown automation rule."}
 
-  def form_steps(type) do
+  def form_steps(type, provider) do
     title = %{
       "key" => "title",
       "label" => "Title",
@@ -173,27 +188,52 @@ defmodule LexWeb.LibraryLive.ItemType do
 
     fields = [title | type["fields"]]
     fields_by_key = Map.new(Enum.reverse(fields), &{&1["key"], &1})
+    media_fields = Map.new(AutoMedia.fields(provider), &{&1["key"], &1})
 
     case type["steps"] do
       [_ | _] = steps ->
-        steps = Enum.map(steps, &resolve_step(&1, fields_by_key))
-        if Enum.all?(steps, &(&1 != [])), do: steps, else: [fields]
+        steps = Enum.map(steps, &resolve_step(&1, fields_by_key, media_fields))
+        if Enum.all?(steps, &is_list/1), do: steps, else: [fields]
 
       _other ->
         [fields]
     end
   end
 
-  defp resolve_step(step, fields) when is_list(step) do
-    for %{"field" => key} = entry <- step,
-        field = fields[key],
-        do: Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+  defp resolve_step(step, fields, media_fields) when is_list(step) do
+    resolved =
+      for %{"field" => key} = entry <- step,
+          field = resolve_field(entry["source"], key, fields, media_fields),
+          do: Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+
+    if resolved != [] or Enum.any?(step, &match?(%{"source" => "auto_media"}, &1)), do: resolved
   end
 
-  defp resolve_step(_step, _fields), do: []
+  defp resolve_step(_step, _fields, _media_fields), do: nil
+
+  defp resolve_field(nil, key, fields, _media_fields), do: fields[key]
+
+  defp resolve_field("auto_media", key, _fields, media_fields) do
+    case media_fields[key] do
+      nil -> nil
+      field -> Map.merge(field, %{"key" => AutoMedia.field_key(key), "source" => "auto_media"})
+    end
+  end
+
+  defp resolve_field(_source, _key, _fields, _media_fields), do: nil
+
+  def detail_fields(type, provider), do: type["fields"] ++ media_fields(type, provider)
+
+  defp media_fields(type, provider) do
+    type
+    |> form_steps(provider)
+    |> List.flatten()
+    |> Enum.filter(&(&1["source"] == "auto_media"))
+    |> Enum.uniq_by(& &1["key"])
+  end
 
   def validate_item(type, params) do
-    fields = type["fields"]
+    fields = detail_fields(type, params["provider"])
 
     values =
       Map.new(fields, fn field ->
@@ -211,7 +251,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
     errors = if title == "", do: Map.put(errors, :title, "Title is required."), else: errors
 
-    {%{"title" => title, "fields" => values}, errors}
+    {%{"title" => title, "fields" => values, "provider" => params["provider"]}, errors}
   end
 
   def valid_url?(url) do
