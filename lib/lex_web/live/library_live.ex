@@ -125,7 +125,7 @@ defmodule LexWeb.LibraryLive do
 
   def handle_event("manage-types", _params, %{assigns: %{ready?: true}} = socket) do
     if Scope.space_owner?(socket.assigns.scope),
-      do: {:noreply, assign(socket, mode: :types, type_form: nil)},
+      do: {:noreply, assign(socket, mode: :types, type_form: nil, selected_type: nil)},
       else: {:noreply, socket}
   end
 
@@ -134,6 +134,15 @@ defmodule LexWeb.LibraryLive do
       {:noreply, open_type_form(socket, nil, ItemType.blank_json())}
     else
       {:noreply, socket}
+    end
+  end
+
+  def handle_event("view-type", %{"id" => id}, %{assigns: %{mode: :types}} = socket) do
+    with true <- Scope.space_owner?(socket.assigns.scope),
+         %{} = type <- find_type(types(socket.assigns), id) do
+      {:noreply, assign(socket, mode: :type_view, selected_type: type)}
+    else
+      _other -> {:noreply, socket}
     end
   end
 

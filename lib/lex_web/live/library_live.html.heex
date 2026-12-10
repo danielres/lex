@@ -17,7 +17,7 @@
             <button class="btn btn-sm" disabled={!@ready?} phx-click="add-item" type="button">
               Add item
             </button>
-          <% :type_form -> %>
+          <% mode when mode in [:type_form, :type_view] -> %>
             <button class="btn btn-ghost btn-sm" phx-click="manage-types" type="button">
               Back to Types
             </button>
@@ -167,12 +167,21 @@
       </div>
 
       <ul class="divide-y divide-base-300">
-        <li :for={type <- @presets} class="flex items-center justify-between gap-4 py-2">
-          <span>{type["name"]}</span>
+        <li :for={type <- @presets} class="flex items-center gap-4 py-2">
+          <span class="grow">{type["name"]}</span>
           <span class="text-sm opacity-70">Preset</span>
+          <button
+            aria-label={"View #{type["name"]}"}
+            class="btn btn-ghost btn-sm"
+            phx-click="view-type"
+            phx-value-id={type["id"]}
+            type="button"
+          >
+            View
+          </button>
         </li>
-        <li :for={type <- @custom_types} class="flex items-center justify-between gap-4 py-2">
-          <span>{type["name"]}</span>
+        <li :for={type <- @custom_types} class="flex items-center gap-4 py-2">
+          <span class="grow">{type["name"]}</span>
           <button
             aria-label={"Edit #{type["name"]}"}
             class="btn btn-ghost btn-sm"
@@ -182,8 +191,22 @@
           >
             Edit
           </button>
+          <button
+            aria-label={"View #{type["name"]}"}
+            class="btn btn-ghost btn-sm"
+            phx-click="view-type"
+            phx-value-id={type["id"]}
+            type="button"
+          >
+            View
+          </button>
         </li>
       </ul>
+    </section>
+
+    <section :if={@mode == :type_view} class="max-w-2xl space-y-3">
+      <h2 class="text-xl font-semibold">{@selected_type["name"]}</h2>
+      <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{ItemType.to_json(@selected_type)}</code></pre>
     </section>
 
     <section :if={@mode == :type_form} class="max-w-2xl space-y-3">
