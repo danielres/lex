@@ -5,8 +5,8 @@ defmodule Lex.Library.AutoMedia do
   end
 
   def fields(provider) do
-    for {key, label} <- provider_fields(provider) do
-      %{"key" => key, "label" => label, "type" => "text"}
+    for key <- provider_fields(provider) do
+      %{"key" => key, "type" => "text"}
     end
   end
 
@@ -33,9 +33,9 @@ defmodule Lex.Library.AutoMedia do
 
   defp detect_provider(_uri), do: nil
 
-  defp provider_fields("youtube"), do: [{"channel", "Channel"}, {"duration", "Duration"}]
-  defp provider_fields("spotify"), do: [{"artist", "Artist"}]
-  defp provider_fields("google_maps"), do: [{"address", "Address"}]
+  defp provider_fields("youtube"), do: ~w(channel duration)
+  defp provider_fields("spotify"), do: ~w(artist)
+  defp provider_fields("google_maps"), do: ~w(address)
   defp provider_fields(_provider), do: []
 
   defp mock_values("youtube"), do: %{"title" => "Sample YouTube video", "duration" => "12:34"}

@@ -114,7 +114,7 @@ defmodule LexWeb.LibraryLive do
     steps = ItemType.form_steps(type, draft["provider"])
 
     if step + 1 < length(steps) do
-      errors = Map.take(errors, steps |> Enum.at(step) |> Enum.map(&item_error_key/1))
+      errors = Map.take(errors, steps |> Enum.at(step) |> Enum.map(& &1["key"]))
 
       if errors == %{},
         do: {:noreply, assign(socket, item_step: step + 1, item_errors: %{})},
@@ -235,7 +235,7 @@ defmodule LexWeb.LibraryLive do
         %{"readonly" => true}, values ->
           values
 
-        %{"builtin" => true}, values ->
+        %{"key" => "title"}, values ->
           Map.merge(values, Map.take(params, ["title"]))
 
         %{"key" => key}, values ->
@@ -245,9 +245,6 @@ defmodule LexWeb.LibraryLive do
 
     assign(socket, item_values: clear_changed_media(draft))
   end
-
-  defp item_error_key(%{"builtin" => true}), do: :title
-  defp item_error_key(%{"key" => key}), do: key
 
   defp save_item(socket, type, values, errors) when errors == %{} do
     item = Map.merge(values, %{"id" => Ecto.UUID.generate(), "type_id" => type["id"]})

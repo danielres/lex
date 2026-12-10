@@ -64,13 +64,13 @@
         <h2 class="text-xl font-semibold">{@selected_item["title"]}</h2>
       </header>
 
-      <dl class="space-y-3">
+      <dl class="space-y-3 gap-4">
         <div
           :for={field <- ItemType.detail_fields(type, @selected_item["provider"])}
           :if={@selected_item["fields"][field["key"]] not in [nil, ""]}
         >
-          <dt class="text-sm font-medium">{field["label"]}</dt>
-          <dd class="break-words whitespace-pre-wrap">
+          <dt class="small-caps">{field["label"]}</dt>
+          <dd class="text-sm opacity-80 break-words">
             {@selected_item["fields"][field["key"]]}
           </dd>
         </div>
@@ -115,7 +115,7 @@
       >
         <%= for field <- Enum.at(steps, @item_step) do %>
           <% value =
-            if field["builtin"],
+            if field["key"] == "title",
               do: @item_values["title"],
               else: @item_values["fields"][field["key"]] %>
           <%= if field["readonly"] == true do %>
@@ -128,17 +128,21 @@
           <% else %>
             <.input
               data-paste-field={
-                if !field["builtin"] and MapSet.member?(paste_fields, field["key"]),
+                if MapSet.member?(paste_fields, field["key"]),
                   do: field["key"]
               }
-              errors={List.wrap(@item_errors[item_error_key(field)])}
+              errors={List.wrap(@item_errors[field["key"]])}
               id={
-                if field["builtin"],
+                if field["key"] == "title",
                   do: "library-item-title",
                   else: "library-field-#{field["key"]}"
               }
               label={field["label"]}
-              name={if field["builtin"], do: "item[title]", else: "item[fields][#{field["key"]}]"}
+              name={
+                if field["key"] == "title",
+                  do: "item[title]",
+                  else: "item[fields][#{field["key"]}]"
+              }
               required={field["required"] == true}
               type={if field["type"] == "multiline_text", do: "textarea", else: field["type"]}
               value={value}
