@@ -51,26 +51,15 @@ export const Library = {
     const key = form?.dataset.pasteField
     if (!key || source.name !== fieldName(key)) return
 
-    const destination = form.elements.namedItem(fieldName(form.dataset.pasteDestination))
-    if (!destination) return
+    if (source.readOnly) return
 
-    const request = Symbol()
-    this.pasteRequest = request
-    const previousValue = destination.value
-
-    // Read the field after the browser has inserted the clipboard text.
+    // Let the browser insert the URL and send the form change before running the automation.
     setTimeout(() => {
-      if (!form.isConnected || this.pasteRequest !== request) return
-      const value = source.value
+      if (!form.isConnected) return
       this.pushEvent("library:paste", {
         type_id: form.dataset.typeId,
         field: key,
-        url: value.trim(),
-      }, ({ timestamp }) => {
-        if (!timestamp || this.pasteRequest !== request || !form.isConnected) return
-        if (source.value !== value || destination.value !== previousValue) return
-
-        destination.value = new Date(timestamp).toLocaleString()
+        url: source.value.trim(),
       })
     }, 0)
   },

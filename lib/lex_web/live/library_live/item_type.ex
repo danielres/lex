@@ -6,6 +6,10 @@ defmodule LexWeb.LibraryLive.ItemType do
       {"key": "url", "label": "URL", "type": "url", "required": true},
       {"key": "description", "label": "Description", "type": "textarea"}
     ],
+    "steps": [
+      [{"field": "url"}, {"field": "description", "readonly": true}],
+      [{"field": "title"}, {"field": "description"}, {"field": "url", "readonly": true}]
+    ],
     "automation": {"on_paste": "url", "action": "current_datetime", "write_to": "description"}
   }
   """
@@ -20,17 +24,6 @@ defmodule LexWeb.LibraryLive.ItemType do
   }
   """
 
-  @recipe ~S"""
-  {
-    "name": "Recipe",
-    "fields": [
-      {"key": "ingredients", "label": "Ingredients", "type": "textarea", "required": true},
-      {"key": "instructions", "label": "Instructions", "type": "textarea", "required": true},
-      {"key": "source", "label": "Source", "type": "url"}
-    ]
-  }
-  """
-
   def presets do
     for {id, json} <- [{"media", @media}, {"contact", @contact}] do
       {:ok, type} = parse(json, id)
@@ -38,7 +31,14 @@ defmodule LexWeb.LibraryLive.ItemType do
     end
   end
 
-  def example, do: @recipe
+  def blank_json, do: to_json(%{"name" => "", "fields" => []})
+
+  def to_json(type) do
+    type
+    |> Map.take(~w(name fields steps automation))
+    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+    |> Jason.encode!(pretty: true)
+  end
 
   def parse(json, id) do
     case Jason.decode(json) do
@@ -57,14 +57,13 @@ defmodule LexWeb.LibraryLive.ItemType do
   def restore_types(_types), do: []
 
   def restore_items(items, types) when is_list(items) do
-    type_by_id = Map.new(types, &{&1["id"], &1})
+    type_ids = MapSet.new(types, & &1["id"])
 
-    for %{"id" => id, "type_id" => type_id} = params <- items,
+    for %{"id" => id, "type_id" => type_id, "title" => title, "fields" => fields} = item <- items,
         Ecto.UUID.cast(id) == {:ok, id},
-        type = type_by_id[type_id],
-        {item, errors} = validate_item(type, params),
-        errors == %{},
-        do: Map.merge(item, %{"id" => id, "type_id" => type_id})
+        MapSet.member?(type_ids, type_id),
+        is_binary(title) and is_map(fields),
+        do: item
   end
 
   def restore_items(_items, _types), do: []
@@ -77,7 +76,13 @@ defmodule LexWeb.LibraryLive.ItemType do
          :ok <- validate_fields(fields),
          :ok <- validate_automation(definition["automation"], fields) do
       {:ok,
-       %{"id" => id, "name" => name, "fields" => fields, "automation" => definition["automation"]}}
+       %{
+         "id" => id,
+         "name" => name,
+         "fields" => fields,
+         "steps" => definition["steps"],
+         "automation" => definition["automation"]
+       }}
     else
       false -> {:error, "Enter a type name."}
       {:error, _message} = error -> error
@@ -122,6 +127,36 @@ defmodule LexWeb.LibraryLive.ItemType do
   end
 
   defp validate_automation(_automation, _fields), do: {:error, "Unknown automation rule."}
+
+  def form_steps(type) do
+    title = %{
+      "key" => "title",
+      "label" => "Title",
+      "type" => "text",
+      "required" => true,
+      "builtin" => true
+    }
+
+    fields = [title | type["fields"]]
+    fields_by_key = Map.new(Enum.reverse(fields), &{&1["key"], &1})
+
+    case type["steps"] do
+      [_ | _] = steps ->
+        steps = Enum.map(steps, &resolve_step(&1, fields_by_key))
+        if Enum.all?(steps, &(&1 != [])), do: steps, else: [fields]
+
+      _other ->
+        [fields]
+    end
+  end
+
+  defp resolve_step(step, fields) when is_list(step) do
+    for %{"field" => key} = entry <- step,
+        field = fields[key],
+        do: Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+  end
+
+  defp resolve_step(_step, _fields), do: []
 
   def validate_item(type, params) do
     fields = type["fields"]

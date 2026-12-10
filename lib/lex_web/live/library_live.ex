@@ -23,9 +23,10 @@ defmodule LexWeb.LibraryLive do
         selected_type: nil,
         selected_item: nil,
         item_values: %{},
+        item_step: 0,
+        timezone: (get_connect_params(socket) || %{})["tz"] || "Etc/UTC",
         item_errors: %{},
-        type_json: nil,
-        type_error: nil,
+        type_form: nil,
         storage_error?: false
       )
       |> stream(:items, [], dom_id: &"library-item-#{&1["id"]}")
@@ -72,7 +73,13 @@ defmodule LexWeb.LibraryLive do
     [type | _] = types(socket.assigns)
 
     {:noreply,
-     assign(socket, mode: :add_item, selected_type: type, item_values: %{}, item_errors: %{})}
+     assign(socket,
+       mode: :add_item,
+       selected_type: type,
+       item_values: %{},
+       item_errors: %{},
+       item_step: 0
+     )}
   end
 
   def handle_event(
@@ -81,52 +88,91 @@ defmodule LexWeb.LibraryLive do
         %{assigns: %{mode: :add_item}} = socket
       ) do
     case find_type(types(socket.assigns), id) do
-      nil -> {:noreply, socket}
-      type -> {:noreply, assign(socket, selected_type: type, item_values: %{}, item_errors: %{})}
+      nil ->
+        {:noreply, socket}
+
+      type ->
+        {:noreply,
+         assign(socket, selected_type: type, item_values: %{}, item_errors: %{}, item_step: 0)}
     end
   end
 
-  def handle_event("save-item", %{"item" => params}, %{assigns: %{mode: :add_item}} = socket) do
-    type = socket.assigns.selected_type
-    {values, errors} = ItemType.validate_item(type, params)
+  def handle_event("item-change", %{"item" => params}, %{assigns: %{mode: :add_item}} = socket) do
+    {:noreply, merge_item_values(socket, params)}
+  end
 
-    if errors == %{} do
-      item = Map.merge(values, %{"id" => Ecto.UUID.generate(), "type_id" => type["id"]})
+  def handle_event("item-back", _params, %{assigns: %{mode: :add_item, item_step: step}} = socket)
+      when step > 0 do
+    {:noreply, assign(socket, item_step: step - 1, item_errors: %{})}
+  end
 
-      {:noreply,
-       socket
-       |> assign(items: [item | socket.assigns.items], mode: :list)
-       |> stream_insert(:items, item, at: 0)
-       |> push_event("library:store", %{collection: "items", id: item["id"], entry: item})}
+  def handle_event("save-item", params, %{assigns: %{mode: :add_item}} = socket) do
+    socket = merge_item_values(socket, Map.get(params, "item", %{}))
+    %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
+    {values, errors} = ItemType.validate_item(type, draft)
+    steps = ItemType.form_steps(type)
+
+    if step + 1 < length(steps) do
+      errors = Map.take(errors, steps |> Enum.at(step) |> Enum.map(&item_error_key/1))
+
+      if errors == %{},
+        do: {:noreply, assign(socket, item_step: step + 1, item_errors: %{})},
+        else: {:noreply, assign(socket, item_errors: errors)}
     else
-      {:noreply, assign(socket, item_values: values, item_errors: errors)}
+      save_item(socket, type, values, errors)
     end
   end
 
-  def handle_event("add-type", _params, %{assigns: %{ready?: true}} = socket) do
+  def handle_event("manage-types", _params, %{assigns: %{ready?: true}} = socket) do
+    if Scope.space_owner?(socket.assigns.scope),
+      do: {:noreply, assign(socket, mode: :types, type_form: nil)},
+      else: {:noreply, socket}
+  end
+
+  def handle_event("add-type", _params, %{assigns: %{mode: :types}} = socket) do
     if Scope.space_owner?(socket.assigns.scope) do
-      {:noreply, assign(socket, mode: :add_type, type_json: ItemType.example(), type_error: nil)}
+      {:noreply, open_type_form(socket, nil, ItemType.blank_json())}
     else
       {:noreply, socket}
+    end
+  end
+
+  def handle_event("edit-type", %{"id" => id}, %{assigns: %{mode: :types}} = socket) do
+    with true <- Scope.space_owner?(socket.assigns.scope),
+         %{} = type <- find_type(socket.assigns.custom_types, id) do
+      {:noreply, open_type_form(socket, id, ItemType.to_json(type))}
+    else
+      _other -> {:noreply, socket}
+    end
+  end
+
+  def handle_event(
+        "type-source",
+        %{"type" => %{"source" => source}},
+        %{assigns: %{mode: :type_form, type_form: %{id: nil} = form}} = socket
+      ) do
+    case type_source_json(types(socket.assigns), source) do
+      nil ->
+        {:noreply, socket}
+
+      json ->
+        {:noreply, assign(socket, type_form: %{form | source: source, json: json, error: nil})}
     end
   end
 
   def handle_event(
         "save-type",
         %{"type" => %{"json" => json}},
-        %{assigns: %{mode: :add_type}} = socket
+        %{assigns: %{mode: :type_form, type_form: form}} = socket
       )
       when is_binary(json) do
     if Scope.space_owner?(socket.assigns.scope) do
-      case ItemType.parse(json, Ecto.UUID.generate()) do
+      case ItemType.parse(json, form.id || Ecto.UUID.generate()) do
         {:ok, type} ->
-          {:noreply,
-           socket
-           |> assign(custom_types: socket.assigns.custom_types ++ [type], mode: :list)
-           |> push_event("library:store", %{collection: "types", id: type["id"], entry: type})}
+          {:noreply, save_type(socket, type, form.id)}
 
         {:error, message} ->
-          {:noreply, assign(socket, type_json: json, type_error: message)}
+          {:noreply, assign(socket, type_form: %{form | json: json, error: message})}
       end
     else
       {:noreply, socket}
@@ -135,17 +181,112 @@ defmodule LexWeb.LibraryLive do
 
   def handle_event("library:paste", %{"type_id" => id, "field" => field, "url" => url}, socket) do
     with :add_item <- socket.assigns.mode,
-         %{"id" => ^id, "automation" => %{"on_paste" => ^field, "action" => action}} <-
+         %{
+           "id" => ^id,
+           "automation" => %{"on_paste" => ^field, "action" => action, "write_to" => destination}
+         } <-
            socket.assigns.selected_type,
-         true <- is_binary(url) and ItemType.valid_url?(url),
+         raw_url when is_binary(raw_url) <- socket.assigns.item_values["fields"][field],
+         ^url <- String.trim(raw_url),
+         true <- ItemType.valid_url?(url),
          {:ok, timestamp} <- Automations.run(action) do
-      {:reply, %{timestamp: timestamp}, socket}
+      fields = socket.assigns.item_values["fields"]
+      fields = Map.put(fields, destination, local_timestamp(timestamp, socket.assigns.timezone))
+
+      {:noreply,
+       assign(socket, item_values: Map.put(socket.assigns.item_values, "fields", fields))}
     else
-      _other -> {:reply, %{}, socket}
+      _other -> {:noreply, socket}
     end
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  defp merge_item_values(socket, params) do
+    %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
+
+    draft =
+      type
+      |> ItemType.form_steps()
+      |> Enum.at(step)
+      |> Enum.reduce(draft, fn
+        %{"readonly" => true}, values ->
+          values
+
+        %{"builtin" => true}, values ->
+          Map.merge(values, Map.take(params, ["title"]))
+
+        %{"key" => key}, values ->
+          fields = Map.merge(values["fields"] || %{}, Map.take(params["fields"] || %{}, [key]))
+          Map.put(values, "fields", fields)
+      end)
+
+    assign(socket, item_values: draft)
+  end
+
+  defp item_error_key(%{"builtin" => true}), do: :title
+  defp item_error_key(%{"key" => key}), do: key
+
+  defp save_item(socket, type, values, errors) when errors == %{} do
+    item = Map.merge(values, %{"id" => Ecto.UUID.generate(), "type_id" => type["id"]})
+
+    {:noreply,
+     socket
+     |> assign(items: [item | socket.assigns.items], mode: :list)
+     |> stream_insert(:items, item, at: 0)
+     |> push_event("library:store", %{collection: "items", id: item["id"], entry: item})}
+  end
+
+  defp save_item(socket, _type, values, errors) do
+    {:noreply, assign(socket, item_values: values, item_errors: errors)}
+  end
+
+  defp local_timestamp(timestamp, timezone) do
+    {:ok, timestamp, _offset} = DateTime.from_iso8601(timestamp)
+
+    local =
+      case DateTime.shift_zone(timestamp, timezone, Tzdata.TimeZoneDatabase) do
+        {:ok, local} -> local
+        {:error, _reason} -> timestamp
+      end
+
+    Calendar.strftime(local, "%Y-%m-%d %H:%M:%S")
+  end
+
+  defp open_type_form(socket, id, json) do
+    assign(socket, mode: :type_form, type_form: %{id: id, source: "", json: json, error: nil})
+  end
+
+  defp type_source_json(_types, ""), do: ItemType.blank_json()
+
+  defp type_source_json(types, id) do
+    case find_type(types, id) do
+      nil -> nil
+      type -> type |> Map.update!("name", &(&1 <> " copy")) |> ItemType.to_json()
+    end
+  end
+
+  defp save_type(socket, type, nil) do
+    types = socket.assigns.custom_types ++ [type]
+    store_type(socket, type, types)
+  end
+
+  defp save_type(socket, type, id) do
+    types =
+      Enum.map(socket.assigns.custom_types, fn existing ->
+        if existing["id"] == id, do: type, else: existing
+      end)
+
+    socket
+    |> stream(:items, socket.assigns.items, reset: true)
+    |> store_type(type, types)
+  end
+
+  defp store_type(socket, type, types) do
+    socket
+    |> assign(custom_types: types, mode: :types, type_form: nil)
+    |> push_event("library:store", %{collection: "types", id: type["id"], entry: type})
+  end
 
   defp types(assigns), do: assigns.presets ++ assigns.custom_types
   defp find_type(types, id), do: Enum.find(types, &(&1["id"] == id))

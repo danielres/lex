@@ -3,21 +3,28 @@
     <Layouts.page_head>
       <:title>Library</:title>
       <:actions>
-        <%= if @mode == :list do %>
-          <button
-            :if={Scope.space_owner?(@scope)}
-            class="btn btn-ghost btn-sm"
-            disabled={!@ready?}
-            phx-click="add-type"
-            type="button"
-          >
-            Add type
-          </button>
-          <button class="btn btn-sm" disabled={!@ready?} phx-click="add-item" type="button">
-            Add item
-          </button>
-        <% else %>
-          <button class="btn btn-ghost btn-sm" phx-click="back" type="button">Back to Library</button>
+        <%= case @mode do %>
+          <% :list -> %>
+            <button
+              :if={Scope.space_owner?(@scope)}
+              class="btn btn-ghost btn-sm"
+              disabled={!@ready?}
+              phx-click="manage-types"
+              type="button"
+            >
+              Types
+            </button>
+            <button class="btn btn-sm" disabled={!@ready?} phx-click="add-item" type="button">
+              Add item
+            </button>
+          <% :type_form -> %>
+            <button class="btn btn-ghost btn-sm" phx-click="manage-types" type="button">
+              Back to Types
+            </button>
+          <% _other -> %>
+            <button class="btn btn-ghost btn-sm" phx-click="back" type="button">
+              Back to Library
+            </button>
         <% end %>
       </:actions>
     </Layouts.page_head>
@@ -58,7 +65,10 @@
       </header>
 
       <dl class="space-y-3">
-        <div :for={field <- type["fields"]} :if={@selected_item["fields"][field["key"]] != ""}>
+        <div
+          :for={field <- type["fields"]}
+          :if={@selected_item["fields"][field["key"]] not in [nil, ""]}
+        >
           <dt class="text-sm font-medium">{field["label"]}</dt>
           <dd class="break-words whitespace-pre-wrap">
             {@selected_item["fields"][field["key"]]}
@@ -91,47 +101,106 @@
         />
       </.form>
 
+      <% steps = ItemType.form_steps(@selected_type) %>
+      <% next? = @item_step + 1 < length(steps) %>
       <.form
-        id={"library-item-form-#{@selected_type["id"]}"}
+        id={"library-item-form-#{@selected_type["id"]}-#{@item_step}"}
         for={%{}}
         as={:item}
         class="space-y-3"
         data-type-id={@selected_type["id"]}
         data-paste-field={@selected_type["automation"]["on_paste"]}
-        data-paste-destination={@selected_type["automation"]["write_to"]}
+        phx-change="item-change"
         phx-submit="save-item"
       >
-        <.input
-          errors={List.wrap(@item_errors[:title])}
-          id="library-item-title"
-          label="Title"
-          name="item[title]"
-          required
-          type="text"
-          value={@item_values["title"]}
-        />
+        <%= for field <- Enum.at(steps, @item_step) do %>
+          <% value =
+            if field["builtin"],
+              do: @item_values["title"],
+              else: @item_values["fields"][field["key"]] %>
+          <%= if field["readonly"] == true do %>
+            <dl class="fieldset">
+              <dt class="label mb-1">{field["label"]}</dt>
+              <dd class="text-sm break-words whitespace-pre-wrap">
+                {if value in [nil, ""], do: "—", else: value}
+              </dd>
+            </dl>
+          <% else %>
+            <.input
+              errors={List.wrap(@item_errors[item_error_key(field)])}
+              id={
+                if field["builtin"],
+                  do: "library-item-title",
+                  else: "library-field-#{field["key"]}"
+              }
+              label={field["label"]}
+              name={if field["builtin"], do: "item[title]", else: "item[fields][#{field["key"]}]"}
+              required={field["required"] == true}
+              type={field["type"]}
+              value={value}
+            />
+          <% end %>
+        <% end %>
 
-        <.input
-          :for={field <- @selected_type["fields"]}
-          errors={List.wrap(@item_errors[field["key"]])}
-          id={"library-field-#{field["key"]}"}
-          label={field["label"]}
-          name={"item[fields][#{field["key"]}]"}
-          required={field["required"] == true}
-          type={field["type"]}
-          value={@item_values["fields"][field["key"]]}
-        />
-
-        <button class="btn btn-sm" type="submit">Save item</button>
+        <div class="flex gap-2">
+          <button
+            :if={@item_step > 0}
+            class="btn btn-ghost btn-sm"
+            phx-click="item-back"
+            type="button"
+          >
+            Back
+          </button>
+          <button class="btn btn-sm" type="submit">{if next?, do: "Next", else: "Save item"}</button>
+        </div>
       </.form>
     </section>
 
-    <section :if={@mode == :add_type} class="max-w-2xl space-y-3">
-      <h2 class="text-xl font-semibold">Add type</h2>
+    <section :if={@mode == :types} class="max-w-2xl space-y-3">
+      <div class="flex items-center justify-between gap-4">
+        <h2 class="text-xl font-semibold">Types</h2>
+        <button class="btn btn-sm" phx-click="add-type" type="button">Add type</button>
+      </div>
+
+      <ul class="divide-y divide-base-300">
+        <li :for={type <- @presets} class="flex items-center justify-between gap-4 py-2">
+          <span>{type["name"]}</span>
+          <span class="text-sm opacity-70">Preset</span>
+        </li>
+        <li :for={type <- @custom_types} class="flex items-center justify-between gap-4 py-2">
+          <span>{type["name"]}</span>
+          <button
+            aria-label={"Edit #{type["name"]}"}
+            class="btn btn-ghost btn-sm"
+            phx-click="edit-type"
+            phx-value-id={type["id"]}
+            type="button"
+          >
+            Edit
+          </button>
+        </li>
+      </ul>
+    </section>
+
+    <section :if={@mode == :type_form} class="max-w-2xl space-y-3">
+      <h2 class="text-xl font-semibold">{if @type_form.id, do: "Edit type", else: "Add type"}</h2>
+
+      <.form :if={!@type_form.id} for={%{}} as={:type} phx-change="type-source">
+        <.input
+          id="library-type-source"
+          label="Start from"
+          name="type[source]"
+          options={[
+            {"Scratch", ""} | Enum.map(@presets ++ @custom_types, &{&1["name"], &1["id"]})
+          ]}
+          type="select"
+          value={@type_form.source}
+        />
+      </.form>
 
       <.form for={%{}} as={:type} class="space-y-3" phx-submit="save-type">
         <.input
-          errors={List.wrap(@type_error)}
+          errors={List.wrap(@type_form.error)}
           id="library-type-json"
           label="Type definition (JSON)"
           name="type[json]"
@@ -139,7 +208,7 @@
           rows="12"
           spellcheck="false"
           type="textarea"
-          value={@type_json}
+          value={@type_form.json}
         />
         <button class="btn btn-sm" type="submit">Save type</button>
       </.form>
