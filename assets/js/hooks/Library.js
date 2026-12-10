@@ -1,5 +1,3 @@
-const fieldName = key => `item[fields][${key}]`
-
 export const Library = {
   mounted() {
     this.storageKey = `lex:library:${this.el.dataset.spaceId}`
@@ -48,10 +46,8 @@ export const Library = {
   fillOnPaste(event) {
     const source = event.target
     const form = source.form
-    const key = form?.dataset.pasteField
-    if (!key || source.name !== fieldName(key)) return
-
-    if (source.readOnly) return
+    const key = source.dataset?.pasteField
+    if (!form || !key || source.readOnly) return
 
     // Let the browser insert the URL and send the form change before running the automation.
     setTimeout(() => {

@@ -7,10 +7,13 @@ defmodule LexWeb.LibraryLive.ItemType do
       {"key": "description", "label": "Description", "type": "textarea"}
     ],
     "steps": [
-      [{"field": "url"}, {"field": "description", "readonly": true}],
+      [{"field": "url"}, {"field": "title", "readonly": true}, {"field": "description", "readonly": true}],
       [{"field": "title"}, {"field": "description"}, {"field": "url", "readonly": true}]
     ],
-    "automation": {"on_paste": "url", "action": "current_datetime", "write_to": "description"}
+    "automations": [
+      {"on_paste": "url", "action": "current_datetime", "map_outputs": {"timestamp": "description"}},
+      {"on_paste": "url", "action": "random_string", "map_outputs": {"value": "title"}}
+    ]
   }
   """
 
@@ -35,7 +38,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   def to_json(type) do
     type
-    |> Map.take(~w(name fields steps automation))
+    |> Map.take(~w(name fields steps automations))
     |> Map.reject(fn {_key, value} -> is_nil(value) end)
     |> Jason.encode!(pretty: true)
   end
@@ -72,16 +75,18 @@ defmodule LexWeb.LibraryLive.ItemType do
        when is_binary(name) and is_list(fields) do
     name = String.trim(name)
 
+    rules = Map.get(definition, "automations", [])
+
     with true <- name != "",
          :ok <- validate_fields(fields),
-         :ok <- validate_automation(definition["automation"], fields) do
+         {:ok, automations} <- validate_automations(rules, fields) do
       {:ok,
        %{
          "id" => id,
          "name" => name,
          "fields" => fields,
          "steps" => definition["steps"],
-         "automation" => definition["automation"]
+         "automations" => automations
        }}
     else
       false -> {:error, "Enter a type name."}
@@ -112,18 +117,44 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp valid_field?(_field), do: false
 
-  defp validate_automation(nil, _fields), do: :ok
+  defp validate_automations(rules, fields) when is_list(rules) do
+    rules
+    |> Enum.reduce_while({:ok, []}, fn rule, {:ok, valid} ->
+      case validate_automation(rule, fields) do
+        {:ok, rule} -> {:cont, {:ok, [rule | valid]}}
+        {:error, _message} = error -> {:halt, error}
+      end
+    end)
+    |> case do
+      {:ok, rules} -> {:ok, Enum.reverse(rules)}
+      {:error, _message} = error -> error
+    end
+  end
+
+  defp validate_automations(_rules, _fields), do: {:error, "Provide an array of automations."}
 
   defp validate_automation(
-         %{"on_paste" => source, "action" => "current_datetime", "write_to" => destination},
+         %{"on_paste" => source, "action" => action, "map_outputs" => outputs},
          fields
-       ) do
+       )
+       when action in ["current_datetime", "random_string"] and is_map(outputs) and
+              map_size(outputs) > 0 do
     source_field = Enum.find(fields, &(&1["key"] == source))
-    destination_field = Enum.find(fields, &(&1["key"] == destination))
+    field_keys = ["title" | Enum.map(fields, & &1["key"])]
 
-    if source_field["type"] == "url" and destination_field["type"] in ~w(text textarea),
-      do: :ok,
-      else: {:error, "The automation needs a URL field and a text destination."}
+    if source_field["type"] == "url" and Enum.all?(Map.values(outputs), &(&1 in field_keys)) do
+      {:ok, %{"on_paste" => source, "action" => action, "map_outputs" => outputs}}
+    else
+      {:error, "The automation needs a URL field and existing output fields."}
+    end
+  end
+
+  defp validate_automation(
+         %{"action" => "current_datetime", "write_to" => destination} = automation,
+         fields
+       )
+       when not is_map_key(automation, "map_outputs") do
+    validate_automation(Map.put(automation, "map_outputs", %{"timestamp" => destination}), fields)
   end
 
   defp validate_automation(_automation, _fields), do: {:error, "Unknown automation rule."}

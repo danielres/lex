@@ -181,20 +181,29 @@ defmodule LexWeb.LibraryLive do
 
   def handle_event("library:paste", %{"type_id" => id, "field" => field, "url" => url}, socket) do
     with :add_item <- socket.assigns.mode,
-         %{
-           "id" => ^id,
-           "automation" => %{"on_paste" => ^field, "action" => action, "write_to" => destination}
-         } <-
-           socket.assigns.selected_type,
+         %{"id" => ^id, "automations" => rules} <- socket.assigns.selected_type,
          raw_url when is_binary(raw_url) <- socket.assigns.item_values["fields"][field],
          ^url <- String.trim(raw_url),
-         true <- ItemType.valid_url?(url),
-         {:ok, timestamp} <- Automations.run(action) do
-      fields = socket.assigns.item_values["fields"]
-      fields = Map.put(fields, destination, local_timestamp(timestamp, socket.assigns.timezone))
+         true <- ItemType.valid_url?(url) do
+      draft =
+        rules
+        |> Enum.filter(&(&1["on_paste"] == field))
+        |> Enum.reduce(socket.assigns.item_values, fn rule, draft ->
+          case Automations.run(rule["action"], url) do
+            {:ok, outputs} ->
+              apply_automation_outputs(
+                draft,
+                outputs,
+                rule["map_outputs"],
+                socket.assigns.timezone
+              )
 
-      {:noreply,
-       assign(socket, item_values: Map.put(socket.assigns.item_values, "fields", fields))}
+            :error ->
+              draft
+          end
+        end)
+
+      {:noreply, assign(socket, item_values: draft)}
     else
       _other -> {:noreply, socket}
     end
@@ -241,9 +250,17 @@ defmodule LexWeb.LibraryLive do
     {:noreply, assign(socket, item_values: values, item_errors: errors)}
   end
 
-  defp local_timestamp(timestamp, timezone) do
-    {:ok, timestamp, _offset} = DateTime.from_iso8601(timestamp)
+  defp apply_automation_outputs(draft, outputs, mapping, timezone) do
+    Enum.reduce(mapping, draft, fn {output, field}, draft ->
+      case format_automation_value(outputs[output], timezone) do
+        nil -> draft
+        value when field == "title" -> Map.put(draft, "title", value)
+        value -> Map.update(draft, "fields", %{field => value}, &Map.put(&1, field, value))
+      end
+    end)
+  end
 
+  defp format_automation_value(%DateTime{} = timestamp, timezone) do
     local =
       case DateTime.shift_zone(timestamp, timezone, Tzdata.TimeZoneDatabase) do
         {:ok, local} -> local
@@ -252,6 +269,11 @@ defmodule LexWeb.LibraryLive do
 
     Calendar.strftime(local, "%Y-%m-%d %H:%M:%S")
   end
+
+  defp format_automation_value(value, _timezone) when is_binary(value) or is_number(value),
+    do: to_string(value)
+
+  defp format_automation_value(_value, _timezone), do: nil
 
   defp open_type_form(socket, id, json) do
     assign(socket, mode: :type_form, type_form: %{id: id, source: "", json: json, error: nil})

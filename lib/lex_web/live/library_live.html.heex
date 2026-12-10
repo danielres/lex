@@ -103,13 +103,13 @@
 
       <% steps = ItemType.form_steps(@selected_type) %>
       <% next? = @item_step + 1 < length(steps) %>
+      <% paste_fields = MapSet.new(@selected_type["automations"], & &1["on_paste"]) %>
       <.form
         id={"library-item-form-#{@selected_type["id"]}-#{@item_step}"}
         for={%{}}
         as={:item}
         class="space-y-3"
         data-type-id={@selected_type["id"]}
-        data-paste-field={@selected_type["automation"]["on_paste"]}
         phx-change="item-change"
         phx-submit="save-item"
       >
@@ -127,6 +127,10 @@
             </dl>
           <% else %>
             <.input
+              data-paste-field={
+                if !field["builtin"] and MapSet.member?(paste_fields, field["key"]),
+                  do: field["key"]
+              }
               errors={List.wrap(@item_errors[item_error_key(field)])}
               id={
                 if field["builtin"],
