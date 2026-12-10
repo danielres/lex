@@ -143,11 +143,11 @@ defmodule LexWeb.WikiLive do
 
       <LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
 
-      <div :if={@view == :list} class="">
+      <div :if={@view == :list}>
         <table class="table max-sm:table-sm">
           <thead>
             <tr>
-              <th aria-sort={aria_sort(@sort_by, @sort_direction, :name)} class="w-1/3">
+              <th aria-sort={aria_sort(@sort_by, @sort_direction, :name)} class="w-full">
                 <.sortable
                   field={:name}
                   sort_by={@sort_by}
@@ -156,15 +156,15 @@ defmodule LexWeb.WikiLive do
                   Page
                 </.sortable>
               </th>
-              <th aria-sort={aria_sort(@sort_by, @sort_direction, :inserted_at)} class="w-1/3">
-                <.sortable
-                  field={:inserted_at}
-                  sort_by={@sort_by}
-                  sort_direction={@sort_direction}
-                >
-                  Created
-                </.sortable>
-              </th>
+              <%!-- <th aria-sort={aria_sort(@sort_by, @sort_direction, :inserted_at)} class="w-1/3"> --%>
+              <%!--   <.sortable --%>
+              <%!--     field={:inserted_at} --%>
+              <%!--     sort_by={@sort_by} --%>
+              <%!--     sort_direction={@sort_direction} --%>
+              <%!--   > --%>
+              <%!--     Created --%>
+              <%!--   </.sortable> --%>
+              <%!-- </th> --%>
               <th aria-sort={aria_sort(@sort_by, @sort_direction, :last_updated_at)}>
                 <.sortable
                   field={:last_updated_at}
@@ -181,25 +181,27 @@ defmodule LexWeb.WikiLive do
             <tr :for={page <- @pages} id={"wiki-pages-entries-" <> page.id}>
               <td>
                 <.link
-                  class={[
-                    "font-semibold",
-                    "flex items-center gap-1",
-                    page.slug != "home" && "text-base-content/75",
-                    page.slug == "home" && "text-base-content",
-                    "hover:text-info",
-                    "transition"
-                  ]}
+                  class={
+                    [
+                      # "font-semibold",
+                      "flex items-center gap-2",
+                      page.slug != "home" && "text-base-content/75",
+                      page.slug == "home" && "text-base-content font-semibold",
+                      "clickable",
+                      "transition"
+                    ]
+                  }
                   data-testid="wiki-page-link"
                   navigate={Path.to(@scope, page)}
                 >
+                  <.icon :if={page.slug == "home"} name="hero-home-mini" class="opacity-50 size-4" />
                   {page.name}
-                  <.icon :if={page.slug == "home"} name="hero-home-mini" class="opacity-50" />
                 </.link>
               </td>
-              <td>
-                {Utils.Time.relative(page.inserted_at)}
-              </td>
-              <td>
+              <%!-- <td> --%>
+              <%!--   {Utils.Time.relative(page.inserted_at)} --%>
+              <%!-- </td> --%>
+              <td class="opacity-80 text-right text-xs">
                 {Utils.Time.relative(page.last_updated_at)}
               </td>
             </tr>
