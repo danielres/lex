@@ -357,6 +357,30 @@ defmodule LexWeb.LibraryLive do
     |> push_event("library:store", %{collection: "types", id: type["id"], entry: type})
   end
 
+  defp field_value(%{type: "url", value: value} = assigns) when is_binary(value) do
+    ~H"""
+    <%= if ItemType.valid_url?(@value) do %>
+      <a href={@value} class="clickable" target="_BLANK">
+        Open <.icon name="hero-arrow-top-right-on-square-mini" class="size-4" />
+      </a>
+    <% else %>
+      <span>{@value}</span>
+    <% end %>
+    """
+  end
+
+  defp field_value(%{type: "multiline_text"} = assigns) do
+    ~H"""
+    <span class="whitespace-pre-wrap">{@value}</span>
+    """
+  end
+
+  defp field_value(assigns) do
+    ~H"""
+    <span>{@value}</span>
+    """
+  end
+
   defp types(assigns), do: assigns.presets ++ assigns.custom_types
   defp find_type(types, id), do: Enum.find(types, &(&1["id"] == id))
 end

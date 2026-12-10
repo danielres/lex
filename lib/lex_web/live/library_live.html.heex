@@ -71,7 +71,7 @@
         >
           <dt class="small-caps">{field["label"]}</dt>
           <dd class="text-sm opacity-80 break-words">
-            {@selected_item["fields"][field["key"]]}
+            <.field_value type={field["type"]} value={@selected_item["fields"][field["key"]]} />
           </dd>
         </div>
       </dl>
