@@ -8,7 +8,9 @@ defmodule LexWeb.WikiLive do
   alias Lex.Wiki.PageDocument
   alias LexWeb.Router.Path
   alias LexWeb.UI
+  alias LexWeb.WikiLive.LinkGraph
 
+  delegate(:link_graph, LinkGraph)
   delegate(:ui, UI)
 
   @sort_fields %{
@@ -21,9 +23,9 @@ defmodule LexWeb.WikiLive do
   def mount(params, session, socket) do
     socket = socket |> delegate_mount(params, session)
 
-    if connected?(socket), do: Wiki.subscribe()
-
     scope = socket.assigns.scope
+
+    if connected?(socket), do: Wiki.subscribe()
 
     tz =
       case get_connect_params(socket) do
@@ -36,6 +38,7 @@ defmodule LexWeb.WikiLive do
     socket =
       socket
       |> assign(pages: pages)
+      |> assign(view: :list)
       |> assign(sort_by: :last_updated_at)
       |> assign(sort_direction: :desc)
       |> assign(tz: tz)
@@ -43,14 +46,25 @@ defmodule LexWeb.WikiLive do
     {:ok, socket}
   end
 
-  def handle_info(%Notification{resource: Page, action: %{name: action}}, socket)
+  @impl true
+  def handle_params(%{"view" => "graph"}, _uri, socket) do
+    {:noreply, socket |> assign(:view, :graph) |> LinkGraph.load()}
+  end
+
+  def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :view, :list)}
+
+  def handle_info(
+        %Notification{resource: Page, action: %{name: action}, data: %{space_id: space_id}} =
+          notification,
+        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
+      )
       when action in [:create, :rename, :destroy] do
     sort_by = socket.assigns.sort_by
     sort_direction = socket.assigns.sort_direction
     scope = socket.assigns.scope
     pages = scope |> list_pages(sort_by, sort_direction)
 
-    socket = socket |> assign(pages: pages)
+    socket = socket |> assign(pages: pages) |> LinkGraph.handle_notification(notification)
 
     {:noreply, socket}
   end
@@ -62,10 +76,11 @@ defmodule LexWeb.WikiLive do
     scope = socket.assigns.scope
     pages = scope |> list_pages(sort_by, sort_direction)
 
-    socket = socket |> assign(pages: pages)
-
-    {:noreply, socket}
+    {:noreply, assign(socket, pages: pages)}
   end
+
+  def handle_info(%Notification{} = notification, socket),
+    do: {:noreply, LinkGraph.handle_notification(socket, notification)}
 
   def handle_event("sort", %{"sort-by" => sort_by_param}, socket) do
     sort_by = Map.fetch!(@sort_fields, sort_by_param)
@@ -99,7 +114,7 @@ defmodule LexWeb.WikiLive do
           <:actions>
             <.link
               navigate={Path.wiki_home(@scope)}
-              class="btn btn-soft btn-sm px-2 rounded-box"
+              class="btn btn-soft btn-sm px-2 rounded"
             >
               <.icon name="hero-home-micro" />
               <span>Home</span>
@@ -109,7 +124,26 @@ defmodule LexWeb.WikiLive do
         </Layouts.page_head>
       </:page_head>
 
-      <div class="bg-card p-0 rounded-box">
+      <div class="mb-3 flex gap-1" role="group" aria-label="Wiki view">
+        <.link
+          patch={Path.wiki(@scope)}
+          class={["btn btn-sm", @view == :list && "bg-base-100"]}
+          aria-current={@view == :list && "page"}
+        >
+          List
+        </.link>
+        <.link
+          patch={~p"/#{@scope.space.slug}/wiki?view=graph"}
+          class={["btn btn-sm", @view == :graph && "bg-base-100"]}
+          aria-current={@view == :graph && "page"}
+        >
+          Graph
+        </.link>
+      </div>
+
+      <LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
+
+      <div :if={@view == :list} class="">
         <table class="table max-sm:table-sm">
           <thead>
             <tr>

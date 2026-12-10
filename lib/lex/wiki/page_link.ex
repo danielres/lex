@@ -1,6 +1,8 @@
 defmodule Lex.Wiki.PageLink do
   @moduledoc false
 
+  require Ash.Query
+
   alias Lex.Wiki.Page
 
   use Ash.Resource,
@@ -73,5 +75,12 @@ defmodule Lex.Wiki.PageLink do
     belongs_to :space, Lex.Accounts.Space, allow_nil?: false
     belongs_to :source_page, Page, allow_nil?: false, primary_key?: true
     belongs_to :target_page, Page, allow_nil?: false, primary_key?: true
+  end
+
+  def outgoing(scope) do
+    __MODULE__
+    |> Ash.Query.filter(is_nil(source_page.topic_id) and is_nil(source_page.membership_id))
+    |> Ash.Query.load([:source_page, target_page: [:topic, :membership]])
+    |> Ash.read(scope: scope)
   end
 end
