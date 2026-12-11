@@ -1,4 +1,4 @@
-defmodule LexWeb.LibraryLive.Items.FieldValue do
+defmodule LexWeb.LibraryLive.Items.Components.FieldValue do
   use LexWeb, :html
 
   alias LexWeb.LibraryLive.Types.Definition

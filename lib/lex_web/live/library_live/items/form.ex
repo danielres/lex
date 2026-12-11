@@ -1,17 +1,72 @@
 defmodule LexWeb.LibraryLive.Items.Form do
   use LexWeb, :live_view
+  use LiveDelegate, path: [:items, :form]
 
   alias Lex.Library.Automations
   alias Lex.Library.DataFetcher
-  alias LexWeb.LibraryLive.Items.FieldValue
+  alias LexWeb.LibraryLive.Items
+  alias LexWeb.LibraryLive.Items.Components.FieldValue
   alias LexWeb.LibraryLive.Items.Form.Automation
-  alias LexWeb.LibraryLive.Items.MediaEmbed
+  alias LexWeb.LibraryLive.Items.Components.MediaEmbed
+  alias LexWeb.LibraryLive.Types
   alias LexWeb.LibraryLive.Types.Definition
 
-  def mount(socket) do
+  def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
-    assign(socket, item_form: %{timezone: timezone, lookup: nil})
+    delegate_assign(socket, %{timezone: timezone, lookup: nil})
   end
+
+  @impl true
+  def handle_event("add", _params, %{assigns: %{ready?: true}} = socket) do
+    [type | _] = Types.all(socket.assigns.types)
+    {:noreply, socket |> Items.deselect() |> assign(:mode, :add_item) |> open(type, nil)}
+  end
+
+  def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
+    {:noreply, socket |> close() |> assign(:mode, :view)}
+  end
+
+  def handle_event(
+        "choose-type",
+        %{"item" => %{"type_id" => id}},
+        %{assigns: %{mode: :add_item}} = socket
+      ) do
+    case Types.fetch(socket.assigns.types, id) do
+      nil -> {:noreply, socket}
+      type -> {:noreply, open(socket, type, nil)}
+    end
+  end
+
+  def handle_event("change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add_item, :edit_item] do
+    {:noreply, change(socket, params)}
+  end
+
+  def handle_event("back", _params, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add_item, :edit_item] do
+    {:noreply, previous_step(socket)}
+  end
+
+  def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add_item, :edit_item] do
+    original = socket.assigns.items.selected
+
+    case submit(socket, Map.get(params, "item", %{}), original) do
+      {:continue, socket} -> {:noreply, socket}
+      {:ok, socket, type, values} -> {:noreply, socket |> close() |> Items.save(type, values)}
+    end
+  end
+
+  def handle_event(
+        "paste",
+        %{"type_id" => id, "field" => field, "url" => url},
+        %{assigns: %{mode: mode}} = socket
+      )
+      when mode in [:add_item, :edit_item] do
+    {:noreply, paste(socket, id, field, url)}
+  end
+
+  def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   def open(socket, type, original) do
     values = if original, do: Automation.restore_preview(original, type), else: %{}
@@ -27,8 +82,8 @@ defmodule LexWeb.LibraryLive.Items.Form do
     |> put_form(type: nil, values: %{}, errors: %{}, step: 0)
   end
 
-  def change(socket, params) do
-    %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.item_form
+  defp change(socket, params) do
+    %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.items.form
 
     values =
       type
@@ -63,23 +118,23 @@ defmodule LexWeb.LibraryLive.Items.Form do
     put_form(socket, values: Automation.clear_changed_preview(values))
   end
 
-  def previous_step(%{assigns: %{item_form: %{step: step}}} = socket) when step > 0 do
+  defp previous_step(%{assigns: %{items: %{form: %{step: step}}}} = socket) when step > 0 do
     put_form(socket, step: step - 1, errors: %{})
   end
 
-  def previous_step(socket), do: socket
+  defp previous_step(socket), do: socket
 
-  def submit(
-        %{assigns: %{item_form: %{lookup: %{status: :loading}}}} = socket,
-        _params,
-        _original
-      ) do
+  defp submit(
+         %{assigns: %{items: %{form: %{lookup: %{status: :loading}}}}} = socket,
+         _params,
+         _original
+       ) do
     {:continue, socket}
   end
 
-  def submit(socket, params, original) do
+  defp submit(socket, params, original) do
     socket = change(socket, params)
-    %{type: type, step: step, values: draft} = socket.assigns.item_form
+    %{type: type, step: step, values: draft} = socket.assigns.items.form
     {values, errors} = Definition.validate_item(type, draft)
     steps = Definition.form_steps(type, item_layout(socket.assigns.mode), draft["provider"])
 
@@ -101,8 +156,8 @@ defmodule LexWeb.LibraryLive.Items.Form do
     end
   end
 
-  def paste(socket, id, field, url) do
-    form = socket.assigns.item_form
+  defp paste(socket, id, field, url) do
+    form = socket.assigns.items.form
 
     with %{"id" => ^id, "automations" => rules} <- form.type,
          raw_url when is_binary(raw_url) <- form.values["fields"][field],
@@ -117,7 +172,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
   end
 
   def finish_lookup(
-        %{assigns: %{item_form: %{lookup: %{status: :loading} = lookup} = form}} = socket,
+        %{assigns: %{items: %{form: %{lookup: %{status: :loading} = lookup} = form}}} = socket,
         result
       ) do
     case result do
@@ -139,6 +194,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
   attr :mode, :atom, required: true
   attr :types, :list, required: true
 
+  @impl true
   def render(assigns) do
     ~H"""
     <section class={@class}>
@@ -146,7 +202,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
         {if @mode == :edit_item, do: "Edit item", else: "Add item"}
       </h2>
 
-      <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change="items:choose-type">
+      <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change={delegate_event("choose-type")}>
         <.input
           id="library-item-type"
           label="Type"
@@ -167,8 +223,8 @@ defmodule LexWeb.LibraryLive.Items.Form do
         as={:item}
         class="space-y-3"
         data-type-id={@form.type["id"]}
-        phx-change="items:item-change"
-        phx-submit="items:save-item"
+        phx-change={delegate_event("change")}
+        phx-submit={delegate_event("save")}
         class="[&_textarea]:min-h-68 space-y-4"
       >
         <%= for field <- step_fields do %>
@@ -229,7 +285,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
           <button
             :if={@form.step > 0}
             class="btn btn-ghost btn-sm"
-            phx-click="items:item-back"
+            phx-click={delegate_event("back")}
             type="button"
           >
             Back
@@ -254,7 +310,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
       |> put_form(lookup: %{field: field, url: url, status: :loading})
       |> start_async(:youtube_lookup, fn -> Automations.run(action, url) end)
     else
-      form = socket.assigns.item_form
+      form = socket.assigns.items.form
 
       case Automations.run(action, url) do
         {:ok, %{provider: provider, values: values}} ->
@@ -276,7 +332,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
 
   defp clear_lookup(socket) do
     socket =
-      case socket.assigns.item_form.lookup do
+      case socket.assigns.items.form.lookup do
         %{status: :loading} -> cancel_async(socket, :youtube_lookup)
         _other -> socket
       end
@@ -284,7 +340,9 @@ defmodule LexWeb.LibraryLive.Items.Form do
     put_form(socket, lookup: nil)
   end
 
-  defp put_form(socket, updates), do: update(socket, :item_form, &Enum.into(updates, &1))
+  defp put_form(socket, updates) do
+    delegate_assign(socket, Enum.into(updates, socket.assigns.items.form))
+  end
 
   defp item_layout(:add_item), do: "create"
   defp item_layout(:edit_item), do: "update"

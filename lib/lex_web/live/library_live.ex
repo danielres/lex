@@ -5,6 +5,8 @@ defmodule LexWeb.LibraryLive do
   alias Lex.Scope
   alias LexWeb.LibraryLive.Items
   alias LexWeb.LibraryLive.Items.Form
+  alias LexWeb.LibraryLive.Items.Index
+  alias LexWeb.LibraryLive.Items.Show
   alias LexWeb.LibraryLive.Types
   alias LexWeb.UI
 
@@ -39,7 +41,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   def handle_event("back", _params, socket) do
-    {:noreply, socket |> Items.close() |> assign(mode: :list)}
+    {:noreply, socket |> Form.close() |> Items.deselect() |> assign(mode: :list)}
   end
 
   @impl true
@@ -67,25 +69,25 @@ defmodule LexWeb.LibraryLive do
           Browser storage is unavailable. Changes may be lost when you leave this page.
         </p>
 
-        <Items.index
+        <Index.render
           class={@mode != :list && "hidden"}
           ready?={@ready?}
-          items={@items}
+          empty?={@items.records == []}
           item_stream={@streams.items}
           types={@types}
         />
 
-        <Items.show
+        <Show.render
           :if={@mode == :view}
           class="max-w-xl"
-          items={@items}
+          item={@items.selected}
           types={@types}
         />
 
         <Form.render
           :if={@mode in [:add_item, :edit_item]}
           class="max-w-xl space-y-3"
-          form={@item_form}
+          form={@items.form}
           mode={@mode}
           types={Types.all(@types)}
         />
@@ -117,7 +119,7 @@ defmodule LexWeb.LibraryLive do
     <button
       class="btn btn-sm"
       disabled={!@ready?}
-      phx-click="items:add-item"
+      phx-click="items:form:add"
       type="button"
     >
       Add item
@@ -137,6 +139,6 @@ defmodule LexWeb.LibraryLive do
   defp back_action(mode) when mode in [:type_form, :type_view],
     do: {"Back to Types", "types:manage"}
 
-  defp back_action(:edit_item), do: {"Cancel", "items:cancel-edit-item"}
+  defp back_action(:edit_item), do: {"Cancel", "items:form:cancel"}
   defp back_action(_mode), do: {"Back to Library", "back"}
 end
