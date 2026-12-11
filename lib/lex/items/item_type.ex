@@ -7,7 +7,7 @@ defmodule Lex.Items.ItemType do
     notifiers: [Ash.Notifier.PubSub]
 
   alias Lex.Accounts.Membership.Checks.{ActiveMember, ActorOwnsSpace}
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
 
   postgres do
     table "item_types"
@@ -19,15 +19,15 @@ defmodule Lex.Items.ItemType do
 
     create :create do
       primary? true
-      accept [:definition]
-      change &validate_definition/2
+      accept [:schema]
+      change &validate_schema/2
     end
 
     update :update do
       primary? true
       require_atomic? false
-      accept [:definition]
-      change &validate_definition/2
+      accept [:schema]
+      change &validate_schema/2
     end
   end
 
@@ -55,7 +55,7 @@ defmodule Lex.Items.ItemType do
 
   attributes do
     uuid_v7_primary_key :id
-    attribute :definition, :map, allow_nil?: false
+    attribute :schema, :map, allow_nil?: false
     timestamps()
   end
 
@@ -63,15 +63,15 @@ defmodule Lex.Items.ItemType do
     belongs_to :space, Lex.Accounts.Space, allow_nil?: false
   end
 
-  def to_definition(type), do: Map.put(type.definition, "id", type.id)
+  def to_schema(type), do: Map.put(type.schema, "id", type.id)
 
-  defp validate_definition(changeset, _context) do
-    case Definition.validate(Ash.Changeset.get_attribute(changeset, :definition), nil) do
-      {:ok, definition} ->
-        Ash.Changeset.change_attribute(changeset, :definition, Definition.payload(definition))
+  defp validate_schema(changeset, _context) do
+    case Schema.validate(Ash.Changeset.get_attribute(changeset, :schema), nil) do
+      {:ok, schema} ->
+        Ash.Changeset.change_attribute(changeset, :schema, Schema.payload(schema))
 
       {:error, message} ->
-        Ash.Changeset.add_error(changeset, field: :definition, message: message)
+        Ash.Changeset.add_error(changeset, field: :schema, message: message)
     end
   end
 end

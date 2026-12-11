@@ -10,7 +10,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias LexWeb.ItemsLive.Items.Form
   alias LexWeb.ItemsLive.Types
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
 
   @impl true
   def handle_event("edit", _params, %{assigns: %{mode: :view, items: %{selected: item}}} = socket) do
@@ -44,11 +44,11 @@ defmodule LexWeb.ItemsLive.Items.Show do
       <Label.type_name name={type["name"]} class="block" />
 
       <div class="space-y-3">
-        <%= for field <- Definition.presentation_fields(type, "view", @item["provider"]) do %>
+        <%= for field <- Schema.presentation_fields(type, "view", @item["provider"]) do %>
           <%= if key = field["embed"]["from"] do %>
-            <MediaEmbed.render url={Definition.item_value(@item, key)} />
+            <MediaEmbed.render url={Schema.item_value(@item, key)} />
           <% else %>
-            <% value = Definition.item_value(@item, field["key"]) %>
+            <% value = Schema.item_value(@item, field["key"]) %>
             <%= if field["key"] == "title" do %>
               <p
                 :if={!is_nil(field["label_override"])}

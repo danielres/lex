@@ -1,14 +1,14 @@
 defmodule LexWeb.ItemsLive.Items.Components.FieldValue do
   use LexWeb, :html
 
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
 
   attr :type, :string, required: true
   attr :value, :any, required: true
 
   def render(%{type: "image", value: value} = assigns) when is_binary(value) do
     ~H"""
-    <%= if String.starts_with?(@value, "https://") and Definition.valid_url?(@value) do %>
+    <%= if String.starts_with?(@value, "https://") and Schema.valid_url?(@value) do %>
       <img
         src={@value}
         alt="Video thumbnail"
@@ -24,7 +24,7 @@ defmodule LexWeb.ItemsLive.Items.Components.FieldValue do
 
   def render(%{type: "url", value: value} = assigns) when is_binary(value) do
     ~H"""
-    <%= if Definition.valid_url?(@value) do %>
+    <%= if Schema.valid_url?(@value) do %>
       <a href={@value} class="clickable" target="_BLANK">
         Open <.icon name="hero-arrow-top-right-on-square-mini" class="size-4" />
       </a>

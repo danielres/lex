@@ -2,7 +2,7 @@ defmodule Lex.Items.Item.Changes.SetValues do
   use Ash.Resource.Change
 
   alias Lex.Items
-  alias Lex.Items.{DataFetcher, Definition}
+  alias Lex.Items.{DataFetcher, Schema}
 
   @impl true
   def change(changeset, _options, %{actor: actor}) do
@@ -11,7 +11,7 @@ defmodule Lex.Items.Item.Changes.SetValues do
       item_type_id = Ash.Changeset.get_attribute(changeset, :item_type_id)
 
       with {:ok, type_ref} <- type_reference(preset_key, item_type_id),
-           {:ok, %{} = type} <- Items.definition(type_ref, actor: actor, tenant: changeset.tenant) do
+           {:ok, %{} = type} <- Items.schema(type_ref, actor: actor, tenant: changeset.tenant) do
         title = Ash.Changeset.get_attribute(changeset, :title)
         previous_fields = if changeset.action_type == :update, do: changeset.data.fields
 
@@ -44,13 +44,13 @@ defmodule Lex.Items.Item.Changes.SetValues do
   end
 
   defp prepare_values(type, title, patch, previous_fields) do
-    source = Definition.data_fetcher_source(type)
+    source = Schema.data_fetcher_source(type)
     retained_fields = clear_previous_outputs(previous_fields || %{}, patch, source)
     fields = Map.merge(retained_fields, patch)
     provider = provider(fields[source])
 
     {values, errors} =
-      Definition.validate_item(type, %{
+      Schema.validate_item(type, %{
         "title" => title,
         "fields" => fields,
         "provider" => provider
@@ -109,7 +109,7 @@ defmodule Lex.Items.Item.Changes.SetValues do
 
   defp provider(url) when is_binary(url) do
     url = String.trim(url)
-    if Definition.valid_url?(url), do: DataFetcher.provider(url)
+    if Schema.valid_url?(url), do: DataFetcher.provider(url)
   end
 
   defp provider(_url), do: nil

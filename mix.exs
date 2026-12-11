@@ -41,6 +41,7 @@ defmodule Lex.MixProject do
   # Type `mix help deps` for examples and options.
   defp deps do
     [
+      {:jsv, "~> 0.28.3"},
       {:ash_paper_trail, "~> 0.8.1"},
       {:mix_test_interactive, "~> 6.0", only: :dev, runtime: false},
       {:ash_authentication_dev_users, path: "packages/ash_authentication_dev_users"},
@@ -93,7 +94,6 @@ defmodule Lex.MixProject do
       {:telemetry_poller, "~> 1.0"},
       {:gettext, "~> 1.0"},
       {:jason, "~> 1.2"},
-      {:jsv, "~> 0.28.3"},
       {:dns_cluster, "~> 0.2.0"},
       {:bandit, "~> 1.5"}
     ]

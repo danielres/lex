@@ -1,4 +1,4 @@
-defmodule Lex.Items.Definition do
+defmodule Lex.Items.Schema do
   alias Lex.Items.DataFetcher
 
   @layouts ~w(create update preview view)
@@ -6,7 +6,7 @@ defmodule Lex.Items.Definition do
 
   def blank_json, do: to_json(%{"name" => "", "fields" => [@title_field]})
 
-  @external_resource Path.join(__DIR__, "definition.schema.json")
+  @external_resource Path.join(__DIR__, "schema.schema.json")
   @schema @external_resource |> File.read!() |> Jason.decode!()
 
   def to_json(type), do: Jason.encode!(payload(type), pretty: true)
@@ -19,37 +19,37 @@ defmodule Lex.Items.Definition do
 
   def decode(json) when is_binary(json) and byte_size(json) <= 65_536 do
     case Jason.decode(json) do
-      {:ok, definition} -> {:ok, definition}
+      {:ok, schema} -> {:ok, schema}
       {:error, _error} -> {:error, "Enter valid JSON."}
     end
   end
 
-  def decode(_json), do: {:error, "A definition must be at most 64 KiB."}
+  def decode(_json), do: {:error, "A schema must be at most 64 KiB."}
 
   def parse(json, id) do
-    with {:ok, definition} <- decode(json), do: validate(definition, id)
+    with {:ok, schema} <- decode(json), do: validate(schema, id)
   end
 
-  def validate(definition, id) do
-    case Jason.encode(definition) do
-      {:ok, json} when byte_size(json) <= 65_536 -> validate_schema(definition, id)
-      {:ok, _json} -> {:error, "A definition must be at most 64 KiB."}
+  def validate(schema, id) do
+    case Jason.encode(schema) do
+      {:ok, json} when byte_size(json) <= 65_536 -> validate_json_schema(schema, id)
+      {:ok, _json} -> {:error, "A schema must be at most 64 KiB."}
       {:error, _error} -> {:error, "Enter valid JSON."}
     end
   end
 
-  defp validate_schema(definition, id) do
-    case JSV.validate(definition, JSV.build!(@schema)) do
-      {:ok, _value} -> validate_definition(definition, id)
+  defp validate_json_schema(schema, id) do
+    case JSV.validate(schema, JSV.build!(@schema)) do
+      {:ok, _value} -> validate_schema(schema, id)
       {:error, error} -> {:error, Exception.message(error)}
     end
   end
 
-  defp validate_definition(%{"name" => name, "fields" => fields} = definition, id)
+  defp validate_schema(%{"name" => name, "fields" => fields} = schema, id)
        when is_binary(name) and is_list(fields) do
     name = String.trim(name)
-    layouts = Map.take(definition, @layouts)
-    rules = Map.get(definition, "automations", [])
+    layouts = Map.take(schema, @layouts)
+    rules = Map.get(schema, "automations", [])
 
     with true <- name != "",
          :ok <- validate_fields(fields),
@@ -71,7 +71,7 @@ defmodule Lex.Items.Definition do
     end
   end
 
-  defp validate_definition(_definition, _id), do: {:error, "Provide a name and a list of fields."}
+  defp validate_schema(_schema, _id), do: {:error, "Provide a name and a list of fields."}
 
   defp validate_fields(fields) do
     if Enum.all?(fields, &valid_field?/1) do

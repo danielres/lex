@@ -1,5 +1,5 @@
 defmodule Lex.Items.Presets do
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
 
   @media ~S"""
   {
@@ -116,7 +116,7 @@ defmodule Lex.Items.Presets do
   """
 
   @presets (for {id, json} <- [{"media", @media}, {"video", @video}, {"contact", @contact}] do
-              {:ok, type} = Definition.parse(json, id)
+              {:ok, type} = Schema.parse(json, id)
               type
             end)
 

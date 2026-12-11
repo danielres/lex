@@ -11,7 +11,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   alias LexWeb.ItemsLive.Items.Form.Automation
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias LexWeb.ItemsLive.Types
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -102,7 +102,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
     values =
       type
-      |> Definition.form_steps(item_layout(socket.assigns.mode), values["provider"])
+      |> Schema.form_steps(item_layout(socket.assigns.mode), values["provider"])
       |> Enum.at(step)
       |> Enum.reduce(values, fn
         %{"embed" => _key}, values ->
@@ -152,8 +152,8 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp submit(socket, params, original) do
     socket = change(socket, params)
     %{type: type, step: step, values: draft} = socket.assigns.items.form
-    {values, errors} = Definition.validate_item(type, draft)
-    steps = Definition.form_steps(type, item_layout(socket.assigns.mode), draft["provider"])
+    {values, errors} = Schema.validate_item(type, draft)
+    steps = Schema.form_steps(type, item_layout(socket.assigns.mode), draft["provider"])
 
     if step + 1 < length(steps) do
       errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
@@ -177,13 +177,13 @@ defmodule LexWeb.ItemsLive.Items.Form do
     form = socket.assigns.items.form
 
     steps =
-      Definition.form_steps(form.type, item_layout(socket.assigns.mode), form.values["provider"])
+      Schema.form_steps(form.type, item_layout(socket.assigns.mode), form.values["provider"])
 
     with %{"id" => ^id} <- form.type,
          true <- field in editable_field_keys(Enum.at(steps, form.step)),
          raw_url when is_binary(raw_url) <- form.values["fields"][field],
          ^url <- String.trim(raw_url),
-         true <- Definition.valid_url?(url) do
+         true <- Schema.valid_url?(url) do
       socket.assigns.scope
       |> Catalog.paste_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
@@ -234,7 +234,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         />
       </.form>
 
-      <% steps = Definition.form_steps(@form.type, item_layout(@mode), @form.values["provider"]) %>
+      <% steps = Schema.form_steps(@form.type, item_layout(@mode), @form.values["provider"]) %>
       <% step_fields = Enum.at(steps, @form.step) %>
       <% next? = @form.step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
@@ -249,9 +249,9 @@ defmodule LexWeb.ItemsLive.Items.Form do
       >
         <%= for field <- step_fields do %>
           <%= if key = field["embed"]["from"] do %>
-            <MediaEmbed.render url={Definition.item_value(@form.values, key)} />
+            <MediaEmbed.render url={Schema.item_value(@form.values, key)} />
           <% else %>
-            <% value = Definition.item_value(@form.values, field["key"]) %>
+            <% value = Schema.item_value(@form.values, field["key"]) %>
             <% readonly? = field["readonly"] == true %>
             <% hidden_label? = field["label_override"] == false %>
             <% id =

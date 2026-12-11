@@ -1,7 +1,7 @@
 defmodule LexWeb.ItemsLive.Items.Index do
   use LexWeb, :html
 
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
   alias LexWeb.ItemsLive.Items.Components.{FieldValue, Label}
   alias LexWeb.ItemsLive.Types
   alias LexWeb.Router.Path
@@ -31,13 +31,13 @@ defmodule LexWeb.ItemsLive.Items.Index do
   attr :type, :map, required: true
 
   defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
-    fields = Definition.presentation_fields(assigns.type, "preview", assigns.item["provider"])
+    fields = Schema.presentation_fields(assigns.type, "preview", assigns.item["provider"])
     assigns = assign(assigns, :fields, fields)
 
     ~H"""
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">
       <%= for field <- @fields do %>
-        <% value = Definition.item_value(@item, field["key"]) %>
+        <% value = Schema.item_value(@item, field["key"]) %>
         <div :if={value not in [nil, ""]} class="min-w-0 break-words">
           <span
             :if={!is_nil(field["label_override"])}

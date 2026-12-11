@@ -5,7 +5,7 @@ defmodule LexWeb.ItemsLive.Types do
   alias Lex.Items
   alias Lex.Items.ItemType
   alias Lex.Scope
-  alias Lex.Items.Definition
+  alias Lex.Items.Schema
   alias Lex.Items.Presets
 
   def on_mount(_params, _session, socket) do
@@ -15,7 +15,7 @@ defmodule LexWeb.ItemsLive.Types do
   def load(socket) do
     case Items.list_types(socket.assigns.scope) do
       {:ok, records} ->
-        delegate_assign(socket, :custom, Enum.map(records, &ItemType.to_definition/1))
+        delegate_assign(socket, :custom, Enum.map(records, &ItemType.to_schema/1))
 
       {:error, _error} ->
         put_flash(socket, :error, "Could not load item types.")
@@ -35,7 +35,7 @@ defmodule LexWeb.ItemsLive.Types do
 
   def handle_event("add-type", _params, %{assigns: %{mode: :types}} = socket) do
     if Scope.space_owner?(socket.assigns.scope) do
-      {:noreply, open_type_form(socket, nil, Definition.blank_json())}
+      {:noreply, open_type_form(socket, nil, Schema.blank_json())}
     else
       {:noreply, socket}
     end
@@ -53,7 +53,7 @@ defmodule LexWeb.ItemsLive.Types do
   def handle_event("edit-type", %{"id" => id}, %{assigns: %{mode: :types}} = socket) do
     with true <- Scope.space_owner?(socket.assigns.scope),
          %{} = type <- Enum.find(socket.assigns.types.custom, &(&1["id"] == id)) do
-      {:noreply, open_type_form(socket, id, Definition.to_json(type))}
+      {:noreply, open_type_form(socket, id, Schema.to_json(type))}
     else
       _other -> {:noreply, socket}
     end
@@ -81,8 +81,8 @@ defmodule LexWeb.ItemsLive.Types do
       )
       when is_binary(json) do
     if Scope.space_owner?(socket.assigns.scope) do
-      with {:ok, definition} <- Definition.decode(json),
-           {:ok, _type} <- save_type(socket.assigns.scope, form.id, definition) do
+      with {:ok, schema} <- Schema.decode(json),
+           {:ok, _type} <- save_type(socket.assigns.scope, form.id, schema) do
         {:noreply, socket |> load() |> assign(:mode, :types) |> delegate_assign(:form, nil)}
       else
         {:error, error} ->
@@ -154,7 +154,7 @@ defmodule LexWeb.ItemsLive.Types do
     ~H"""
     <section class={@class}>
       <h2 class="text-xl font-semibold">{@types.selected["name"]}</h2>
-      <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Definition.to_json(@types.selected)}</code></pre>
+      <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Schema.to_json(@types.selected)}</code></pre>
     </section>
     """
   end
@@ -184,7 +184,7 @@ defmodule LexWeb.ItemsLive.Types do
         <.input
           errors={List.wrap(@types.form.error)}
           id="item-type-json"
-          label="Type definition (JSON)"
+          label="Type schema (JSON)"
           name="type[json]"
           required
           rows="12"
@@ -204,21 +204,21 @@ defmodule LexWeb.ItemsLive.Types do
     |> delegate_assign(:form, %{id: id, source: "", json: json, error: nil})
   end
 
-  defp type_source_json(_types, ""), do: Definition.blank_json()
+  defp type_source_json(_types, ""), do: Schema.blank_json()
 
   defp type_source_json(types, id) do
     case fetch(types, id) do
       nil -> nil
-      type -> type |> Map.update!("name", &(&1 <> " copy")) |> Definition.to_json()
+      type -> type |> Map.update!("name", &(&1 <> " copy")) |> Schema.to_json()
     end
   end
 
-  defp save_type(scope, nil, definition),
-    do: Ash.create(ItemType, %{definition: definition}, scope: scope)
+  defp save_type(scope, nil, schema),
+    do: Ash.create(ItemType, %{schema: schema}, scope: scope)
 
-  defp save_type(scope, id, definition) do
+  defp save_type(scope, id, schema) do
     case Items.get_type(id, scope: scope) do
-      {:ok, %ItemType{} = type} -> Ash.update(type, %{definition: definition}, scope: scope)
+      {:ok, %ItemType{} = type} -> Ash.update(type, %{schema: schema}, scope: scope)
       {:ok, nil} -> {:error, "Item type no longer exists."}
       {:error, error} -> {:error, error}
     end

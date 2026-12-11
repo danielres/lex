@@ -17,15 +17,15 @@ defmodule Lex.Items do
 
   def get_type(id, opts), do: Ash.get(ItemType, id, Keyword.put(opts, :not_found_error?, false))
 
-  def definition({:preset, key}, _opts), do: {:ok, Presets.fetch(key)}
+  def schema({:preset, key}, _opts), do: {:ok, Presets.fetch(key)}
 
-  def definition({:custom, id}, opts) do
-    with {:ok, %ItemType{} = type} <- get_type(id, opts), do: {:ok, ItemType.to_definition(type)}
+  def schema({:custom, id}, opts) do
+    with {:ok, %ItemType{} = type} <- get_type(id, opts), do: {:ok, ItemType.to_schema(type)}
   end
 
-  def definition(key, opts) do
-    case definition({:preset, key}, opts) do
-      {:ok, nil} -> definition({:custom, key}, opts)
+  def schema(key, opts) do
+    case schema({:preset, key}, opts) do
+      {:ok, nil} -> schema({:custom, key}, opts)
       result -> result
     end
   end
@@ -33,7 +33,7 @@ defmodule Lex.Items do
   def paste_rules(scope, type_key, field) do
     with {:ok, true} <-
            Access.check_privilege(scope.user, scope.space.id, :author_shared_content),
-         {:ok, %{} = type} <- definition(type_key, scope: scope) do
+         {:ok, %{} = type} <- schema(type_key, scope: scope) do
       Enum.filter(type["automations"], &(&1["on_paste"] == field))
     else
       _other -> []
