@@ -129,65 +129,9 @@ defmodule LexWeb.LibraryLive.Items do
       <p :if={!@ready?} role="status">Loading Library…</p>
       <p :if={@ready? and @items.records == []} class="text-sm opacity-70">No items yet.</p>
 
-      <ul id="library-items" phx-update="stream" class="divide-y divide-base-300">
+      <ul id="library-items" phx-update="stream" class="divide-y divide-base-content/20">
         <li :for={{dom_id, item} <- @item_stream} id={dom_id}>
-          <% type = Types.fetch(@types, item["type_id"]) %>
-          <%= if is_nil(type["preview"]) do %>
-            <button
-              class="flex w-full items-baseline justify-between gap-4 py-2 text-left"
-              phx-click={delegate_event("view")}
-              phx-value-id={item["id"]}
-              type="button"
-            >
-              <span class="clickable wrap-break-word">{item["title"]}</span>
-              <span class="shrink-0 text-sm opacity-70 small-caps">{type["name"]}</span>
-            </button>
-          <% else %>
-            <% fields = Definition.presentation_fields(type, "preview", item["provider"]) %>
-            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2">
-              <div
-                :for={field <- fields}
-                :if={Definition.item_value(item, field["key"]) not in [nil, ""]}
-                class="min-w-0 break-words"
-              >
-                <span
-                  :if={!is_nil(field["label_override"])}
-                  class={["text-sm opacity-70", field["label_override"] == false && "sr-only"]}
-                >
-                  {field["label"]}
-                </span>
-                <%= if field["key"] == "title" do %>
-                  <button
-                    class="clickable text-left"
-                    phx-click={delegate_event("view")}
-                    phx-value-id={item["id"]}
-                    type="button"
-                  >
-                    {item["title"]}
-                  </button>
-                <% else %>
-                  <div class="opacity-60 text-sm">
-                    <FieldValue.render
-                      type={field["type"]}
-                      value={Definition.item_value(item, field["key"])}
-                    />
-                  </div>
-                <% end %>
-              </div>
-
-              <span class="ml-auto text-sm opacity-70 small-caps">{type["name"]}</span>
-              <button
-                :if={!Enum.any?(fields, &(&1["key"] == "title"))}
-                aria-label={"View #{item["title"]}"}
-                class="btn btn-ghost btn-sm"
-                phx-click={delegate_event("view")}
-                phx-value-id={item["id"]}
-                type="button"
-              >
-                View
-              </button>
-            </div>
-          <% end %>
+          <.item_row item={item} type={Types.fetch(@types, item["type_id"])} />
         </li>
       </ul>
     </section>
@@ -202,7 +146,7 @@ defmodule LexWeb.LibraryLive.Items do
     ~H"""
     <section class={@class}>
       <% type = Types.fetch(@types, @items.selected["type_id"]) %>
-      <p class="text-sm opacity-70 small-caps">{type["name"]}</p>
+      <.type_name name={type["name"]} class="block" />
 
       <div class="space-y-3">
         <%= for field <- Definition.presentation_fields(type, "view", @items.selected["provider"]) do %>
@@ -213,14 +157,14 @@ defmodule LexWeb.LibraryLive.Items do
             <%= if field["key"] == "title" do %>
               <p
                 :if={!is_nil(field["label_override"])}
-                class={["small-caps", field["label_override"] == false && "sr-only"]}
+                class={["small-caps", label_class(field)]}
               >
                 {field["label"]}
               </p>
               <h2 class="text-xl font-semibold">{value}</h2>
             <% else %>
               <dl :if={value not in [nil, ""]}>
-                <dt class={["small-caps", field["label_override"] == false && "sr-only"]}>
+                <dt class={["small-caps", label_class(field)]}>
                   {field["label"]}
                 </dt>
                 <dd class="text-sm opacity-80 break-words">
@@ -247,6 +191,90 @@ defmodule LexWeb.LibraryLive.Items do
     </section>
     """
   end
+
+  attr :item, :map, required: true
+  attr :type, :map, required: true
+
+  defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
+    fields = Definition.presentation_fields(assigns.type, "preview", assigns.item["provider"])
+    assigns = assign(assigns, :fields, fields)
+
+    ~H"""
+    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">
+      <%= for field <- @fields do %>
+        <% value = Definition.item_value(@item, field["key"]) %>
+        <div :if={value not in [nil, ""]} class="min-w-0 break-words">
+          <span
+            :if={!is_nil(field["label_override"])}
+            class={["text-sm opacity-70", label_class(field)]}
+          >
+            {field["label"]}
+          </span>
+          <%= if field["key"] == "title" do %>
+            <.view_button id={@item["id"]} class="clickable text-left">{value}</.view_button>
+          <% else %>
+            <div class="opacity-60 text-xs">
+              <FieldValue.render type={field["type"]} value={value} />
+            </div>
+          <% end %>
+        </div>
+      <% end %>
+
+      <.type_name name={@type["name"]} class="ml-auto" />
+      <.view_button
+        :if={!Enum.any?(@fields, &(&1["key"] == "title"))}
+        aria_label={"View #{@item["title"]}"}
+        class="btn btn-ghost btn-sm"
+        id={@item["id"]}
+      >
+        View
+      </.view_button>
+    </div>
+    """
+  end
+
+  defp item_row(assigns) do
+    ~H"""
+    <.view_button
+      class="flex w-full items-baseline justify-between gap-4 py-2 text-left text-sm"
+      id={@item["id"]}
+    >
+      <span class="clickable wrap-break-word">{@item["title"]}</span>
+      <.type_name name={@type["name"]} class="shrink-0" />
+    </.view_button>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :class, :string, default: ""
+
+  defp type_name(assigns) do
+    ~H"""
+    <span class={["text-sm opacity-70 small-caps", @class]}>{@name}</span>
+    """
+  end
+
+  attr :aria_label, :string, default: nil
+  attr :class, :string, required: true
+  attr :id, :string, required: true
+  slot :inner_block, required: true
+
+  defp view_button(assigns) do
+    ~H"""
+    <button
+      aria-label={@aria_label}
+      class={@class}
+      phx-click={delegate_event("view")}
+      phx-value-id={@id}
+      type="button"
+    >
+      {render_slot(@inner_block)}
+    </button>
+    """
+  end
+
+  defp label_class(%{"label_override" => false}), do: "sr-only"
+  defp label_class(_field), do: nil
 
   defp restore_items(items, types) when is_list(items) do
     type_ids = MapSet.new(types, & &1["id"])
