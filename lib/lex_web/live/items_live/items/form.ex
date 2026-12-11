@@ -1,15 +1,15 @@
-defmodule LexWeb.LibraryLive.Items.Form do
+defmodule LexWeb.ItemsLive.Items.Form do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :form]
 
-  alias Lex.Library.Automations
-  alias Lex.Library.DataFetcher
-  alias LexWeb.LibraryLive.Items
-  alias LexWeb.LibraryLive.Items.Components.FieldValue
-  alias LexWeb.LibraryLive.Items.Form.Automation
-  alias LexWeb.LibraryLive.Items.Components.MediaEmbed
-  alias LexWeb.LibraryLive.Types
-  alias LexWeb.LibraryLive.Types.Definition
+  alias Lex.Items.Automations
+  alias Lex.Items.DataFetcher
+  alias LexWeb.ItemsLive.Items
+  alias LexWeb.ItemsLive.Items.Components.FieldValue
+  alias LexWeb.ItemsLive.Items.Form.Automation
+  alias LexWeb.ItemsLive.Items.Components.MediaEmbed
+  alias LexWeb.ItemsLive.Types
+  alias LexWeb.ItemsLive.Types.Definition
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -204,7 +204,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
 
       <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change={delegate_event("choose-type")}>
         <.input
-          id="library-item-type"
+          id="item-type"
           label="Type"
           name="item[type_id]"
           options={Enum.map(@types, &{&1["name"], &1["id"]})}
@@ -218,7 +218,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
       <% next? = @form.step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
       <.form
-        id={"library-item-form-#{@form.type["id"]}-#{@form.step}"}
+        id={"item-form-#{@form.type["id"]}-#{@form.step}"}
         for={%{}}
         as={:item}
         class="space-y-3"
@@ -236,8 +236,8 @@ defmodule LexWeb.LibraryLive.Items.Form do
             <% hidden_label? = field["label_override"] == false %>
             <% id =
               if field["key"] == "title",
-                do: "library-item-title",
-                else: "library-field-#{field["key"]}" %>
+                do: "item-title",
+                else: "item-field-#{field["key"]}" %>
             <label :if={hidden_label?} for={id} class="sr-only">{field["label"]}</label>
             <.input
               data-paste-field={

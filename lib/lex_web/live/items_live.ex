@@ -1,13 +1,13 @@
-defmodule LexWeb.LibraryLive do
+defmodule LexWeb.ItemsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
   alias Lex.Scope
-  alias LexWeb.LibraryLive.Items
-  alias LexWeb.LibraryLive.Items.Form
-  alias LexWeb.LibraryLive.Items.Index
-  alias LexWeb.LibraryLive.Items.Show
-  alias LexWeb.LibraryLive.Types
+  alias LexWeb.ItemsLive.Items
+  alias LexWeb.ItemsLive.Items.Form
+  alias LexWeb.ItemsLive.Items.Index
+  alias LexWeb.ItemsLive.Items.Show
+  alias LexWeb.ItemsLive.Types
   alias LexWeb.UI
 
   delegate(:items, Items, info: false)
@@ -25,7 +25,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   @impl true
-  def handle_event("library:restore", snapshot, %{assigns: %{ready?: false}} = socket)
+  def handle_event("items:restore", snapshot, %{assigns: %{ready?: false}} = socket)
       when is_map(snapshot) do
     {:noreply,
      socket
@@ -34,9 +34,9 @@ defmodule LexWeb.LibraryLive do
      |> assign(ready?: true)}
   end
 
-  def handle_event("library:restore", _snapshot, socket), do: {:noreply, socket}
+  def handle_event("items:restore", _snapshot, socket), do: {:noreply, socket}
 
-  def handle_event("library:storage-error", _params, socket) do
+  def handle_event("items:storage-error", _params, socket) do
     {:noreply, assign(socket, storage_error?: true)}
   end
 
@@ -45,7 +45,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   @impl true
-  def handle_info(:library_type_updated, socket), do: {:noreply, Items.refresh_previews(socket)}
+  def handle_info(:item_type_updated, socket), do: {:noreply, Items.refresh_previews(socket)}
 
   @impl true
   def handle_async(:youtube_lookup, result, socket),
@@ -54,17 +54,17 @@ defmodule LexWeb.LibraryLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app active="library" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+    <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
         <Layouts.page_head>
-          <:title>Library</:title>
+          <:title>Items</:title>
           <:actions>
             <.page_actions mode={@mode} ready?={@ready?} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
-      <div id="library" phx-hook="Library" data-space-id={@scope.space.id}>
+      <div id="items" phx-hook="Items" data-space-id={@scope.space.id}>
         <p :if={@storage_error?} role="alert" class="mb-3 text-error">
           Browser storage is unavailable. Changes may be lost when you leave this page.
         </p>
@@ -140,5 +140,5 @@ defmodule LexWeb.LibraryLive do
     do: {"Back to Types", "types:manage"}
 
   defp back_action(:edit_item), do: {"Cancel", "items:form:cancel"}
-  defp back_action(_mode), do: {"Back to Library", "back"}
+  defp back_action(_mode), do: {"Back to Items", "back"}
 end

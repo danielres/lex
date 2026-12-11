@@ -1,7 +1,7 @@
-defmodule LexWeb.LibraryLive.Items.Components.MediaEmbed do
+defmodule LexWeb.ItemsLive.Items.Components.MediaEmbed do
   use LexWeb, :html
 
-  alias Lex.Library.DataFetcher
+  alias Lex.Items.DataFetcher
 
   attr :url, :any, required: true
 

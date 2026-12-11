@@ -1,5 +1,5 @@
-defmodule LexWeb.LibraryLive.Items.Form.Automation do
-  alias Lex.Library.DataFetcher
+defmodule LexWeb.ItemsLive.Items.Form.Automation do
+  alias Lex.Items.DataFetcher
 
   def restore_preview(%{"provider" => provider} = item, type) when is_binary(provider) do
     with %{"on_paste" => field} <-

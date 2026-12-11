@@ -1,11 +1,11 @@
-defmodule LexWeb.LibraryLive.Items do
+defmodule LexWeb.ItemsLive.Items do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items]
 
-  alias LexWeb.LibraryLive.Items.Form
-  alias LexWeb.LibraryLive.Items.Index
-  alias LexWeb.LibraryLive.Items.Show
-  alias LexWeb.LibraryLive.Types
+  alias LexWeb.ItemsLive.Items.Form
+  alias LexWeb.ItemsLive.Items.Index
+  alias LexWeb.ItemsLive.Items.Show
+  alias LexWeb.ItemsLive.Types
 
   delegate(:index, Index, info: false, mount: false)
   delegate(:show, Show, info: false, mount: false)
@@ -14,7 +14,7 @@ defmodule LexWeb.LibraryLive.Items do
   def on_mount(params, session, socket) do
     socket
     |> delegate_assign(%{records: [], selected: nil})
-    |> stream(:items, [], dom_id: &"library-item-#{&1["id"]}")
+    |> stream(:items, [], dom_id: &"litem-#{&1["id"]}")
     |> delegate_mount(params, session)
   end
 
@@ -46,8 +46,8 @@ defmodule LexWeb.LibraryLive.Items do
     |> assign(:mode, :list)
     |> delegate_assign(:records, items)
     |> deselect()
-    |> stream_delete_by_dom_id(:items, "library-item-#{id}")
-    |> push_event("library:store", %{collection: "items", id: id})
+    |> stream_delete_by_dom_id(:items, "item-#{id}")
+    |> push_event("items:store", %{collection: "items", id: id})
   end
 
   defp restore_items(items, types) when is_list(items) do
@@ -76,7 +76,7 @@ defmodule LexWeb.LibraryLive.Items do
     |> delegate_assign(:records, items)
     |> delegate_assign(:selected, item)
     |> stream_insert(:items, item)
-    |> push_event("library:store", %{collection: "items", id: id, entry: item})
+    |> push_event("items:store", %{collection: "items", id: id, entry: item})
   end
 
   def save(socket, type, values) do
@@ -86,6 +86,6 @@ defmodule LexWeb.LibraryLive.Items do
     |> assign(:mode, :list)
     |> delegate_assign(:records, [item | socket.assigns.items.records])
     |> stream_insert(:items, item, at: 0)
-    |> push_event("library:store", %{collection: "items", id: item["id"], entry: item})
+    |> push_event("items:store", %{collection: "items", id: item["id"], entry: item})
   end
 end

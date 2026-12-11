@@ -1,5 +1,5 @@
-defmodule LexWeb.LibraryLive.Types.Presets do
-  alias LexWeb.LibraryLive.Types.Definition
+defmodule LexWeb.ItemsLive.Types.Presets do
+  alias LexWeb.ItemsLive.Types.Definition
 
   @media ~S"""
   {

@@ -1,13 +1,13 @@
-defmodule LexWeb.LibraryLive.Items.Index do
+defmodule LexWeb.ItemsLive.Items.Index do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :index]
 
-  alias LexWeb.LibraryLive.Items
+  alias LexWeb.ItemsLive.Items
 
-  alias LexWeb.LibraryLive.Items.Components.FieldValue
-  alias LexWeb.LibraryLive.Items.Components.Label
-  alias LexWeb.LibraryLive.Types
-  alias LexWeb.LibraryLive.Types.Definition
+  alias LexWeb.ItemsLive.Items.Components.FieldValue
+  alias LexWeb.ItemsLive.Items.Components.Label
+  alias LexWeb.ItemsLive.Types
+  alias LexWeb.ItemsLive.Types.Definition
 
   @impl true
   def handle_event("open", %{"id" => id}, socket), do: {:noreply, Items.open(socket, id)}
@@ -24,10 +24,10 @@ defmodule LexWeb.LibraryLive.Items.Index do
   def render(assigns) do
     ~H"""
     <section class={@class}>
-      <p :if={!@ready?} role="status">Loading Library…</p>
+      <p :if={!@ready?} role="status">Loading Items…</p>
       <p :if={@ready? and @empty?} class="text-sm opacity-70">No items yet.</p>
 
-      <ul id="library-items" phx-update="stream" class="divide-y divide-base-content/20">
+      <ul id="items" phx-update="stream" class="divide-y divide-base-content/20">
         <li :for={{dom_id, item} <- @item_stream} id={dom_id}>
           <.item_row item={item} type={Types.fetch(@types, item["type_id"])} />
         </li>

@@ -1,5 +1,5 @@
-defmodule LexWeb.LibraryLive.Types.Definition do
-  alias Lex.Library.DataFetcher
+defmodule LexWeb.ItemsLive.Types.Definition do
+  alias Lex.Items.DataFetcher
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}

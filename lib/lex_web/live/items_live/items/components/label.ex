@@ -1,4 +1,4 @@
-defmodule LexWeb.LibraryLive.Items.Components.Label do
+defmodule LexWeb.ItemsLive.Items.Components.Label do
   use LexWeb, :html
 
   attr :name, :string, required: true

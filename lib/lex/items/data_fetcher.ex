@@ -1,5 +1,5 @@
-defmodule Lex.Library.DataFetcher do
-  alias Lex.Library.YouTube
+defmodule Lex.Items.DataFetcher do
+  alias Lex.Items.YouTube
 
   def run(url) do
     uri = URI.parse(url)

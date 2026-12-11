@@ -1,4 +1,4 @@
-defmodule Lex.Library.YouTube do
+defmodule Lex.Items.YouTube do
   @endpoint "https://www.googleapis.com/youtube/v3/videos"
   @thumbnail_sizes ~w(maxres standard high medium default)
   @video_id ~r/\A[A-Za-z0-9_-]{11}\z/

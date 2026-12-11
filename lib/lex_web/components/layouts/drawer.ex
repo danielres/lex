@@ -50,11 +50,11 @@ defmodule LexWeb.Layouts.Drawer do
         />
 
         <.aside_link
-          active?={@active == "library"}
+          active?={@active == "items"}
           expand?={@open?}
           icon="hero-paper-clip-micro"
-          label="Library"
-          navigate={Path.library(@scope)}
+          label="Items"
+          navigate={Path.items(@scope)}
         />
 
         <.aside_link

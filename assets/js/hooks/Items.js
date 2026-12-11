@@ -1,7 +1,7 @@
-export const Library = {
+export const Items = {
   mounted() {
-    this.storageKey = `lex:library:${this.el.dataset.spaceId}`
-    this.handleEvent("library:store", ({ collection, id, entry }) => {
+    this.storageKey = `lex:items:${this.el.dataset.spaceId}`
+    this.handleEvent("items:store", ({ collection, id, entry }) => {
       try {
         const snapshot = this.readStorage()
         const records = snapshot[collection]
@@ -15,7 +15,7 @@ export const Library = {
         }
         localStorage.setItem(this.storageKey, JSON.stringify(snapshot))
       } catch {
-        this.pushEvent("library:storage-error", {})
+        this.pushEvent("items:storage-error", {})
       }
     })
 
@@ -45,9 +45,9 @@ export const Library = {
     try {
       snapshot = this.readStorage()
     } catch {
-      this.pushEvent("library:storage-error", {})
+      this.pushEvent("items:storage-error", {})
     }
-    this.pushEvent("library:restore", snapshot)
+    this.pushEvent("items:restore", snapshot)
   },
 
   fillOnPaste(event) {

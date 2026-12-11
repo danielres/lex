@@ -1,4 +1,4 @@
-defmodule Lex.Library.Automations do
+defmodule Lex.Items.Automations do
   @adjectives ~w(fast quiet curious)
   @colors ~w(blue green red)
   @animals ~w(fish fox owl)
@@ -10,7 +10,7 @@ defmodule Lex.Library.Automations do
     {:ok, %{"value" => Enum.join(phrase, " ")}}
   end
 
-  def run("data_fetcher", url), do: Lex.Library.DataFetcher.run(url)
+  def run("data_fetcher", url), do: Lex.Items.DataFetcher.run(url)
 
   def run(_action, _url), do: :error
 end

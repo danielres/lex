@@ -1,15 +1,15 @@
-defmodule LexWeb.LibraryLive.Items.Show do
+defmodule LexWeb.ItemsLive.Items.Show do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :show]
 
-  alias LexWeb.LibraryLive.Items
+  alias LexWeb.ItemsLive.Items
 
-  alias LexWeb.LibraryLive.Items.Components.FieldValue
-  alias LexWeb.LibraryLive.Items.Components.Label
-  alias LexWeb.LibraryLive.Items.Components.MediaEmbed
-  alias LexWeb.LibraryLive.Items.Form
-  alias LexWeb.LibraryLive.Types
-  alias LexWeb.LibraryLive.Types.Definition
+  alias LexWeb.ItemsLive.Items.Components.FieldValue
+  alias LexWeb.ItemsLive.Items.Components.Label
+  alias LexWeb.ItemsLive.Items.Components.MediaEmbed
+  alias LexWeb.ItemsLive.Items.Form
+  alias LexWeb.ItemsLive.Types
+  alias LexWeb.ItemsLive.Types.Definition
 
   @impl true
   def handle_event("edit", _params, %{assigns: %{mode: :view, items: %{selected: item}}} = socket) do
@@ -70,7 +70,7 @@ defmodule LexWeb.LibraryLive.Items.Show do
         <button class="btn btn-sm" phx-click={delegate_event("edit")} type="button">Edit item</button>
         <button
           class="btn btn-soft btn-error btn-sm"
-          data-confirm="Delete this library item?"
+          data-confirm="Delete this item?"
           phx-click={delegate_event("delete")}
           phx-value-id={@item["id"]}
           type="button"

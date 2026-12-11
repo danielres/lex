@@ -1,10 +1,10 @@
-defmodule LexWeb.LibraryLive.Types do
+defmodule LexWeb.ItemsLive.Types do
   use LexWeb, :live_view
   use LiveDelegate, path: [:types]
 
   alias Lex.Scope
-  alias LexWeb.LibraryLive.Types.Definition
-  alias LexWeb.LibraryLive.Types.Presets
+  alias LexWeb.ItemsLive.Types.Definition
+  alias LexWeb.ItemsLive.Types.Presets
 
   def on_mount(_params, _session, socket) do
     delegate_assign(socket, %{presets: Presets.all(), custom: [], selected: nil, form: nil})
@@ -160,7 +160,7 @@ defmodule LexWeb.LibraryLive.Types do
 
       <.form :if={!@types.form.id} for={%{}} as={:type} phx-change={delegate_event("type-source")}>
         <.input
-          id="library-type-source"
+          id="item-type-source"
           label="Start from"
           name="type[source]"
           options={[
@@ -174,7 +174,7 @@ defmodule LexWeb.LibraryLive.Types do
       <.form for={%{}} as={:type} class="space-y-3" phx-submit={delegate_event("save-type")}>
         <.input
           errors={List.wrap(@types.form.error)}
-          id="library-type-json"
+          id="item-type-json"
           label="Type definition (JSON)"
           name="type[json]"
           required
@@ -215,7 +215,7 @@ defmodule LexWeb.LibraryLive.Types do
         if existing["id"] == id, do: type, else: existing
       end)
 
-    send(self(), :library_type_updated)
+    send(self(), :item_type_updated)
     store_type(socket, type, types)
   end
 
@@ -224,6 +224,6 @@ defmodule LexWeb.LibraryLive.Types do
     |> assign(:mode, :types)
     |> delegate_assign(:custom, types)
     |> delegate_assign(:form, nil)
-    |> push_event("library:store", %{collection: "types", id: type["id"], entry: type})
+    |> push_event("items:store", %{collection: "types", id: type["id"], entry: type})
   end
 end
