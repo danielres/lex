@@ -11,6 +11,8 @@ defmodule Lex.Library.AutoMedia do
     end
   end
 
+  defdelegate embed_url(url), to: YouTube
+
   def youtube_url?(url), do: detect_provider(URI.parse(url)) == "youtube"
 
   defp youtube_preview(uri) do

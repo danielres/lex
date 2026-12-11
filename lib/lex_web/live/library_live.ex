@@ -337,6 +337,9 @@ defmodule LexWeb.LibraryLive do
       |> ItemType.form_steps(item_layout(mode), draft["provider"])
       |> Enum.at(step)
       |> Enum.reduce(draft, fn
+        %{"embed" => _key}, values ->
+          values
+
         %{"readonly" => true}, values ->
           values
 
@@ -366,7 +369,7 @@ defmodule LexWeb.LibraryLive do
   defp item_layout(:edit_item), do: "update"
 
   defp editable_field_keys(fields),
-    do: for(field <- fields, field["readonly"] != true, do: field["key"])
+    do: for(%{"key" => key} = field <- fields, field["readonly"] != true, do: key)
 
   defp update_values(original, draft, steps, values, errors) do
     edited_keys = steps |> List.flatten() |> editable_field_keys()
@@ -534,6 +537,23 @@ defmodule LexWeb.LibraryLive do
 
   defp item_value(item, "title"), do: item["title"]
   defp item_value(item, key), do: item["fields"][key]
+
+  defp media_embed(assigns) do
+    assigns = assign(assigns, :src, AutoMedia.embed_url(assigns.url))
+
+    ~H"""
+    <iframe
+      :if={@src}
+      allow="encrypted-media; picture-in-picture"
+      allowfullscreen
+      class="aspect-video w-full rounded"
+      loading="lazy"
+      referrerpolicy="strict-origin-when-cross-origin"
+      src={@src}
+      title="YouTube video"
+    ></iframe>
+    """
+  end
 
   defp field_input_type("multiline_text"), do: "textarea"
   defp field_input_type("image"), do: "url"

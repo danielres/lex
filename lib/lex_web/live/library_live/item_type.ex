@@ -34,6 +34,16 @@ defmodule LexWeb.LibraryLive.ItemType do
         {"field": "artist"},
         {"field": "duration"}
       ]
+    ],
+    "view": [
+      {"field": "title"},
+      {"embed": {"source": "auto_media", "from": "url"}},
+      {"field": "url"},
+      {"field": "address"},
+      {"field": "channel"},
+      {"field": "artist"},
+      {"field": "duration"},
+      {"field": "description"}
     ]
   }
   """
@@ -90,6 +100,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     ],
     "view": [
       {"field": "title"},
+      {"embed": {"source": "auto_media", "from": "url"}},
       {"field": "description"},
       {"field": "artist"},
       {"field": "duration"},
@@ -178,8 +189,8 @@ defmodule LexWeb.LibraryLive.ItemType do
     with true <- name != "",
          :ok <- validate_fields(fields),
          :ok <- validate_title_field(fields),
-         :ok <- validate_layouts(layouts, fields),
-         {:ok, automations} <- validate_automations(rules, fields) do
+         {:ok, automations} <- validate_automations(rules, fields),
+         :ok <- validate_layouts(layouts, fields, automations) do
       {:ok,
        Map.merge(layouts, %{
          "id" => id,
@@ -202,8 +213,8 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp create_layout(definition, fields) do
     {fields, steps} = normalize_step_sources(fields, definition["steps"])
-    keys = MapSet.new(fields, & &1["key"])
-    {fields, if(valid_layout?("create", steps, keys), do: steps)}
+    by_key = Map.new(fields, &{&1["key"], &1})
+    {fields, if(valid_layout?("create", steps, by_key, MapSet.new()), do: steps)}
   end
 
   defp normalize_step_sources(fields, steps) when is_list(steps) do
@@ -319,41 +330,56 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp validate_automation(_automation, _fields), do: {:error, "Unknown automation rule."}
 
-  defp validate_layouts(layouts, fields) do
-    keys = MapSet.new(fields, & &1["key"])
+  defp validate_layouts(layouts, fields, automations) do
+    by_key = Map.new(fields, &{&1["key"], &1})
 
-    case Enum.find(@layouts, &(not valid_layout?(&1, layouts[&1], keys))) do
+    media_sources =
+      for %{"action" => "auto_media", "on_paste" => key} <- automations,
+          into: MapSet.new(),
+          do: key
+
+    case Enum.find(@layouts, &(not valid_layout?(&1, layouts[&1], by_key, media_sources))) do
       nil ->
         :ok
 
       layout ->
         {:error,
-         "Check the #{layout} layout. Use declared field keys and the expected list structure."}
+         "Check the #{layout} layout. Use declared field keys and the expected list structure. Embeds need an auto_media URL field."}
     end
   end
 
-  defp valid_layout?(_layout, nil, _keys), do: true
+  defp valid_layout?(_layout, nil, _fields, _media_sources), do: true
 
-  defp valid_layout?(layout, [_ | _] = steps, keys) when layout in ~w(create update) do
-    Enum.all?(steps, fn step -> step != [] and valid_entries?(step, keys) end)
+  defp valid_layout?(layout, [_ | _] = steps, fields, media_sources)
+       when layout in ~w(create update) do
+    Enum.all?(steps, fn step -> step != [] and valid_entries?(step, fields, media_sources) end)
   end
 
-  defp valid_layout?(layout, entries, keys) when layout in ~w(preview view),
-    do: valid_entries?(entries, keys)
+  defp valid_layout?("view", entries, fields, media_sources),
+    do: valid_entries?(entries, fields, media_sources)
 
-  defp valid_layout?(_layout, _entries, _keys), do: false
+  defp valid_layout?("preview", entries, fields, _media_sources),
+    do: valid_entries?(entries, fields, MapSet.new())
 
-  defp valid_entries?(entries, keys) when is_list(entries) do
+  defp valid_layout?(_layout, _entries, _fields, _media_sources), do: false
+
+  defp valid_entries?(entries, fields, media_sources) when is_list(entries) do
     Enum.all?(entries, fn
+      %{"embed" => %{"source" => "auto_media", "from" => key}} ->
+        MapSet.member?(media_sources, key)
+
+      %{"embed" => _embed} ->
+        false
+
       %{"field" => key} = entry ->
-        MapSet.member?(keys, key) and is_boolean(Map.get(entry, "readonly", false))
+        Map.has_key?(fields, key) and is_boolean(Map.get(entry, "readonly", false))
 
       _other ->
         false
     end)
   end
 
-  defp valid_entries?(_entries, _keys), do: false
+  defp valid_entries?(_entries, _fields, _media_sources), do: false
 
   def form_steps(type, layout, provider) when layout in ~w(create update) do
     fields = type["fields"]
@@ -387,9 +413,16 @@ defmodule LexWeb.LibraryLive.ItemType do
   end
 
   defp resolve_entries(entries, fields, media_fields) do
-    for %{"field" => key} = entry <- entries,
-        field = resolve_field(fields[key], media_fields),
-        do: Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+    for entry <- entries, resolved = resolve_entry(entry, fields, media_fields), do: resolved
+  end
+
+  defp resolve_entry(%{"embed" => _key} = entry, _fields, _media_fields), do: entry
+
+  defp resolve_entry(%{"field" => key} = entry, fields, media_fields) do
+    case resolve_field(fields[key], media_fields) do
+      nil -> nil
+      field -> Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+    end
   end
 
   defp resolve_field(%{"source" => "auto_media", "key" => key} = field, media_fields) do

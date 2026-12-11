@@ -103,16 +103,20 @@
 
       <div class="space-y-3">
         <%= for field <- ItemType.presentation_fields(type, "view", @selected_item["provider"]) do %>
-          <% value = item_value(@selected_item, field["key"]) %>
-          <%= if field["key"] == "title" do %>
-            <h2 class="text-xl font-semibold">{value}</h2>
+          <%= if key = field["embed"]["from"] do %>
+            <.media_embed url={item_value(@selected_item, key)} />
           <% else %>
-            <dl :if={value not in [nil, ""]}>
-              <dt class="small-caps">{field["label"]}</dt>
-              <dd class="text-sm opacity-80 break-words">
-                <.field_value type={field["type"]} value={value} />
-              </dd>
-            </dl>
+            <% value = item_value(@selected_item, field["key"]) %>
+            <%= if field["key"] == "title" do %>
+              <h2 class="text-xl font-semibold">{value}</h2>
+            <% else %>
+              <dl :if={value not in [nil, ""]}>
+                <dt class="small-caps">{field["label"]}</dt>
+                <dd class="text-sm opacity-80 break-words">
+                  <.field_value type={field["type"]} value={value} />
+                </dd>
+              </dl>
+            <% end %>
           <% end %>
         <% end %>
       </div>
@@ -161,36 +165,40 @@
         phx-submit="save-item"
       >
         <%= for field <- step_fields do %>
-          <% value = item_value(@item_values, field["key"]) %>
-          <% readonly? = field["readonly"] == true %>
-          <.input
-            data-paste-field={
-              if !readonly? and MapSet.member?(paste_fields, field["key"]),
-                do: field["key"]
-            }
-            disabled={readonly?}
-            errors={List.wrap(@item_errors[field["key"]])}
-            id={
-              if field["key"] == "title",
-                do: "library-item-title",
-                else: "library-field-#{field["key"]}"
-            }
-            label={field["label"]}
-            name={
-              if field["key"] == "title",
-                do: "item[title]",
-                else: "item[fields][#{field["key"]}]"
-            }
-            placeholder={field["placeholder"]}
-            required={field["required"] == true and !readonly?}
-            type={field_input_type(field["type"])}
-            value={value}
-          />
-          <.field_value
-            :if={readonly? and field["type"] == "image" and value not in [nil, ""]}
-            type="image"
-            value={value}
-          />
+          <%= if key = field["embed"]["from"] do %>
+            <.media_embed url={item_value(@item_values, key)} />
+          <% else %>
+            <% value = item_value(@item_values, field["key"]) %>
+            <% readonly? = field["readonly"] == true %>
+            <.input
+              data-paste-field={
+                if !readonly? and MapSet.member?(paste_fields, field["key"]),
+                  do: field["key"]
+              }
+              disabled={readonly?}
+              errors={List.wrap(@item_errors[field["key"]])}
+              id={
+                if field["key"] == "title",
+                  do: "library-item-title",
+                  else: "library-field-#{field["key"]}"
+              }
+              label={field["label"]}
+              name={
+                if field["key"] == "title",
+                  do: "item[title]",
+                  else: "item[fields][#{field["key"]}]"
+              }
+              placeholder={field["placeholder"]}
+              required={field["required"] == true and !readonly?}
+              type={field_input_type(field["type"])}
+              value={value}
+            />
+            <.field_value
+              :if={readonly? and field["type"] == "image" and value not in [nil, ""]}
+              type="image"
+              value={value}
+            />
+          <% end %>
         <% end %>
 
         <p

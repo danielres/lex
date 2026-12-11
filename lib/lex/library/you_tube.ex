@@ -30,6 +30,17 @@ defmodule Lex.Library.YouTube do
     end
   end
 
+  def embed_url(url) when is_binary(url) do
+    with {:ok, %URI{scheme: scheme} = uri} when scheme in ~w(http https) <- URI.new(url),
+         {:ok, id} <- video_id(uri) do
+      "https://www.youtube-nocookie.com/embed/#{id}"
+    else
+      _other -> nil
+    end
+  end
+
+  def embed_url(_url), do: nil
+
   defp video_id(%URI{host: host, path: path, query: query}) do
     id =
       case {String.downcase(host || ""), String.split(path || "", "/", trim: true)} do
