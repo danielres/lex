@@ -45,40 +45,77 @@
 
       <ul id="library-items" phx-update="stream" class="divide-y divide-base-300">
         <li :for={{dom_id, item} <- @streams.items} id={dom_id}>
-          <button
-            class="flex w-full items-baseline justify-between gap-4 py-2 text-left"
-            phx-click="view"
-            phx-value-id={item["id"]}
-            type="button"
-          >
-            <span class="clickable break-words">{item["title"]}</span>
-            <span class="shrink-0 text-sm opacity-70">{find_type(
-              @presets ++ @custom_types,
-              item["type_id"]
-            )["name"]}</span>
-          </button>
+          <% type = find_type(@presets ++ @custom_types, item["type_id"]) %>
+          <%= if is_nil(type["preview"]) do %>
+            <button
+              class="flex w-full items-baseline justify-between gap-4 py-2 text-left"
+              phx-click="view"
+              phx-value-id={item["id"]}
+              type="button"
+            >
+              <span class="clickable break-words">{item["title"]}</span>
+              <span class="shrink-0 text-sm opacity-70">{type["name"]}</span>
+            </button>
+          <% else %>
+            <% fields = ItemType.presentation_fields(type, "preview", item["provider"]) %>
+            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2">
+              <div
+                :for={field <- fields}
+                :if={item_value(item, field["key"]) not in [nil, ""]}
+                class="min-w-0 break-words"
+              >
+                <%= if field["key"] == "title" do %>
+                  <button
+                    class="clickable text-left"
+                    phx-click="view"
+                    phx-value-id={item["id"]}
+                    type="button"
+                  >
+                    {item["title"]}
+                  </button>
+                <% else %>
+                  <div class="opacity-60 text-sm">
+                    <.field_value type={field["type"]} value={item_value(item, field["key"])} />
+                  </div>
+                <% end %>
+              </div>
+
+              <span class="ml-auto text-sm opacity-70">{type["name"]}</span>
+              <button
+                :if={!Enum.any?(fields, &(&1["key"] == "title"))}
+                aria-label={"View #{item["title"]}"}
+                class="btn btn-ghost btn-sm"
+                phx-click="view"
+                phx-value-id={item["id"]}
+                type="button"
+              >
+                View
+              </button>
+            </div>
+          <% end %>
         </li>
       </ul>
     </section>
 
     <section :if={@mode == :view} class="max-w-xl space-y-4">
       <% type = find_type(@presets ++ @custom_types, @selected_item["type_id"]) %>
-      <header>
-        <p class="text-sm opacity-70">{type["name"]}</p>
-        <h2 class="text-xl font-semibold">{@selected_item["title"]}</h2>
-      </header>
+      <p class="text-sm opacity-70">{type["name"]}</p>
 
-      <dl class="space-y-3 gap-4">
-        <div
-          :for={field <- ItemType.detail_fields(type, @selected_item["provider"])}
-          :if={@selected_item["fields"][field["key"]] not in [nil, ""]}
-        >
-          <dt class="small-caps">{field["label"]}</dt>
-          <dd class="text-sm opacity-80 break-words">
-            <.field_value type={field["type"]} value={@selected_item["fields"][field["key"]]} />
-          </dd>
-        </div>
-      </dl>
+      <div class="space-y-3">
+        <%= for field <- ItemType.presentation_fields(type, "view", @selected_item["provider"]) do %>
+          <% value = item_value(@selected_item, field["key"]) %>
+          <%= if field["key"] == "title" do %>
+            <h2 class="text-xl font-semibold">{value}</h2>
+          <% else %>
+            <dl :if={value not in [nil, ""]}>
+              <dt class="small-caps">{field["label"]}</dt>
+              <dd class="text-sm opacity-80 break-words">
+                <.field_value type={field["type"]} value={value} />
+              </dd>
+            </dl>
+          <% end %>
+        <% end %>
+      </div>
 
       <div class="flex gap-2">
         <button class="btn btn-sm" phx-click="edit-item" type="button">Edit item</button>
@@ -110,7 +147,8 @@
         />
       </.form>
 
-      <% steps = ItemType.form_steps(@selected_type, @item_values["provider"]) %>
+      <% steps = ItemType.form_steps(@selected_type, item_layout(@mode), @item_values["provider"]) %>
+      <% step_fields = Enum.at(steps, @item_step) %>
       <% next? = @item_step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@selected_type["automations"], & &1["on_paste"]) %>
       <.form
@@ -122,11 +160,8 @@
         phx-change="item-change"
         phx-submit="save-item"
       >
-        <%= for field <- Enum.at(steps, @item_step) do %>
-          <% value =
-            if field["key"] == "title",
-              do: @item_values["title"],
-              else: @item_values["fields"][field["key"]] %>
+        <%= for field <- step_fields do %>
+          <% value = item_value(@item_values, field["key"]) %>
           <%= if field["readonly"] == true do %>
             <dl class="fieldset">
               <dt class="label mb-1">{field["label"]}</dt>
@@ -158,6 +193,14 @@
             />
           <% end %>
         <% end %>
+
+        <p
+          :for={{_key, message} <- Map.drop(@item_errors, editable_field_keys(step_fields))}
+          class="text-sm text-error"
+          role="alert"
+        >
+          {message}
+        </p>
 
         <div class="flex gap-2">
           <button

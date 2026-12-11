@@ -120,15 +120,22 @@ defmodule LexWeb.LibraryLive do
     socket = merge_item_values(socket, Map.get(params, "item", %{}))
     %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
     {values, errors} = ItemType.validate_item(type, draft)
-    steps = ItemType.form_steps(type, draft["provider"])
+    steps = ItemType.form_steps(type, item_layout(mode), draft["provider"])
 
     if step + 1 < length(steps) do
-      errors = Map.take(errors, steps |> Enum.at(step) |> Enum.map(& &1["key"]))
+      errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
 
       if errors == %{},
         do: {:noreply, assign(socket, item_step: step + 1, item_errors: %{})},
         else: {:noreply, assign(socket, item_errors: errors)}
     else
+      {values, errors} =
+        if mode == :edit_item do
+          update_values(socket.assigns.selected_item, draft, steps, values, errors)
+        else
+          {values, errors}
+        end
+
       save_item(socket, type, values, errors)
     end
   end
@@ -256,11 +263,11 @@ defmodule LexWeb.LibraryLive do
   defp edit_draft(item, _type), do: item
 
   defp merge_item_values(socket, params) do
-    %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
+    %{selected_type: type, item_step: step, item_values: draft, mode: mode} = socket.assigns
 
     draft =
       type
-      |> ItemType.form_steps(draft["provider"])
+      |> ItemType.form_steps(item_layout(mode), draft["provider"])
       |> Enum.at(step)
       |> Enum.reduce(draft, fn
         %{"readonly" => true}, values ->
@@ -275,6 +282,29 @@ defmodule LexWeb.LibraryLive do
       end)
 
     assign(socket, item_values: clear_changed_media(draft))
+  end
+
+  defp item_layout(:add_item), do: "create"
+  defp item_layout(:edit_item), do: "update"
+
+  defp editable_field_keys(fields),
+    do: for(field <- fields, field["readonly"] != true, do: field["key"])
+
+  defp update_values(original, draft, steps, values, errors) do
+    edited_keys = steps |> List.flatten() |> editable_field_keys()
+
+    changed_keys =
+      for {key, value} <- draft["fields"], value != original["fields"][key], do: key
+
+    keys = edited_keys ++ changed_keys
+    keys = if draft["title"] != original["title"], do: ["title" | keys], else: keys
+
+    values =
+      values
+      |> Map.take(["provider", "fields" | keys])
+      |> Map.update!("fields", &Map.take(&1, keys))
+
+    {values, Map.take(errors, keys)}
   end
 
   defp save_item(%{assigns: %{mode: :edit_item}} = socket, _type, values, errors)
@@ -403,6 +433,9 @@ defmodule LexWeb.LibraryLive do
     |> assign(custom_types: types, mode: :types, type_form: nil)
     |> push_event("library:store", %{collection: "types", id: type["id"], entry: type})
   end
+
+  defp item_value(item, "title"), do: item["title"]
+  defp item_value(item, key), do: item["fields"][key]
 
   defp field_value(%{type: "url", value: value} = assigns) when is_binary(value) do
     ~H"""
