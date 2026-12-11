@@ -60,7 +60,22 @@ defmodule LexWeb.LibraryLive do
     end
   end
 
-  def handle_event("delete", %{"id" => id}, %{assigns: %{selected_item: %{"id" => id}}} = socket) do
+  def handle_event("edit-item", _params, %{assigns: %{mode: :view, selected_item: item}} = socket) do
+    type = find_type(types(socket.assigns), item["type_id"])
+    item_values = edit_draft(item, type)
+
+    {:noreply, open_item_form(socket, :edit_item, type, item_values)}
+  end
+
+  def handle_event("cancel-edit-item", _params, %{assigns: %{mode: :edit_item}} = socket) do
+    {:noreply, assign(socket, mode: :view)}
+  end
+
+  def handle_event(
+        "delete",
+        %{"id" => id},
+        %{assigns: %{mode: :view, selected_item: %{"id" => id}}} = socket
+      ) do
     items = Enum.reject(socket.assigns.items, &(&1["id"] == id))
 
     {:noreply,
@@ -73,14 +88,7 @@ defmodule LexWeb.LibraryLive do
   def handle_event("add-item", _params, %{assigns: %{ready?: true}} = socket) do
     [type | _] = types(socket.assigns)
 
-    {:noreply,
-     assign(socket,
-       mode: :add_item,
-       selected_type: type,
-       item_values: %{},
-       item_errors: %{},
-       item_step: 0
-     )}
+    {:noreply, socket |> assign(selected_item: nil) |> open_item_form(:add_item, type, %{})}
   end
 
   def handle_event(
@@ -93,21 +101,22 @@ defmodule LexWeb.LibraryLive do
         {:noreply, socket}
 
       type ->
-        {:noreply,
-         assign(socket, selected_type: type, item_values: %{}, item_errors: %{}, item_step: 0)}
+        {:noreply, open_item_form(socket, :add_item, type, %{})}
     end
   end
 
-  def handle_event("item-change", %{"item" => params}, %{assigns: %{mode: :add_item}} = socket) do
+  def handle_event("item-change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add_item, :edit_item] do
     {:noreply, merge_item_values(socket, params)}
   end
 
-  def handle_event("item-back", _params, %{assigns: %{mode: :add_item, item_step: step}} = socket)
-      when step > 0 do
+  def handle_event("item-back", _params, %{assigns: %{mode: mode, item_step: step}} = socket)
+      when mode in [:add_item, :edit_item] and step > 0 do
     {:noreply, assign(socket, item_step: step - 1, item_errors: %{})}
   end
 
-  def handle_event("save-item", params, %{assigns: %{mode: :add_item}} = socket) do
+  def handle_event("save-item", params, %{assigns: %{mode: mode}} = socket)
+      when mode in [:add_item, :edit_item] do
     socket = merge_item_values(socket, Map.get(params, "item", %{}))
     %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
     {values, errors} = ItemType.validate_item(type, draft)
@@ -190,7 +199,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   def handle_event("library:paste", %{"type_id" => id, "field" => field, "url" => url}, socket) do
-    with :add_item <- socket.assigns.mode,
+    with true <- socket.assigns.mode in [:add_item, :edit_item],
          %{"id" => ^id, "automations" => rules} <- socket.assigns.selected_type,
          raw_url when is_binary(raw_url) <- socket.assigns.item_values["fields"][field],
          ^url <- String.trim(raw_url),
@@ -224,6 +233,28 @@ defmodule LexWeb.LibraryLive do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  defp open_item_form(socket, mode, type, values) do
+    assign(socket,
+      mode: mode,
+      selected_type: type,
+      item_values: values,
+      item_errors: %{},
+      item_step: 0
+    )
+  end
+
+  defp edit_draft(%{"provider" => provider} = item, type) when is_binary(provider) do
+    with %{"on_paste" => field} <-
+           Enum.find(type["automations"], &(&1["action"] == "auto_media")),
+         url when is_binary(url) <- item["fields"][field] do
+      Map.put(item, "media_preview", %{field: field, url: String.trim(url), title: nil})
+    else
+      _other -> item
+    end
+  end
+
+  defp edit_draft(item, _type), do: item
+
   defp merge_item_values(socket, params) do
     %{selected_type: type, item_step: step, item_values: draft} = socket.assigns
 
@@ -244,6 +275,22 @@ defmodule LexWeb.LibraryLive do
       end)
 
     assign(socket, item_values: clear_changed_media(draft))
+  end
+
+  defp save_item(%{assigns: %{mode: :edit_item}} = socket, _type, values, errors)
+       when errors == %{} do
+    %{selected_item: original, item_values: draft, items: items} = socket.assigns
+    id = original["id"]
+    existing_fields = Map.take(draft["fields"], Map.keys(original["fields"]))
+    values = Map.update!(values, "fields", &Map.merge(existing_fields, &1))
+    item = Map.merge(original, values)
+    items = Enum.map(items, fn entry -> if entry["id"] == id, do: item, else: entry end)
+
+    {:noreply,
+     socket
+     |> assign(items: items, mode: :view, selected_item: item)
+     |> stream_insert(:items, item)
+     |> push_event("library:store", %{collection: "items", id: id, entry: item})}
   end
 
   defp save_item(socket, type, values, errors) when errors == %{} do

@@ -21,6 +21,10 @@
             <button class="btn btn-ghost btn-sm" phx-click="manage-types" type="button">
               Back to Types
             </button>
+          <% :edit_item -> %>
+            <button class="btn btn-ghost btn-sm" phx-click="cancel-edit-item" type="button">
+              Cancel
+            </button>
           <% _other -> %>
             <button class="btn btn-ghost btn-sm" phx-click="back" type="button">
               Back to Library
@@ -76,21 +80,26 @@
         </div>
       </dl>
 
-      <button
-        class="btn btn-soft btn-error btn-sm"
-        data-confirm="Delete this library item?"
-        phx-click="delete"
-        phx-value-id={@selected_item["id"]}
-        type="button"
-      >
-        Delete item
-      </button>
+      <div class="flex gap-2">
+        <button class="btn btn-sm" phx-click="edit-item" type="button">Edit item</button>
+        <button
+          class="btn btn-soft btn-error btn-sm"
+          data-confirm="Delete this library item?"
+          phx-click="delete"
+          phx-value-id={@selected_item["id"]}
+          type="button"
+        >
+          Delete item
+        </button>
+      </div>
     </section>
 
-    <section :if={@mode == :add_item} class="max-w-xl space-y-3">
-      <h2 class="text-xl font-semibold">Add item</h2>
+    <section :if={@mode in [:add_item, :edit_item]} class="max-w-xl space-y-3">
+      <h2 class="text-xl font-semibold">
+        {if @mode == :edit_item, do: "Edit item", else: "Add item"}
+      </h2>
 
-      <.form for={%{}} as={:item} phx-change="choose-type">
+      <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change="choose-type">
         <.input
           id="library-item-type"
           label="Type"

@@ -4,8 +4,15 @@ export const Library = {
     this.handleEvent("library:store", ({ collection, id, entry }) => {
       try {
         const snapshot = this.readStorage()
-        const otherEntries = snapshot[collection].filter(record => record?.id !== id)
-        snapshot[collection] = entry ? [entry, ...otherEntries] : otherEntries
+        const records = snapshot[collection]
+        const index = records.findIndex(record => record?.id === id)
+        if (!entry) {
+          snapshot[collection] = records.filter(record => record?.id !== id)
+        } else if (index === -1) {
+          records.unshift(entry)
+        } else {
+          records[index] = entry
+        }
         localStorage.setItem(this.storageKey, JSON.stringify(snapshot))
       } catch {
         this.pushEvent("library:storage-error", {})
