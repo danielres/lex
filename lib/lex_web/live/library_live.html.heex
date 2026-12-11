@@ -64,6 +64,12 @@
                 :if={item_value(item, field["key"]) not in [nil, ""]}
                 class="min-w-0 break-words"
               >
+                <span
+                  :if={!is_nil(field["label_override"])}
+                  class={["text-sm opacity-70", field["label_override"] == false && "sr-only"]}
+                >
+                  {field["label"]}
+                </span>
                 <%= if field["key"] == "title" do %>
                   <button
                     class="clickable text-left"
@@ -108,10 +114,18 @@
           <% else %>
             <% value = item_value(@selected_item, field["key"]) %>
             <%= if field["key"] == "title" do %>
+              <p
+                :if={!is_nil(field["label_override"])}
+                class={["small-caps", field["label_override"] == false && "sr-only"]}
+              >
+                {field["label"]}
+              </p>
               <h2 class="text-xl font-semibold">{value}</h2>
             <% else %>
               <dl :if={value not in [nil, ""]}>
-                <dt class="small-caps">{field["label"]}</dt>
+                <dt class={["small-caps", field["label_override"] == false && "sr-only"]}>
+                  {field["label"]}
+                </dt>
                 <dd class="text-sm opacity-80 break-words">
                   <.field_value type={field["type"]} value={value} />
                 </dd>
@@ -170,6 +184,12 @@
           <% else %>
             <% value = item_value(@item_values, field["key"]) %>
             <% readonly? = field["readonly"] == true %>
+            <% hidden_label? = field["label_override"] == false %>
+            <% id =
+              if field["key"] == "title",
+                do: "library-item-title",
+                else: "library-field-#{field["key"]}" %>
+            <label :if={hidden_label?} for={id} class="sr-only">{field["label"]}</label>
             <.input
               data-paste-field={
                 if !readonly? and MapSet.member?(paste_fields, field["key"]),
@@ -177,12 +197,8 @@
               }
               disabled={readonly?}
               errors={List.wrap(@item_errors[field["key"]])}
-              id={
-                if field["key"] == "title",
-                  do: "library-item-title",
-                  else: "library-field-#{field["key"]}"
-              }
-              label={field["label"]}
+              id={id}
+              label={if !hidden_label?, do: field["label"]}
               name={
                 if field["key"] == "title",
                   do: "item[title]",

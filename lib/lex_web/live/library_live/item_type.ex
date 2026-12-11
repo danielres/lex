@@ -38,7 +38,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     "view": [
       {"field": "title"},
       {"embed": {"source": "auto_media", "from": "url"}},
-      {"field": "url"},
+      {"field": "url", "label": false},
       {"field": "address"},
       {"field": "channel"},
       {"field": "artist"},
@@ -344,7 +344,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
       layout ->
         {:error,
-         "Check the #{layout} layout. Use declared field keys and the expected list structure. Embeds need an auto_media URL field."}
+         "Check the #{layout} layout. Use declared field keys and the expected list structure. Labels must be text or false. Embeds need an auto_media URL field."}
     end
   end
 
@@ -372,7 +372,8 @@ defmodule LexWeb.LibraryLive.ItemType do
         false
 
       %{"field" => key} = entry ->
-        Map.has_key?(fields, key) and is_boolean(Map.get(entry, "readonly", false))
+        Map.has_key?(fields, key) and is_boolean(Map.get(entry, "readonly", false)) and
+          valid_layout_label?(Map.fetch(entry, "label"))
 
       _other ->
         false
@@ -380,6 +381,11 @@ defmodule LexWeb.LibraryLive.ItemType do
   end
 
   defp valid_entries?(_entries, _fields, _media_sources), do: false
+
+  defp valid_layout_label?(:error), do: true
+  defp valid_layout_label?({:ok, false}), do: true
+  defp valid_layout_label?({:ok, label}) when is_binary(label), do: String.trim(label) != ""
+  defp valid_layout_label?(_label), do: false
 
   def form_steps(type, layout, provider) when layout in ~w(create update) do
     fields = type["fields"]
@@ -420,8 +426,17 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp resolve_entry(%{"field" => key} = entry, fields, media_fields) do
     case resolve_field(fields[key], media_fields) do
-      nil -> nil
-      field -> Map.put(field, "readonly", field["readonly"] == true or entry["readonly"] == true)
+      nil ->
+        nil
+
+      field ->
+        label = entry["label"]
+
+        Map.merge(field, %{
+          "label" => if(is_binary(label), do: label, else: field["label"]),
+          "label_override" => label,
+          "readonly" => field["readonly"] == true or entry["readonly"] == true
+        })
     end
   end
 
