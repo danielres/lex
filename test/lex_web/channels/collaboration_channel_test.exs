@@ -559,7 +559,7 @@ defmodule LexWeb.CollaborationChannelTest do
 
   defp grant_page_editing(member_scope, owner_scope) do
     {:ok, membership} =
-      owner_scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
+      owner_scope |> Membership.set_privileges(member_scope.membership, [:author_shared_content])
 
     %{member_scope | membership: membership}
   end

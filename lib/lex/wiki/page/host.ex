@@ -5,7 +5,7 @@ defmodule Lex.Wiki.Page.Host do
   alias Lex.Wiki.Page
 
   def can_edit_page?(%Scope{} = scope, %Page{} = page) do
-    is_binary(page.slug) and Membership.Access.can?(scope, :edit_pages) and
+    is_binary(page.slug) and Membership.Access.can?(scope, :author_shared_content) and
       page.space_id == scope.space.id
   end
 

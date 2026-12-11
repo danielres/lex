@@ -2,90 +2,145 @@ defmodule LexWeb.ItemsLive.Items do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items]
 
-  alias LexWeb.ItemsLive.Items.Form
-  alias LexWeb.ItemsLive.Items.Index
-  alias LexWeb.ItemsLive.Items.Show
-  alias LexWeb.ItemsLive.Types
+  alias Lex.Items, as: Catalog
+  alias Lex.Items.{Item, Presets}
+  alias LexWeb.ItemsLive.Items.{Form, Show}
+  alias LexWeb.Router.Path
 
-  delegate(:index, Index, info: false, mount: false)
   delegate(:show, Show, info: false, mount: false)
   delegate(:form, Form, info: false)
 
   def on_mount(params, session, socket) do
     socket
-    |> delegate_assign(%{records: [], selected: nil})
-    |> stream(:items, [], dom_id: &"litem-#{&1["id"]}")
+    |> delegate_assign(%{preview_ids: MapSet.new(), selected: nil, record: nil})
+    |> stream(:items, [], dom_id: &"item-#{&1["id"]}")
     |> delegate_mount(params, session)
   end
 
-  def restore(socket, snapshot) do
-    items = restore_items(snapshot, Types.all(socket.assigns.types))
-
-    socket
-    |> delegate_assign(:records, items)
-    |> refresh_previews()
-  end
-
   def refresh_previews(socket) do
-    stream(socket, :items, socket.assigns.items.records, reset: true)
-  end
+    case Catalog.list(socket.assigns.scope) do
+      {:ok, records} ->
+        socket
+        |> delegate_assign(:preview_ids, MapSet.new(records, & &1.id))
+        |> stream(:items, Enum.map(records, &to_entry/1), reset: true)
 
-  def deselect(socket), do: delegate_assign(socket, :selected, nil)
-
-  def open(socket, id) do
-    case Enum.find(socket.assigns.items.records, &(&1["id"] == id)) do
-      nil -> socket
-      item -> socket |> delegate_assign(:selected, item) |> assign(:mode, :view)
+      {:error, _error} ->
+        put_flash(socket, :error, "Could not load items.")
     end
   end
 
-  def delete(socket, id) do
-    items = Enum.reject(socket.assigns.items.records, &(&1["id"] == id))
+  def sync_item(socket, :destroy, id) do
+    preview_ids = MapSet.delete(socket.assigns.items.preview_ids, id)
 
-    socket
-    |> assign(:mode, :list)
-    |> delegate_assign(:records, items)
-    |> deselect()
-    |> stream_delete_by_dom_id(:items, "item-#{id}")
-    |> push_event("items:store", %{collection: "items", id: id})
+    socket =
+      socket
+      |> delegate_assign(:preview_ids, preview_ids)
+      |> stream_delete(:items, %{"id" => id})
+
+    if match?(%Item{id: ^id}, socket.assigns.items.record) do
+      push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
+    else
+      socket
+    end
   end
 
-  defp restore_items(items, types) when is_list(items) do
-    type_ids = MapSet.new(types, & &1["id"])
+  def sync_item(socket, action, id) when action in [:create, :update] do
+    case Ash.get(Item, id, scope: socket.assigns.scope, not_found_error?: false) do
+      {:ok, %Item{} = item} ->
+        preview_ids = MapSet.put(socket.assigns.items.preview_ids, id)
 
-    for %{"id" => id, "type_id" => type_id, "title" => title, "fields" => fields} = item <- items,
-        Ecto.UUID.cast(id) == {:ok, id},
-        MapSet.member?(type_ids, type_id),
-        is_binary(title) and is_map(fields),
-        do: item
+        socket =
+          socket
+          |> delegate_assign(:preview_ids, preview_ids)
+          |> stream_insert(:items, to_entry(item), at: 0)
+
+        if socket.assigns.mode == :view and match?(%Item{id: ^id}, socket.assigns.items.record) do
+          show_item(socket, item)
+        else
+          socket
+        end
+
+      _unavailable ->
+        socket
+    end
   end
 
-  defp restore_items(_items, _types), do: []
+  def deselect(socket) do
+    socket |> delegate_assign(:selected, nil) |> delegate_assign(:record, nil)
+  end
 
-  def save(
-        %{assigns: %{mode: :edit_item, items: %{selected: original, records: items}}} = socket,
-        _type,
-        values
-      ) do
-    id = original["id"]
-    item = Map.merge(original, values)
-    items = Enum.map(items, fn entry -> if entry["id"] == id, do: item, else: entry end)
+  def open(socket, id) do
+    scope = socket.assigns.scope
 
+    case Ash.get(Item, id, scope: scope, not_found_error?: false) do
+      {:ok, %Item{} = item} ->
+        show_item(socket, item)
+
+      _unavailable ->
+        socket
+        |> put_flash(:error, "Item not found.")
+        |> push_navigate(to: Path.items(scope), replace: true)
+    end
+  end
+
+  defp show_item(socket, item) do
     socket
+    |> delegate_assign(:record, item)
+    |> delegate_assign(:selected, to_entry(item))
     |> assign(:mode, :view)
-    |> delegate_assign(:records, items)
-    |> delegate_assign(:selected, item)
-    |> stream_insert(:items, item)
-    |> push_event("items:store", %{collection: "items", id: id, entry: item})
+  end
+
+  def delete(socket, id) do
+    %{scope: scope, items: %{record: %Item{id: ^id} = item}} = socket.assigns
+
+    case Ash.destroy(item, scope: scope) do
+      :ok ->
+        socket
+        |> deselect()
+        |> push_patch(to: Path.items(scope), replace: true)
+
+      {:error, _error} ->
+        put_flash(socket, :error, "Could not delete the item.")
+    end
   end
 
   def save(socket, type, values) do
-    item = Map.merge(values, %{"id" => Ecto.UUID.generate(), "type_id" => type["id"]})
+    %{scope: scope, items: %{record: record}} = socket.assigns
+    attrs = Map.take(values, ["title", "fields"])
 
-    socket
-    |> assign(:mode, :list)
-    |> delegate_assign(:records, [item | socket.assigns.items.records])
-    |> stream_insert(:items, item, at: 0)
-    |> push_event("items:store", %{collection: "items", id: item["id"], entry: item})
+    result =
+      case record do
+        %Item{} ->
+          Ash.update(record, attrs, scope: scope)
+
+        nil ->
+          key = type["id"]
+          ref = if Presets.fetch(key), do: "preset_key", else: "item_type_id"
+          Ash.create(Item, Map.put(attrs, ref, key), scope: scope)
+      end
+
+    case result do
+      {:ok, item} ->
+        socket = Form.close(socket)
+
+        if record do
+          show_item(socket, item)
+        else
+          push_patch(socket, to: Path.item(scope, item.id))
+        end
+
+      {:error, error} ->
+        put_flash(socket, :error, Exception.message(error))
+    end
+  end
+
+  defp to_entry(item) do
+    %{
+      "id" => item.id,
+      "type_id" => Item.type_key(item),
+      "title" => item.title,
+      "provider" => item.provider,
+      "fields" => item.fields
+    }
   end
 end

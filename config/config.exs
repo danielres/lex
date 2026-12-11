@@ -87,7 +87,8 @@ config :lex,
   ash_domains: [
     Lex.Wiki,
     Lex.Accounts,
-    Lex.Topics
+    Lex.Topics,
+    Lex.Items
   ],
   generators: [timestamp_type: :utc_datetime]
 

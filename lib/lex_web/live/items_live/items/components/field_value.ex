@@ -1,7 +1,7 @@
 defmodule LexWeb.ItemsLive.Items.Components.FieldValue do
   use LexWeb, :html
 
-  alias LexWeb.ItemsLive.Types.Definition
+  alias Lex.Items.Definition
 
   attr :type, :string, required: true
   attr :value, :any, required: true

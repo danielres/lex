@@ -164,7 +164,7 @@ defmodule LexWeb.PageLiveTest do
     scope |> Page.ensure!("Home")
     member = create_user("Connected Editor")
     member_scope = scope |> add_member(member, "Connected Editor")
-    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [:edit_pages])
+    {:ok, membership} = scope |> Membership.set_privileges(member_scope.membership, [:author_shared_content])
     conn = conn |> recycle() |> log_in_user(member)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")

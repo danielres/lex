@@ -116,7 +116,7 @@ defmodule Lex.Wiki.PageDocumentTest do
     {:ok, invited} = owner |> Membership.invite(user.id)
     editor = %{owner | user: user, membership: invited}
     {:ok, membership} = editor |> Membership.accept(invited, "Editor")
-    {:ok, membership} = owner |> Membership.set_privileges(membership, [:edit_pages])
+    {:ok, membership} = owner |> Membership.set_privileges(membership, [:author_shared_content])
     editor = %{editor | membership: membership}
     assert {:ok, _membership} = owner |> Membership.set_privileges(membership, [])
 

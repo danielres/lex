@@ -1,5 +1,5 @@
-defmodule LexWeb.ItemsLive.Types.Presets do
-  alias LexWeb.ItemsLive.Types.Definition
+defmodule Lex.Items.Presets do
+  alias Lex.Items.Definition
 
   @media ~S"""
   {
@@ -115,10 +115,11 @@ defmodule LexWeb.ItemsLive.Types.Presets do
   }
   """
 
-  def all do
-    for {id, json} <- [{"media", @media}, {"video", @video}, {"contact", @contact}] do
-      {:ok, type} = Definition.parse(json, id)
-      type
-    end
-  end
+  @presets (for {id, json} <- [{"media", @media}, {"video", @video}, {"contact", @contact}] do
+              {:ok, type} = Definition.parse(json, id)
+              type
+            end)
+
+  def all, do: @presets
+  def fetch(id), do: Enum.find(@presets, &(&1["id"] == id))
 end

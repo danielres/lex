@@ -2,12 +2,17 @@ defmodule LexWeb.ItemsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias Ash.Notifier.Notification
+  alias Lex.Accounts.Membership.Access
+  alias Lex.Items, as: Catalog
+  alias Lex.Items.{Item, ItemType}
   alias Lex.Scope
   alias LexWeb.ItemsLive.Items
   alias LexWeb.ItemsLive.Items.Form
   alias LexWeb.ItemsLive.Items.Index
   alias LexWeb.ItemsLive.Items.Show
   alias LexWeb.ItemsLive.Types
+  alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:items, Items, info: false)
@@ -16,36 +21,41 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def mount(params, session, socket) do
+    if connected?(socket), do: Catalog.subscribe(socket.assigns.scope.space.id)
+
     socket =
       socket
       |> delegate_mount(params, session)
-      |> assign(ready?: false, mode: :list, storage_error?: false)
+      |> Types.load()
+      |> Items.refresh_previews()
 
     {:ok, socket}
   end
 
   @impl true
-  def handle_event("items:restore", snapshot, %{assigns: %{ready?: false}} = socket)
-      when is_map(snapshot) do
-    {:noreply,
-     socket
-     |> Types.restore(snapshot["types"])
-     |> Items.restore(snapshot["items"])
-     |> assign(ready?: true)}
+  def handle_params(_params, _uri, %{assigns: %{live_action: :index}} = socket) do
+    {:noreply, show_index(socket)}
   end
 
-  def handle_event("items:restore", _snapshot, socket), do: {:noreply, socket}
-
-  def handle_event("items:storage-error", _params, socket) do
-    {:noreply, assign(socket, storage_error?: true)}
-  end
-
-  def handle_event("back", _params, socket) do
-    {:noreply, socket |> Form.close() |> Items.deselect() |> assign(mode: :list)}
+  def handle_params(%{"id" => id}, _uri, socket) do
+    {:noreply, socket |> Form.close() |> Items.open(id)}
   end
 
   @impl true
-  def handle_info(:item_type_updated, socket), do: {:noreply, Items.refresh_previews(socket)}
+  def handle_event("back", _params, %{assigns: %{live_action: :index}} = socket) do
+    {:noreply, show_index(socket)}
+  end
+
+  @impl true
+  def handle_info(%Notification{resource: ItemType}, socket) do
+    {:noreply, socket |> Types.load() |> Items.refresh_previews()}
+  end
+
+  def handle_info(%Notification{resource: Item, data: item, action: action}, socket) do
+    {:noreply, Items.sync_item(socket, action.type, item.id)}
+  end
+
+  defp show_index(socket), do: socket |> Form.close() |> Items.deselect() |> assign(:mode, :list)
 
   @impl true
   def handle_async(:youtube_lookup, result, socket),
@@ -59,20 +69,16 @@ defmodule LexWeb.ItemsLive do
         <Layouts.page_head>
           <:title>Items</:title>
           <:actions>
-            <.page_actions mode={@mode} ready?={@ready?} scope={@scope} />
+            <.page_actions mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
-      <div id="items" phx-hook="Items" data-space-id={@scope.space.id}>
-        <p :if={@storage_error?} role="alert" class="mb-3 text-error">
-          Browser storage is unavailable. Changes may be lost when you leave this page.
-        </p>
-
+      <div id="items-page" phx-hook="Items">
         <Index.render
           class={@mode != :list && "hidden"}
-          ready?={@ready?}
-          empty?={@items.records == []}
+          scope={@scope}
+          empty?={MapSet.size(@items.preview_ids) == 0}
           item_stream={@streams.items}
           types={@types}
         />
@@ -80,6 +86,7 @@ defmodule LexWeb.ItemsLive do
         <Show.render
           :if={@mode == :view}
           class="max-w-xl"
+          can_author?={Access.can?(@scope, :author_shared_content)}
           item={@items.selected}
           types={@types}
         />
@@ -101,7 +108,6 @@ defmodule LexWeb.ItemsLive do
   end
 
   attr :mode, :atom, required: true
-  attr :ready?, :boolean, required: true
   attr :scope, :map, required: true
 
   defp page_actions(%{mode: :list} = assigns) do
@@ -109,7 +115,6 @@ defmodule LexWeb.ItemsLive do
     <button
       :if={Scope.space_owner?(@scope)}
       class="btn btn-ghost btn-sm"
-      disabled={!@ready?}
       phx-click="types:manage"
       type="button"
     >
@@ -117,13 +122,19 @@ defmodule LexWeb.ItemsLive do
     </button>
 
     <button
+      :if={Access.can?(@scope, :author_shared_content)}
       class="btn btn-sm"
-      disabled={!@ready?}
       phx-click="items:form:add"
       type="button"
     >
       Add item
     </button>
+    """
+  end
+
+  defp page_actions(%{mode: :view} = assigns) do
+    ~H"""
+    <.link patch={Path.items(@scope)} class="btn btn-ghost btn-sm">Back to Items</.link>
     """
   end
 

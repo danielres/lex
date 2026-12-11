@@ -121,14 +121,14 @@ defmodule Lex.Wiki.Page do
     end
 
     policy action(:create) do
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      authorize_if {HasPrivilege, privilege: :author_shared_content}
     end
 
     policy action([:rename, :destroy]) do
       forbid_if expr(slug == "home")
       # Only allow direct deletion of standalone wiki pages (not attached to topic/membership)
       forbid_if expr(not is_nil(topic_id) or not is_nil(membership_id))
-      authorize_if {HasPrivilege, privilege: :edit_pages}
+      authorize_if {HasPrivilege, privilege: :author_shared_content}
     end
   end
 

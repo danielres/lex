@@ -1,41 +1,32 @@
 defmodule LexWeb.ItemsLive.Items.Index do
-  use LexWeb, :live_view
-  use LiveDelegate, path: [:items, :index]
+  use LexWeb, :html
 
-  alias LexWeb.ItemsLive.Items
-
-  alias LexWeb.ItemsLive.Items.Components.FieldValue
-  alias LexWeb.ItemsLive.Items.Components.Label
+  alias Lex.Items.Definition
+  alias LexWeb.ItemsLive.Items.Components.{FieldValue, Label}
   alias LexWeb.ItemsLive.Types
-  alias LexWeb.ItemsLive.Types.Definition
+  alias LexWeb.Router.Path
 
-  @impl true
-  def handle_event("open", %{"id" => id}, socket), do: {:noreply, Items.open(socket, id)}
-
-  def handle_event(_event, _params, socket), do: {:noreply, socket}
-
+  attr :scope, :map, required: true
   attr :class, :string, default: ""
-  attr :ready?, :boolean, required: true
   attr :empty?, :boolean, required: true
   attr :item_stream, :any, required: true
   attr :types, :map, required: true
 
-  @impl true
   def render(assigns) do
     ~H"""
     <section class={@class}>
-      <p :if={!@ready?} role="status">Loading Items…</p>
-      <p :if={@ready? and @empty?} class="text-sm opacity-70">No items yet.</p>
+      <p :if={@empty?} class="text-sm opacity-70">No items yet.</p>
 
       <ul id="items" phx-update="stream" class="divide-y divide-base-content/20">
         <li :for={{dom_id, item} <- @item_stream} id={dom_id}>
-          <.item_row item={item} type={Types.fetch(@types, item["type_id"])} />
+          <.item_row scope={@scope} item={item} type={Types.fetch(@types, item["type_id"])} />
         </li>
       </ul>
     </section>
     """
   end
 
+  attr :scope, :map, required: true
   attr :item, :map, required: true
   attr :type, :map, required: true
 
@@ -55,7 +46,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
             {field["label"]}
           </span>
           <%= if field["key"] == "title" do %>
-            <.view_button id={@item["id"]} class="clickable text-left">{value}</.view_button>
+            <.view_link path={Path.item(@scope, @item["id"])} class="clickable text-left">{value}</.view_link>
           <% else %>
             <div class="opacity-60 text-xs">
               <FieldValue.render type={field["type"]} value={value} />
@@ -66,46 +57,44 @@ defmodule LexWeb.ItemsLive.Items.Index do
 
       <Label.type_name name={@type["name"]} class="ml-auto" />
 
-      <.view_button
+      <.view_link
         :if={!Enum.any?(@fields, &(&1["key"] == "title"))}
         aria_label={"View #{@item["title"]}"}
         class="btn btn-ghost btn-sm"
-        id={@item["id"]}
+        path={Path.item(@scope, @item["id"])}
       >
         View
-      </.view_button>
+      </.view_link>
     </div>
     """
   end
 
   defp item_row(assigns) do
     ~H"""
-    <.view_button
+    <.view_link
       class="flex w-full items-baseline justify-between gap-4 py-2 text-left text-sm"
-      id={@item["id"]}
+      path={Path.item(@scope, @item["id"])}
     >
       <span class="clickable wrap-break-word">{@item["title"]}</span>
       <Label.type_name name={@type["name"]} class="shrink-0" />
-    </.view_button>
+    </.view_link>
     """
   end
 
   attr :aria_label, :string, default: nil
   attr :class, :string, required: true
-  attr :id, :string, required: true
+  attr :path, :string, required: true
   slot :inner_block, required: true
 
-  defp view_button(assigns) do
+  defp view_link(assigns) do
     ~H"""
-    <button
+    <.link
       aria-label={@aria_label}
       class={@class}
-      phx-click={delegate_event("open")}
-      phx-value-id={@id}
-      type="button"
+      patch={@path}
     >
       {render_slot(@inner_block)}
-    </button>
+    </.link>
     """
   end
 end

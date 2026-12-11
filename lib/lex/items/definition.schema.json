@@ -1,0 +1,243 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 120
+    },
+    "fields": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "$ref": "#/$defs/key"
+          },
+          "label": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          },
+          "type": {
+            "enum": [
+              "text",
+              "multiline_text",
+              "url"
+            ]
+          },
+          "source": {
+            "const": "data_fetcher"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "readonly": {
+            "type": "boolean"
+          },
+          "placeholder": {
+            "type": "string",
+            "maxLength": 240
+          }
+        },
+        "required": [
+          "key",
+          "label"
+        ],
+        "oneOf": [
+          {
+            "required": [
+              "type"
+            ]
+          },
+          {
+            "required": [
+              "source"
+            ]
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64
+    },
+    "create": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "update": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/step"
+      },
+      "minItems": 1,
+      "maxItems": 16
+    },
+    "preview": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/fieldEntry"
+      },
+      "minItems": 0,
+      "maxItems": 64
+    },
+    "view": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/entry"
+      },
+      "minItems": 0,
+      "maxItems": 64
+    },
+    "automations": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "on_paste": {
+            "$ref": "#/$defs/key"
+          },
+          "action": {
+            "enum": [
+              "data_fetcher",
+              "random_string",
+              "current_datetime"
+            ]
+          },
+          "map_outputs": {
+            "type": "object",
+            "propertyNames": {
+              "$ref": "#/$defs/key"
+            },
+            "minProperties": 1,
+            "maxProperties": 16,
+            "additionalProperties": {
+              "$ref": "#/$defs/key"
+            }
+          }
+        },
+        "required": [
+          "on_paste",
+          "action"
+        ],
+        "if": {
+          "properties": {
+            "action": {
+              "const": "data_fetcher"
+            }
+          }
+        },
+        "then": {
+          "not": {
+            "required": [
+              "map_outputs"
+            ]
+          }
+        },
+        "else": {
+          "required": [
+            "map_outputs"
+          ]
+        }
+      },
+      "minItems": 0,
+      "maxItems": 16
+    }
+  },
+  "required": [
+    "name",
+    "fields"
+  ],
+  "$defs": {
+    "key": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "fieldEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "field": {
+          "$ref": "#/$defs/key"
+        },
+        "readonly": {
+          "type": "boolean"
+        },
+        "label": {
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            {
+              "const": false
+            }
+          ]
+        }
+      },
+      "required": [
+        "field"
+      ]
+    },
+    "embedEntry": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "embed": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "source": {
+              "const": "data_fetcher"
+            },
+            "from": {
+              "$ref": "#/$defs/key"
+            }
+          },
+          "required": [
+            "source",
+            "from"
+          ]
+        }
+      },
+      "required": [
+        "embed"
+      ]
+    },
+    "entry": {
+      "oneOf": [
+        {
+          "$ref": "#/$defs/fieldEntry"
+        },
+        {
+          "$ref": "#/$defs/embedEntry"
+        }
+      ]
+    },
+    "step": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/fieldEntry"
+          },
+          {
+            "$ref": "#/$defs/embedEntry"
+          }
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 64
+    }
+  }
+}

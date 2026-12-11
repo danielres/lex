@@ -13,6 +13,8 @@ defmodule Lex.Items.DataFetcher do
 
   defdelegate embed_url(url), to: YouTube
 
+  def provider(url), do: detect_provider(URI.parse(url))
+
   def youtube_url?(url), do: detect_provider(URI.parse(url)) == "youtube"
 
   defp youtube_preview(uri) do

@@ -88,6 +88,10 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/items"
   end
 
+  def item(%Scope{} = scope, id) do
+    ~p"/#{scope.space.slug}/items/#{id}"
+  end
+
   def wiki(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/wiki"
   end

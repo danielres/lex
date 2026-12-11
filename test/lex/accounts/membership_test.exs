@@ -140,17 +140,17 @@ defmodule Lex.Accounts.MembershipTest do
              scope
              |> Membership.set_privileges(membership, [
                :manage_members,
-               :edit_pages,
+               :author_shared_content,
                :manage_members
              ])
 
-    assert membership.privileges == [:edit_pages, :manage_members]
+    assert membership.privileges == [:author_shared_content, :manage_members]
 
     {:ok, owner_membership} = scope |> Membership.get()
 
     assert {:error, _error} =
              scope
-             |> Membership.set_privileges(owner_membership, [:edit_pages])
+             |> Membership.set_privileges(owner_membership, [:author_shared_content])
   end
 
   test "profile editing can be delegated for active members in the same space", %{scope: scope} do
@@ -206,9 +206,9 @@ defmodule Lex.Accounts.MembershipTest do
 
     assert {:ok, membership} =
              manager_scope
-             |> Membership.set_privileges(membership, [:edit_pages, :manage_space])
+             |> Membership.set_privileges(membership, [:author_shared_content, :manage_space])
 
-    assert membership.privileges == [:edit_pages, :manage_space]
+    assert membership.privileges == [:author_shared_content, :manage_space]
   end
 
   test "privilege managers cannot read declined memberships", %{scope: scope} do
@@ -265,7 +265,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert {:error, _error} =
              manager_scope
              |> Membership.set_privileges(membership, [
-               :edit_pages,
+               :author_shared_content,
                :manage_privileges
              ])
   end

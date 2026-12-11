@@ -24,6 +24,10 @@ defmodule Lex.Accounts.Membership do
     table "memberships"
     repo Lex.Repo
 
+    custom_indexes do
+      index [:id, :space_id], unique: true
+    end
+
     references do
       reference :space, on_delete: :delete
       reference :user, on_delete: :delete

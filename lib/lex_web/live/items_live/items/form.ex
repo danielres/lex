@@ -2,6 +2,8 @@ defmodule LexWeb.ItemsLive.Items.Form do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :form]
 
+  alias Lex.Accounts.Membership.Access
+  alias Lex.Items, as: Catalog
   alias Lex.Items.Automations
   alias Lex.Items.DataFetcher
   alias LexWeb.ItemsLive.Items
@@ -9,7 +11,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   alias LexWeb.ItemsLive.Items.Form.Automation
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias LexWeb.ItemsLive.Types
-  alias LexWeb.ItemsLive.Types.Definition
+  alias Lex.Items.Definition
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -17,13 +19,16 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   @impl true
-  def handle_event("add", _params, %{assigns: %{ready?: true}} = socket) do
+  def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
     [type | _] = Types.all(socket.assigns.types)
-    {:noreply, socket |> Items.deselect() |> assign(:mode, :add_item) |> open(type, nil)}
+
+    if Access.can?(socket.assigns.scope, :author_shared_content),
+      do: {:noreply, socket |> Items.deselect() |> assign(:mode, :add_item) |> open(type, nil)},
+      else: {:noreply, socket}
   end
 
   def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> close() |> assign(:mode, :view)}
+    {:noreply, socket |> close() |> Items.open(socket.assigns.items.record.id)}
   end
 
   def handle_event(
@@ -38,7 +43,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def handle_event("change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
-      when mode in [:add_item, :edit_item] do
+      when is_map(params) and mode in [:add_item, :edit_item] do
     {:noreply, change(socket, params)}
   end
 
@@ -51,9 +56,9 @@ defmodule LexWeb.ItemsLive.Items.Form do
       when mode in [:add_item, :edit_item] do
     original = socket.assigns.items.selected
 
-    case submit(socket, Map.get(params, "item", %{}), original) do
+    case submit(socket, form_params(params), original) do
       {:continue, socket} -> {:noreply, socket}
-      {:ok, socket, type, values} -> {:noreply, socket |> close() |> Items.save(type, values)}
+      {:ok, socket, type, values} -> {:noreply, Items.save(socket, type, values)}
     end
   end
 
@@ -82,7 +87,17 @@ defmodule LexWeb.ItemsLive.Items.Form do
     |> put_form(type: nil, values: %{}, errors: %{}, step: 0)
   end
 
+  defp form_params(%{"item" => params}) when is_map(params), do: params
+  defp form_params(_params), do: %{}
+
   defp change(socket, params) do
+    fields = params["fields"]
+
+    fields =
+      if is_map(fields),
+        do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
+        else: %{}
+
     %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.items.form
 
     values =
@@ -97,11 +112,13 @@ defmodule LexWeb.ItemsLive.Items.Form do
           values
 
         %{"key" => "title"}, values ->
-          Map.merge(values, Map.take(params, ["title"]))
+          if is_binary(params["title"]),
+            do: Map.put(values, "title", params["title"]),
+            else: values
 
         %{"key" => key}, values ->
-          fields = Map.merge(values["fields"] || %{}, Map.take(params["fields"] || %{}, [key]))
-          Map.put(values, "fields", fields)
+          patch = Map.take(fields, [key])
+          Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
 
     socket =
@@ -159,12 +176,16 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp paste(socket, id, field, url) do
     form = socket.assigns.items.form
 
-    with %{"id" => ^id, "automations" => rules} <- form.type,
+    steps =
+      Definition.form_steps(form.type, item_layout(socket.assigns.mode), form.values["provider"])
+
+    with %{"id" => ^id} <- form.type,
+         true <- field in editable_field_keys(Enum.at(steps, form.step)),
          raw_url when is_binary(raw_url) <- form.values["fields"][field],
          ^url <- String.trim(raw_url),
          true <- Definition.valid_url?(url) do
-      rules
-      |> Enum.filter(&(&1["on_paste"] == field))
+      socket.assigns.scope
+      |> Catalog.paste_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
     else
       _other -> socket
@@ -197,7 +218,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   @impl true
   def render(assigns) do
     ~H"""
-    <section class={@class}>
+    <section class={@class} data-testid="item-editor">
       <h2 class="text-xl font-semibold">
         {if @mode == :edit_item, do: "Edit item", else: "Add item"}
       </h2>
@@ -221,7 +242,6 @@ defmodule LexWeb.ItemsLive.Items.Form do
         id={"item-form-#{@form.type["id"]}-#{@form.step}"}
         for={%{}}
         as={:item}
-        class="space-y-3"
         data-type-id={@form.type["id"]}
         phx-change={delegate_event("change")}
         phx-submit={delegate_event("save")}
@@ -362,12 +382,11 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
     keys = edited_keys ++ changed_keys
     keys = if draft["title"] != original["title"], do: ["title" | keys], else: keys
-    existing_fields = Map.take(draft["fields"], Map.keys(original["fields"]))
 
     values =
       values
       |> Map.take(["provider", "fields" | keys])
-      |> Map.update!("fields", &Map.merge(existing_fields, Map.take(&1, keys)))
+      |> Map.update!("fields", &Map.take(&1, keys))
 
     {values, Map.take(errors, keys)}
   end

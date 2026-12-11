@@ -2,16 +2,24 @@ defmodule LexWeb.ItemsLive.Types do
   use LexWeb, :live_view
   use LiveDelegate, path: [:types]
 
+  alias Lex.Items
+  alias Lex.Items.ItemType
   alias Lex.Scope
-  alias LexWeb.ItemsLive.Types.Definition
-  alias LexWeb.ItemsLive.Types.Presets
+  alias Lex.Items.Definition
+  alias Lex.Items.Presets
 
   def on_mount(_params, _session, socket) do
     delegate_assign(socket, %{presets: Presets.all(), custom: [], selected: nil, form: nil})
   end
 
-  def restore(socket, definitions) do
-    delegate_assign(socket, :custom, Definition.restore_types(definitions))
+  def load(socket) do
+    case Items.list_types(socket.assigns.scope) do
+      {:ok, records} ->
+        delegate_assign(socket, :custom, Enum.map(records, &ItemType.to_definition/1))
+
+      {:error, _error} ->
+        put_flash(socket, :error, "Could not load item types.")
+    end
   end
 
   def all(types), do: types.presets ++ types.custom
@@ -19,7 +27,7 @@ defmodule LexWeb.ItemsLive.Types do
   def fetch(types, id), do: Enum.find(all(types), &(&1["id"] == id))
 
   @impl true
-  def handle_event("manage", _params, %{assigns: %{ready?: true}} = socket) do
+  def handle_event("manage", _params, %{assigns: %{live_action: :index}} = socket) do
     if Scope.space_owner?(socket.assigns.scope),
       do: {:noreply, socket |> assign(:mode, :types) |> delegate_assign(:form, nil)},
       else: {:noreply, socket}
@@ -73,11 +81,12 @@ defmodule LexWeb.ItemsLive.Types do
       )
       when is_binary(json) do
     if Scope.space_owner?(socket.assigns.scope) do
-      case Definition.parse(json, form.id || Ecto.UUID.generate()) do
-        {:ok, type} ->
-          {:noreply, save_type(socket, type, form.id)}
-
-        {:error, message} ->
+      with {:ok, definition} <- Definition.decode(json),
+           {:ok, _type} <- save_type(socket.assigns.scope, form.id, definition) do
+        {:noreply, socket |> load() |> assign(:mode, :types) |> delegate_assign(:form, nil)}
+      else
+        {:error, error} ->
+          message = if is_binary(error), do: error, else: Exception.message(error)
           {:noreply, delegate_assign(socket, :form, %{form | json: json, error: message})}
       end
     else
@@ -204,26 +213,14 @@ defmodule LexWeb.ItemsLive.Types do
     end
   end
 
-  defp save_type(socket, type, nil) do
-    types = socket.assigns.types.custom ++ [type]
-    store_type(socket, type, types)
-  end
+  defp save_type(scope, nil, definition),
+    do: Ash.create(ItemType, %{definition: definition}, scope: scope)
 
-  defp save_type(socket, type, id) do
-    types =
-      Enum.map(socket.assigns.types.custom, fn existing ->
-        if existing["id"] == id, do: type, else: existing
-      end)
-
-    send(self(), :item_type_updated)
-    store_type(socket, type, types)
-  end
-
-  defp store_type(socket, type, types) do
-    socket
-    |> assign(:mode, :types)
-    |> delegate_assign(:custom, types)
-    |> delegate_assign(:form, nil)
-    |> push_event("items:store", %{collection: "types", id: type["id"], entry: type})
+  defp save_type(scope, id, definition) do
+    case Items.get_type(id, scope: scope) do
+      {:ok, %ItemType{} = type} -> Ash.update(type, %{definition: definition}, scope: scope)
+      {:ok, nil} -> {:error, "Item type no longer exists."}
+      {:error, error} -> {:error, error}
+    end
   end
 end
