@@ -7,15 +7,16 @@ defmodule LexWeb.LibraryLive.ItemType do
   @media ~S"""
   {
     "name": "Media",
+    "automations": [{"on_paste": "url", "action": "auto_media"}],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
+      {"key": "thumbnail", "label": "Thumbnail", "source": "auto_media", "readonly": true},
       {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste URL (YouTube, Google Maps, ...)"},
       {"key": "address", "label": "Address", "source": "auto_media"},
-      {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "auto_media"},
       {"key": "artist", "label": "Artist", "source": "auto_media"},
-      {"key": "notes", "label": "Notes", "type": "multiline_text"},
-      {"key": "duration", "label": "Duration", "source": "auto_media"}
+      {"key": "duration", "label": "Duration", "source": "auto_media"},
+      {"key": "description", "label": "Description", "type": "multiline_text"}
     ],
     "create": [
       [
@@ -25,16 +26,15 @@ defmodule LexWeb.LibraryLive.ItemType do
       ],
       [
         {"field": "url", "readonly": true},
+        {"field": "thumbnail"},
         {"field": "title"},
         {"field": "address"},
         {"field": "channel"},
         {"field": "description"},
         {"field": "artist"},
-        {"field": "notes"},
         {"field": "duration"}
       ]
-    ],
-    "automations": [{"on_paste": "url", "action": "auto_media"}]
+    ]
   }
   """
 
@@ -54,7 +54,8 @@ defmodule LexWeb.LibraryLive.ItemType do
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "auto_media"},
       {"key": "artist", "label": "Artist", "source": "auto_media"},
-      {"key": "duration", "label": "Duration", "source": "auto_media"}
+      {"key": "duration", "label": "Duration", "source": "auto_media"},
+      {"key": "thumbnail", "label": "Thumbnail", "source": "auto_media", "readonly": true}
     ],
     "create": [
       [
@@ -68,7 +69,8 @@ defmodule LexWeb.LibraryLive.ItemType do
         {"field": "duration"},
         {"field": "artist"},
         {"field": "channel"},
-        {"field": "description"}
+        {"field": "description"},
+        {"field": "thumbnail"}
       ]
     ],
     "update": [
@@ -78,7 +80,8 @@ defmodule LexWeb.LibraryLive.ItemType do
         {"field": "artist"},
         {"field": "duration"},
         {"field": "channel"},
-        {"field": "description"}
+        {"field": "description"},
+        {"field": "thumbnail"}
       ]
     ],
     "preview": [
@@ -91,7 +94,8 @@ defmodule LexWeb.LibraryLive.ItemType do
       {"field": "artist"},
       {"field": "duration"},
       {"field": "channel"},
-      {"field": "url"}
+      {"field": "url"},
+      {"field": "thumbnail"}
     ]
   }
   """

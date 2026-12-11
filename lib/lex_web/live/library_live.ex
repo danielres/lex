@@ -27,6 +27,7 @@ defmodule LexWeb.LibraryLive do
         item_step: 0,
         timezone: (get_connect_params(socket) || %{})["tz"] || "Etc/UTC",
         item_errors: %{},
+        youtube_lookup: nil,
         type_form: nil,
         storage_error?: false
       )
@@ -50,7 +51,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   def handle_event("back", _params, socket) do
-    {:noreply, assign(socket, mode: :list, selected_item: nil)}
+    {:noreply, socket |> clear_youtube_lookup() |> assign(mode: :list, selected_item: nil)}
   end
 
   def handle_event("view", %{"id" => id}, socket) do
@@ -68,7 +69,7 @@ defmodule LexWeb.LibraryLive do
   end
 
   def handle_event("cancel-edit-item", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, assign(socket, mode: :view)}
+    {:noreply, socket |> clear_youtube_lookup() |> assign(mode: :view)}
   end
 
   def handle_event(
@@ -113,6 +114,14 @@ defmodule LexWeb.LibraryLive do
   def handle_event("item-back", _params, %{assigns: %{mode: mode, item_step: step}} = socket)
       when mode in [:add_item, :edit_item] and step > 0 do
     {:noreply, assign(socket, item_step: step - 1, item_errors: %{})}
+  end
+
+  def handle_event(
+        "save-item",
+        _params,
+        %{assigns: %{youtube_lookup: %{status: :loading}}} = socket
+      ) do
+    {:noreply, socket}
   end
 
   def handle_event("save-item", params, %{assigns: %{mode: mode}} = socket)
@@ -211,28 +220,12 @@ defmodule LexWeb.LibraryLive do
          raw_url when is_binary(raw_url) <- socket.assigns.item_values["fields"][field],
          ^url <- String.trim(raw_url),
          true <- ItemType.valid_url?(url) do
-      draft =
+      socket =
         rules
         |> Enum.filter(&(&1["on_paste"] == field))
-        |> Enum.reduce(socket.assigns.item_values, fn rule, draft ->
-          case Automations.run(rule["action"], url) do
-            {:ok, %{provider: provider, values: values}} ->
-              apply_media_preview(draft, provider, values, field, url)
+        |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
 
-            {:ok, outputs} ->
-              apply_automation_outputs(
-                draft,
-                outputs,
-                rule["map_outputs"],
-                socket.assigns.timezone
-              )
-
-            :error ->
-              draft
-          end
-        end)
-
-      {:noreply, assign(socket, item_values: draft)}
+      {:noreply, socket}
     else
       _other -> {:noreply, socket}
     end
@@ -240,8 +233,82 @@ defmodule LexWeb.LibraryLive do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
+  @impl true
+  def handle_async(
+        :youtube_lookup,
+        result,
+        %{assigns: %{youtube_lookup: %{status: :loading} = lookup}} = socket
+      ) do
+    case result do
+      {:ok, {:ok, %{provider: provider, values: values} = preview}} ->
+        draft =
+          apply_media_preview(
+            socket.assigns.item_values,
+            provider,
+            values,
+            lookup.field,
+            lookup.url
+          )
+
+        status = if preview[:error], do: %{lookup | status: :failed}
+        {:noreply, assign(socket, item_values: draft, youtube_lookup: status)}
+
+      _error ->
+        draft =
+          apply_media_preview(
+            socket.assigns.item_values,
+            "youtube",
+            %{},
+            lookup.field,
+            lookup.url
+          )
+
+        {:noreply,
+         assign(socket, item_values: draft, youtube_lookup: %{lookup | status: :failed})}
+    end
+  end
+
+  def handle_async(:youtube_lookup, _result, socket), do: {:noreply, socket}
+
+  defp run_paste_rule(socket, %{"action" => action} = rule, field, url) do
+    if action == "auto_media" and AutoMedia.youtube_url?(url) do
+      socket
+      |> clear_youtube_lookup()
+      |> assign(youtube_lookup: %{field: field, url: url, status: :loading})
+      |> start_async(:youtube_lookup, fn -> Automations.run(action, url) end)
+    else
+      draft = socket.assigns.item_values
+
+      case Automations.run(action, url) do
+        {:ok, %{provider: provider, values: values}} ->
+          assign(socket, item_values: apply_media_preview(draft, provider, values, field, url))
+
+        {:ok, outputs} ->
+          draft =
+            apply_automation_outputs(draft, outputs, rule["map_outputs"], socket.assigns.timezone)
+
+          assign(socket, item_values: draft)
+
+        :error ->
+          socket
+      end
+    end
+  end
+
+  defp clear_youtube_lookup(socket) do
+    socket =
+      case socket.assigns.youtube_lookup do
+        %{status: :loading} -> cancel_async(socket, :youtube_lookup)
+        _other -> socket
+      end
+
+    assign(socket, youtube_lookup: nil)
+  end
+
   defp open_item_form(socket, mode, type, values) do
-    assign(socket,
+    socket
+    |> clear_youtube_lookup()
+    |> assign(
       mode: mode,
       selected_type: type,
       item_values: values,
@@ -280,6 +347,17 @@ defmodule LexWeb.LibraryLive do
           fields = Map.merge(values["fields"] || %{}, Map.take(params["fields"] || %{}, [key]))
           Map.put(values, "fields", fields)
       end)
+
+    socket =
+      case socket.assigns.youtube_lookup do
+        %{field: field, url: url} ->
+          if String.trim(draft["fields"][field] || "") == url,
+            do: socket,
+            else: clear_youtube_lookup(socket)
+
+        nil ->
+          socket
+      end
 
     assign(socket, item_values: clear_changed_media(draft))
   end
@@ -341,20 +419,34 @@ defmodule LexWeb.LibraryLive do
     preview = draft["media_preview"] || %{}
     title = values["title"]
     replace_title? = draft["title"] in [nil, "", preview[:title]]
+    description = values["description"]
+    replace_description? = draft["fields"]["description"] in [nil, "", preview[:description]]
 
     fields =
       Enum.reduce(AutoMedia.fields(provider), draft["fields"], fn %{"key" => key}, fields ->
-        case values[key] do
-          nil -> fields
-          value -> Map.put(fields, AutoMedia.field_key(key), value)
-        end
+        storage_key = AutoMedia.field_key(key)
+        value = values[key]
+
+        if is_binary(value) and fields[storage_key] in [nil, ""],
+          do: Map.put(fields, storage_key, value),
+          else: fields
       end)
+
+    fields =
+      if replace_description? and is_binary(description),
+        do: Map.put(fields, "description", description),
+        else: fields
 
     draft =
       Map.merge(draft, %{
         "provider" => provider,
         "fields" => fields,
-        "media_preview" => %{field: field, url: url, title: if(replace_title?, do: title)}
+        "media_preview" => %{
+          field: field,
+          url: url,
+          title: if(replace_title?, do: title),
+          description: if(replace_description?, do: description)
+        }
       })
 
     if replace_title?, do: Map.put(draft, "title", title), else: draft
@@ -366,6 +458,12 @@ defmodule LexWeb.LibraryLive do
     else
       keys = Enum.map(AutoMedia.fields(draft["provider"]), &AutoMedia.field_key(&1["key"]))
       fields = Map.drop(draft["fields"], keys)
+
+      fields =
+        if fields["description"] == preview[:description],
+          do: Map.delete(fields, "description"),
+          else: fields
+
       draft = draft |> Map.drop(["provider", "media_preview"]) |> Map.put("fields", fields)
 
       if draft["title"] == preview.title, do: Map.delete(draft, "title"), else: draft
@@ -436,6 +534,26 @@ defmodule LexWeb.LibraryLive do
 
   defp item_value(item, "title"), do: item["title"]
   defp item_value(item, key), do: item["fields"][key]
+
+  defp field_input_type("multiline_text"), do: "textarea"
+  defp field_input_type("image"), do: "url"
+  defp field_input_type(type), do: type
+
+  defp field_value(%{type: "image", value: value} = assigns) when is_binary(value) do
+    ~H"""
+    <%= if String.starts_with?(@value, "https://") and ItemType.valid_url?(@value) do %>
+      <img
+        src={@value}
+        alt="Video thumbnail"
+        class="max-h-64 max-w-full rounded"
+        loading="lazy"
+        referrerpolicy="no-referrer"
+      />
+    <% else %>
+      <span>{@value}</span>
+    <% end %>
+    """
+  end
 
   defp field_value(%{type: "url", value: value} = assigns) when is_binary(value) do
     ~H"""

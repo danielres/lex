@@ -1,7 +1,31 @@
 defmodule Lex.Library.AutoMedia do
+  alias Lex.Library.YouTube
+
   def run(url) do
-    provider = detect_provider(URI.parse(url))
-    {:ok, %{provider: provider, values: mock_values(provider)}}
+    uri = URI.parse(url)
+    provider = detect_provider(uri)
+
+    case provider do
+      "youtube" -> youtube_preview(uri)
+      _other -> {:ok, %{provider: provider, values: mock_values(provider)}}
+    end
+  end
+
+  def youtube_url?(url), do: detect_provider(URI.parse(url)) == "youtube"
+
+  defp youtube_preview(uri) do
+    case YouTube.resolve(uri) do
+      {:ok, values} -> {:ok, %{provider: "youtube", values: values}}
+      {:error, reason} -> {:ok, %{provider: "youtube", values: %{}, error: reason}}
+    end
+  end
+
+  def fields("youtube") do
+    [
+      %{"key" => "channel", "type" => "text"},
+      %{"key" => "duration", "type" => "text"},
+      %{"key" => "thumbnail", "type" => "image"}
+    ]
   end
 
   def fields("google_maps") do
@@ -37,11 +61,8 @@ defmodule Lex.Library.AutoMedia do
 
   defp detect_provider(_uri), do: nil
 
-  defp provider_fields("youtube"), do: ~w(channel duration)
   defp provider_fields("spotify"), do: ~w(artist)
   defp provider_fields(_provider), do: []
-
-  defp mock_values("youtube"), do: %{"title" => "Sample YouTube video", "duration" => "12:34"}
 
   defp mock_values("spotify"),
     do: %{"title" => "Sample Spotify track", "artist" => "Example Artist"}
