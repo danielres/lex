@@ -9,7 +9,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     "name": "Media",
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      {"key": "url", "label": "URL", "type": "url", "required": true},
+      {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste URL (YouTube, Google Maps, ...)"},
       {"key": "address", "label": "Address", "source": "auto_media"},
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "auto_media"},
@@ -44,7 +44,13 @@ defmodule LexWeb.LibraryLive.ItemType do
     "automations": [{"on_paste": "url", "action": "auto_media"}],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      {"key": "url", "label": "URL", "type": "url", "required": true},
+      {
+        "key": "url",
+        "label": "URL",
+        "type": "url",
+        "required": true,
+        "placeholder": "Paste a video URL (YouTube)"
+      },
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "auto_media"},
       {"key": "artist", "label": "Artist", "source": "auto_media"},
@@ -232,7 +238,7 @@ defmodule LexWeb.LibraryLive.ItemType do
         else: {:error, "Field keys must be unique."}
     else
       {:error,
-       "Each field needs a key, a label, and a type (text, multiline_text, or url) or the auto_media source. Use true or false for required."}
+       "Each field needs a key, a label, and a type (text, multiline_text, or url) or the auto_media source. Use true or false for required and text for placeholder."}
     end
   end
 
@@ -251,7 +257,8 @@ defmodule LexWeb.LibraryLive.ItemType do
   defp valid_field?(%{"key" => key, "label" => label} = field)
        when is_binary(key) and is_binary(label) do
     Regex.match?(~r/^[a-z][a-z0-9_]*$/, key) and String.trim(label) != "" and
-      valid_field_type?(field) and is_boolean(Map.get(field, "required", false))
+      valid_field_type?(field) and is_boolean(Map.get(field, "required", false)) and
+      is_binary(Map.get(field, "placeholder", ""))
   end
 
   defp valid_field?(_field), do: false

@@ -187,6 +187,7 @@
                   do: "item[title]",
                   else: "item[fields][#{field["key"]}]"
               }
+              placeholder={field["placeholder"]}
               required={field["required"] == true}
               type={if field["type"] == "multiline_text", do: "textarea", else: field["type"]}
               value={value}
