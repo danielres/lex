@@ -52,7 +52,7 @@ defmodule LexWeb.Layouts.Drawer do
         <.aside_link
           active?={@active == "library"}
           expand?={@open?}
-          icon="hero-archive-box-mini"
+          icon="hero-paper-clip-micro"
           label="Library"
           navigate={Path.library(@scope)}
         />
@@ -61,7 +61,7 @@ defmodule LexWeb.Layouts.Drawer do
           :if={Scope.space_owner?(@scope)}
           active?={@active == "admin"}
           expand?={@open?}
-          icon="hero-shield-exclamation-mini"
+          icon="hero-adjustments-horizontal-mini"
           label="Admin"
           navigate={Path.admin(@scope)}
         />
