@@ -1,129 +1,8 @@
-defmodule LexWeb.LibraryLive.ItemType do
+defmodule LexWeb.LibraryLive.Types.Definition do
   alias Lex.Library.DataFetcher
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
-
-  @media ~S"""
-  {
-    "name": "Media",
-    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
-    "fields": [
-      {"key": "title", "label": "Title", "type": "text", "required": true},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true},
-      {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste URL (YouTube, Google Maps, ...)"},
-      {"key": "address", "label": "Address", "source": "data_fetcher"},
-      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
-      {"key": "artist", "label": "Artist", "source": "data_fetcher"},
-      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
-      {"key": "description", "label": "Description", "type": "multiline_text"}
-    ],
-    "create": [
-      [
-        {"field": "url"},
-        {"field": "title", "readonly": true},
-        {"field": "duration", "readonly": true}
-      ],
-      [
-        {"field": "url", "readonly": true},
-        {"field": "thumbnail"},
-        {"field": "title"},
-        {"field": "address"},
-        {"field": "channel"},
-        {"field": "description"},
-        {"field": "artist"},
-        {"field": "duration"}
-      ]
-    ],
-    "view": [
-      {"field": "title"},
-      {"embed": {"source": "data_fetcher", "from": "url"}},
-      {"field": "url", "label": false},
-      {"field": "address"},
-      {"field": "channel"},
-      {"field": "artist"},
-      {"field": "duration"},
-      {"field": "description"}
-    ]
-  }
-  """
-
-  @video ~S"""
-  {
-    "name": "Video",
-    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
-    "fields": [
-      {"key": "title", "label": "Title", "type": "text", "required": true},
-      {
-        "key": "url",
-        "label": "URL",
-        "type": "url",
-        "required": true,
-        "placeholder": "Paste a video URL (YouTube)"
-      },
-      {"key": "description", "label": "Description", "type": "multiline_text"},
-      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
-      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true}
-    ],
-    "create": [
-      [
-        {"field": "url"},
-        {"field": "title", "readonly": true},
-        {"field": "duration", "readonly": true}
-      ],
-      [
-        {"field": "url", "readonly": true},
-        {"field": "title"},
-        {"field": "duration"},
-        {"field": "channel"},
-        {"field": "description"},
-        {"field": "thumbnail"}
-      ]
-    ],
-    "update": [
-      [
-        {"field": "title"},
-        {"field": "url"},
-        {"field": "duration"},
-        {"field": "channel"},
-        {"field": "description"},
-        {"field": "thumbnail"}
-      ]
-    ],
-    "preview": [
-      {"field": "title"},
-      {"field": "duration"}
-    ],
-    "view": [
-      {"field": "title"},
-      {"embed": {"source": "data_fetcher", "from": "url"}},
-      {"field": "url", "label": false},
-      {"field": "duration"},
-      {"field": "channel"},
-      {"field": "description"}
-    ]
-  }
-  """
-
-  @contact ~S"""
-  {
-    "name": "Contact",
-    "fields": [
-      {"key": "title", "label": "Name", "type": "text", "required": true},
-      {"key": "address", "label": "Address", "type": "multiline_text"},
-      {"key": "email", "label": "Email", "type": "text"},
-      {"key": "phone", "label": "Phone", "type": "text"}
-    ]
-  }
-  """
-
-  def presets do
-    for {id, json} <- [{"media", @media}, {"video", @video}, {"contact", @contact}] do
-      {:ok, type} = parse(json, id)
-      type
-    end
-  end
 
   def blank_json, do: to_json(%{"name" => "", "fields" => [@title_field]})
 
@@ -158,18 +37,6 @@ defmodule LexWeb.LibraryLive.ItemType do
   end
 
   defp restore_title_field(definition), do: definition
-
-  def restore_items(items, types) when is_list(items) do
-    type_ids = MapSet.new(types, & &1["id"])
-
-    for %{"id" => id, "type_id" => type_id, "title" => title, "fields" => fields} = item <- items,
-        Ecto.UUID.cast(id) == {:ok, id},
-        MapSet.member?(type_ids, type_id),
-        is_binary(title) and is_map(fields),
-        do: item
-  end
-
-  def restore_items(_items, _types), do: []
 
   defp validate(%{"name" => name, "fields" => fields} = definition, id)
        when is_binary(name) and is_list(fields) do
@@ -456,6 +323,9 @@ defmodule LexWeb.LibraryLive.ItemType do
   end
 
   defp provider_fields(provider), do: Map.new(DataFetcher.fields(provider), &{&1["key"], &1})
+
+  def item_value(item, "title"), do: item["title"]
+  def item_value(item, key), do: item["fields"][key]
 
   def validate_item(type, params) do
     fields = detail_fields(type, params["provider"])
