@@ -63,7 +63,6 @@ defmodule LexWeb.LibraryLive.ItemType do
       },
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "data_fetcher"},
-      {"key": "artist", "label": "Artist", "source": "data_fetcher"},
       {"key": "duration", "label": "Duration", "source": "data_fetcher"},
       {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true}
     ],
@@ -77,7 +76,6 @@ defmodule LexWeb.LibraryLive.ItemType do
         {"field": "url", "readonly": true},
         {"field": "title"},
         {"field": "duration"},
-        {"field": "artist"},
         {"field": "channel"},
         {"field": "description"},
         {"field": "thumbnail"}
@@ -87,7 +85,6 @@ defmodule LexWeb.LibraryLive.ItemType do
       [
         {"field": "title"},
         {"field": "url"},
-        {"field": "artist"},
         {"field": "duration"},
         {"field": "channel"},
         {"field": "description"},
@@ -101,12 +98,10 @@ defmodule LexWeb.LibraryLive.ItemType do
     "view": [
       {"field": "title"},
       {"embed": {"source": "data_fetcher", "from": "url"}},
-      {"field": "description"},
-      {"field": "artist"},
+      {"field": "url", "label": false},
       {"field": "duration"},
       {"field": "channel"},
-      {"field": "url"},
-      {"field": "thumbnail"}
+      {"field": "description"}
     ]
   }
   """
@@ -442,8 +437,11 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp resolve_field(%{"source" => "data_fetcher", "key" => key} = field, media_fields) do
     case media_fields[key] do
-      nil -> nil
-      %{"type" => type} -> Map.merge(field, %{"key" => DataFetcher.field_key(key), "type" => type})
+      nil ->
+        nil
+
+      %{"type" => type} ->
+        Map.merge(field, %{"key" => DataFetcher.field_key(key), "type" => type})
     end
   end
 
