@@ -169,6 +169,7 @@ defmodule LexWeb.LibraryLive.Items.Form do
         data-type-id={@form.type["id"]}
         phx-change="items:item-change"
         phx-submit="items:save-item"
+        class="[&_textarea]:min-h-68 space-y-4"
       >
         <%= for field <- step_fields do %>
           <%= if key = field["embed"]["from"] do %>

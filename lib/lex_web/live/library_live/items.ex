@@ -202,7 +202,7 @@ defmodule LexWeb.LibraryLive.Items do
     ~H"""
     <section class={@class}>
       <% type = Types.fetch(@types, @items.selected["type_id"]) %>
-      <p class="text-sm opacity-70">{type["name"]}</p>
+      <p class="text-sm opacity-70 small-caps">{type["name"]}</p>
 
       <div class="space-y-3">
         <%= for field <- Definition.presentation_fields(type, "view", @items.selected["provider"]) do %>

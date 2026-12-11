@@ -77,7 +77,7 @@ defmodule LexWeb.LibraryLive do
 
         <Items.show
           :if={@mode == :view}
-          class="max-w-xl space-y-4"
+          class="max-w-xl"
           items={@items}
           types={@types}
         />
