@@ -9,12 +9,12 @@ defmodule LexWeb.LibraryLive.ItemType do
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
       {"key": "url", "label": "URL", "type": "url", "required": true},
+      {"key": "address", "label": "Address", "source": "auto_media"},
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "source": "auto_media"},
       {"key": "artist", "label": "Artist", "source": "auto_media"},
       {"key": "notes", "label": "Notes", "type": "multiline_text"},
-      {"key": "duration", "label": "Duration", "source": "auto_media"},
-      {"key": "address", "label": "Address", "source": "auto_media"}
+      {"key": "duration", "label": "Duration", "source": "auto_media"}
     ],
     "steps": [
       [
