@@ -1,5 +1,5 @@
 defmodule LexWeb.LibraryLive.ItemType do
-  alias Lex.Library.AutoMedia
+  alias Lex.Library.DataFetcher
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
@@ -7,15 +7,15 @@ defmodule LexWeb.LibraryLive.ItemType do
   @media ~S"""
   {
     "name": "Media",
-    "automations": [{"on_paste": "url", "action": "auto_media"}],
+    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "auto_media", "readonly": true},
+      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true},
       {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste URL (YouTube, Google Maps, ...)"},
-      {"key": "address", "label": "Address", "source": "auto_media"},
-      {"key": "channel", "label": "Channel", "source": "auto_media"},
-      {"key": "artist", "label": "Artist", "source": "auto_media"},
-      {"key": "duration", "label": "Duration", "source": "auto_media"},
+      {"key": "address", "label": "Address", "source": "data_fetcher"},
+      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
+      {"key": "artist", "label": "Artist", "source": "data_fetcher"},
+      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
       {"key": "description", "label": "Description", "type": "multiline_text"}
     ],
     "create": [
@@ -37,7 +37,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     ],
     "view": [
       {"field": "title"},
-      {"embed": {"source": "auto_media", "from": "url"}},
+      {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "url", "label": false},
       {"field": "address"},
       {"field": "channel"},
@@ -51,7 +51,7 @@ defmodule LexWeb.LibraryLive.ItemType do
   @video ~S"""
   {
     "name": "Video",
-    "automations": [{"on_paste": "url", "action": "auto_media"}],
+    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
       {
@@ -62,10 +62,10 @@ defmodule LexWeb.LibraryLive.ItemType do
         "placeholder": "Paste a video URL (YouTube)"
       },
       {"key": "description", "label": "Description", "type": "multiline_text"},
-      {"key": "channel", "label": "Channel", "source": "auto_media"},
-      {"key": "artist", "label": "Artist", "source": "auto_media"},
-      {"key": "duration", "label": "Duration", "source": "auto_media"},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "auto_media", "readonly": true}
+      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
+      {"key": "artist", "label": "Artist", "source": "data_fetcher"},
+      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
+      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true}
     ],
     "create": [
       [
@@ -100,7 +100,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     ],
     "view": [
       {"field": "title"},
-      {"embed": {"source": "auto_media", "from": "url"}},
+      {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "description"},
       {"field": "artist"},
       {"field": "duration"},
@@ -223,15 +223,15 @@ defmodule LexWeb.LibraryLive.ItemType do
     sourced =
       for step <- steps,
           is_list(step),
-          %{"field" => key, "source" => "auto_media"} <- step,
+          %{"field" => key, "source" => "data_fetcher"} <- step,
           is_binary(key) and not MapSet.member?(keys, key),
-          do: %{"key" => key, "label" => String.capitalize(key), "source" => "auto_media"}
+          do: %{"key" => key, "label" => String.capitalize(key), "source" => "data_fetcher"}
 
     steps =
       Enum.map(steps, fn
         step when is_list(step) ->
           Enum.map(step, fn
-            %{"source" => "auto_media"} = entry -> Map.delete(entry, "source")
+            %{"source" => "data_fetcher"} = entry -> Map.delete(entry, "source")
             entry -> entry
           end)
 
@@ -253,7 +253,7 @@ defmodule LexWeb.LibraryLive.ItemType do
         else: {:error, "Field keys must be unique."}
     else
       {:error,
-       "Each field needs a key, a label, and a type (text, multiline_text, or url) or the auto_media source. Use true or false for required and text for placeholder."}
+       "Each field needs a key, a label, and a type (text, multiline_text, or url) or the data_fetcher source. Use true or false for required and text for placeholder."}
     end
   end
 
@@ -278,7 +278,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp valid_field?(_field), do: false
 
-  defp valid_field_type?(%{"source" => "auto_media"}), do: true
+  defp valid_field_type?(%{"source" => "data_fetcher"}), do: true
   defp valid_field_type?(field), do: field["type"] in ~w(text multiline_text url)
 
   defp validate_automations(rules, fields) when is_list(rules) do
@@ -297,9 +297,9 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp validate_automations(_rules, _fields), do: {:error, "Provide an array of automations."}
 
-  defp validate_automation(%{"on_paste" => source, "action" => "auto_media"}, fields) do
+  defp validate_automation(%{"on_paste" => source, "action" => "data_fetcher"}, fields) do
     if Enum.any?(fields, &(&1["key"] == source and &1["type"] == "url")),
-      do: {:ok, %{"on_paste" => source, "action" => "auto_media"}},
+      do: {:ok, %{"on_paste" => source, "action" => "data_fetcher"}},
       else: {:error, "Auto Media needs a URL field."}
   end
 
@@ -311,7 +311,7 @@ defmodule LexWeb.LibraryLive.ItemType do
               map_size(outputs) > 0 do
     source_field = Enum.find(fields, &(&1["key"] == source))
 
-    field_keys = for field <- fields, field["source"] != "auto_media", do: field["key"]
+    field_keys = for field <- fields, field["source"] != "data_fetcher", do: field["key"]
 
     if source_field["type"] == "url" and Enum.all?(Map.values(outputs), &(&1 in field_keys)) do
       {:ok, %{"on_paste" => source, "action" => action, "map_outputs" => outputs}}
@@ -334,7 +334,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     by_key = Map.new(fields, &{&1["key"], &1})
 
     media_sources =
-      for %{"action" => "auto_media", "on_paste" => key} <- automations,
+      for %{"action" => "data_fetcher", "on_paste" => key} <- automations,
           into: MapSet.new(),
           do: key
 
@@ -344,7 +344,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
       layout ->
         {:error,
-         "Check the #{layout} layout. Use declared field keys and the expected list structure. Labels must be text or false. Embeds need an auto_media URL field."}
+         "Check the #{layout} layout. Use declared field keys and the expected list structure. Labels must be text or false. Embeds need an data_fetcher URL field."}
     end
   end
 
@@ -365,7 +365,7 @@ defmodule LexWeb.LibraryLive.ItemType do
 
   defp valid_entries?(entries, fields, media_sources) when is_list(entries) do
     Enum.all?(entries, fn
-      %{"embed" => %{"source" => "auto_media", "from" => key}} ->
+      %{"embed" => %{"source" => "data_fetcher", "from" => key}} ->
         MapSet.member?(media_sources, key)
 
       %{"embed" => _embed} ->
@@ -440,10 +440,10 @@ defmodule LexWeb.LibraryLive.ItemType do
     end
   end
 
-  defp resolve_field(%{"source" => "auto_media", "key" => key} = field, media_fields) do
+  defp resolve_field(%{"source" => "data_fetcher", "key" => key} = field, media_fields) do
     case media_fields[key] do
       nil -> nil
-      %{"type" => type} -> Map.merge(field, %{"key" => AutoMedia.field_key(key), "type" => type})
+      %{"type" => type} -> Map.merge(field, %{"key" => DataFetcher.field_key(key), "type" => type})
     end
   end
 
@@ -457,7 +457,7 @@ defmodule LexWeb.LibraryLive.ItemType do
     for field <- fields, resolved = resolve_field(field, media_fields), do: resolved
   end
 
-  defp provider_fields(provider), do: Map.new(AutoMedia.fields(provider), &{&1["key"], &1})
+  defp provider_fields(provider), do: Map.new(DataFetcher.fields(provider), &{&1["key"], &1})
 
   def validate_item(type, params) do
     fields = detail_fields(type, params["provider"])

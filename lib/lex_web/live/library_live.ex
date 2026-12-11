@@ -2,7 +2,7 @@ defmodule LexWeb.LibraryLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Lex.Library.AutoMedia
+  alias Lex.Library.DataFetcher
   alias Lex.Library.Automations
   alias Lex.Scope
   alias LexWeb.LibraryLive.ItemType
@@ -271,7 +271,7 @@ defmodule LexWeb.LibraryLive do
   def handle_async(:youtube_lookup, _result, socket), do: {:noreply, socket}
 
   defp run_paste_rule(socket, %{"action" => action} = rule, field, url) do
-    if action == "auto_media" and AutoMedia.youtube_url?(url) do
+    if action == "data_fetcher" and DataFetcher.youtube_url?(url) do
       socket
       |> clear_youtube_lookup()
       |> assign(youtube_lookup: %{field: field, url: url, status: :loading})
@@ -319,7 +319,7 @@ defmodule LexWeb.LibraryLive do
 
   defp edit_draft(%{"provider" => provider} = item, type) when is_binary(provider) do
     with %{"on_paste" => field} <-
-           Enum.find(type["automations"], &(&1["action"] == "auto_media")),
+           Enum.find(type["automations"], &(&1["action"] == "data_fetcher")),
          url when is_binary(url) <- item["fields"][field] do
       Map.put(item, "media_preview", %{field: field, url: String.trim(url), title: nil})
     else
@@ -426,8 +426,8 @@ defmodule LexWeb.LibraryLive do
     replace_description? = draft["fields"]["description"] in [nil, "", preview[:description]]
 
     fields =
-      Enum.reduce(AutoMedia.fields(provider), draft["fields"], fn %{"key" => key}, fields ->
-        storage_key = AutoMedia.field_key(key)
+      Enum.reduce(DataFetcher.fields(provider), draft["fields"], fn %{"key" => key}, fields ->
+        storage_key = DataFetcher.field_key(key)
         value = values[key]
 
         if is_binary(value) and fields[storage_key] in [nil, ""],
@@ -459,7 +459,7 @@ defmodule LexWeb.LibraryLive do
     if String.trim(draft["fields"][preview.field] || "") == preview.url do
       draft
     else
-      keys = Enum.map(AutoMedia.fields(draft["provider"]), &AutoMedia.field_key(&1["key"]))
+      keys = Enum.map(DataFetcher.fields(draft["provider"]), &DataFetcher.field_key(&1["key"]))
       fields = Map.drop(draft["fields"], keys)
 
       fields =
@@ -539,7 +539,7 @@ defmodule LexWeb.LibraryLive do
   defp item_value(item, key), do: item["fields"][key]
 
   defp media_embed(assigns) do
-    assigns = assign(assigns, :src, AutoMedia.embed_url(assigns.url))
+    assigns = assign(assigns, :src, DataFetcher.embed_url(assigns.url))
 
     ~H"""
     <iframe

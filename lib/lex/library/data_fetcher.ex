@@ -1,4 +1,4 @@
-defmodule Lex.Library.AutoMedia do
+defmodule Lex.Library.DataFetcher do
   alias Lex.Library.YouTube
 
   def run(url) do
@@ -40,7 +40,7 @@ defmodule Lex.Library.AutoMedia do
     end
   end
 
-  def field_key(key), do: "auto_media.#{key}"
+  def field_key(key), do: "data_fetcher.#{key}"
 
   defp detect_provider(%URI{host: host, path: path}) when is_binary(host) do
     case String.downcase(host) do
