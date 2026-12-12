@@ -105,7 +105,7 @@ defmodule LexWeb.PageLive do
 
     page_path = if resource, do: Path.to(scope, resource), else: path
 
-    socket = assign(socket, :page_path, page_path)
+    socket = socket |> assign(page_path: page_path)
 
     if live_action == :revisions, do: Revisions.reload(socket, revision_number), else: socket
   end
@@ -379,7 +379,11 @@ defmodule LexWeb.PageLive do
 
   defp finish_editing(socket) do
     path = socket.assigns.pending_page_path
-    socket = assign(socket, live_action: :show, pending_page_path: nil)
+
+    socket =
+      socket
+      |> assign(live_action: :show)
+      |> assign(pending_page_path: nil)
 
     if path && path != socket.assigns.page_path,
       do: socket |> push_patch(to: path, replace: true),

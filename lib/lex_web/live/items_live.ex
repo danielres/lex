@@ -140,7 +140,11 @@ defmodule LexWeb.ItemsLive do
 
   defp page_actions(%{mode: mode} = assigns) do
     {label, event} = back_action(mode)
-    assigns = assign(assigns, label: label, event: event)
+
+    assigns =
+      assigns
+      |> assign(label: label)
+      |> assign(event: event)
 
     ~H"""
     <button class="btn btn-ghost btn-sm" phx-click={@event} type="button">{@label}</button>

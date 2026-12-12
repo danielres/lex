@@ -32,7 +32,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
 
   defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
     fields = Schema.presentation_fields(assigns.type, "preview")
-    assigns = assign(assigns, :fields, fields)
+    assigns = assigns |> assign(fields: fields)
 
     ~H"""
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">

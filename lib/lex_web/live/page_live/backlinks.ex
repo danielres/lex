@@ -76,7 +76,7 @@ defmodule LexWeb.PageLive.Backlinks do
         {heading, Enum.sort_by(links, &String.downcase(&1.title))}
       end
 
-    assigns = assign(assigns, :groups, groups)
+    assigns = assigns |> assign(groups: groups)
 
     ~H"""
     <section :if={@groups != []} class="space-y-1" data-testid="page-backlinks">

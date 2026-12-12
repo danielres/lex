@@ -38,7 +38,7 @@ defmodule LexWeb.PageLive.Wiki do
 
       name ->
         form = creation_form(socket.assigns.scope, name)
-        socket = assign(socket, :variant_data, %{data | creation_form: form})
+        socket = socket |> assign(variant_data: %{data | creation_form: form})
         if connected?(socket), do: clear_flash(socket, @creation_name_flash), else: socket
     end
   end
