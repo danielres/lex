@@ -20,7 +20,7 @@ defmodule Lex.Items.Schema do
   def decode(json) when is_binary(json) and byte_size(json) <= 65_536 do
     case Jason.decode(json) do
       {:ok, schema} -> {:ok, schema}
-      {:error, _error} -> {:error, "Enter valid JSON."}
+      {:error, error} -> {:error, Exception.message(error)}
     end
   end
 

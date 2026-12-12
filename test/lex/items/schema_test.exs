@@ -3,6 +3,13 @@ defmodule Lex.Items.SchemaTest do
 
   alias Lex.Items.{Schema, Presets}
 
+  test "malformed JSON surfaces the parser error" do
+    json = ~s({"fields": [{"key": "title"},]})
+    assert {:error, error} = Jason.decode(json)
+
+    assert Schema.decode(json) == {:error, Exception.message(error)}
+  end
+
   test "presets round-trip through the schema validator" do
     for preset <- Presets.all() do
       assert {:ok, ^preset} = preset |> Schema.to_json() |> Schema.parse(preset["id"])
