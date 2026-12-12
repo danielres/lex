@@ -47,7 +47,6 @@ defmodule Lex.Items.Presets do
       ]
     ],
     "view": [
-      {"field": "title"},
       {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "url", "label": false},
       {"field": "address"},
@@ -113,7 +112,6 @@ defmodule Lex.Items.Presets do
       {"field": "duration"}
     ],
     "view": [
-      {"field": "title"},
       {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "url", "label": false},
       {"field": "duration"},

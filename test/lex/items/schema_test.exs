@@ -3,6 +3,15 @@ defmodule Lex.Items.SchemaTest do
 
   alias Lex.Items.{Schema, Presets}
 
+  test "item detail fields exclude the title while previews can include it" do
+    contact = Presets.fetch("contact")
+    refute Enum.any?(Schema.presentation_fields(contact, "view"), &(&1["key"] == "title"))
+
+    custom = Map.put(contact, "view", [%{"field" => "title"}, %{"field" => "email"}])
+    assert [%{"key" => "email"}] = Schema.presentation_fields(custom, "view")
+    assert [%{"key" => "title"}] = Schema.presentation_fields(custom, "preview")
+  end
+
   test "malformed JSON surfaces the parser error" do
     json = ~s({"fields": [{"key": "title"},]})
     assert {:error, error} = Jason.decode(json)

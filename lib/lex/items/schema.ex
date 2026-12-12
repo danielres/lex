@@ -287,17 +287,19 @@ defmodule Lex.Items.Schema do
   def presentation_fields(type, layout) when layout in ~w(preview view) do
     fields = type["fields"]
 
-    case type[layout] do
-      nil when layout == "preview" ->
-        Enum.filter(fields, &(&1["key"] == "title"))
+    presentation =
+      case type[layout] do
+        nil when layout == "preview" ->
+          Enum.filter(fields, &(&1["key"] == "title"))
 
-      nil ->
-        title = Enum.find(fields, &(&1["key"] == "title"))
-        [title | without_title(fields)]
+        nil ->
+          fields
 
-      entries ->
-        resolve_entries(entries, Map.new(fields, &{&1["key"], &1}))
-    end
+        entries ->
+          resolve_entries(entries, Map.new(fields, &{&1["key"], &1}))
+      end
+
+    if layout == "view", do: without_title(presentation), else: presentation
   end
 
   defp resolve_entries(entries, fields), do: Enum.map(entries, &resolve_entry(&1, fields))

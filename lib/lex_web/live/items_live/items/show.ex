@@ -49,24 +49,14 @@ defmodule LexWeb.ItemsLive.Items.Show do
             <MediaEmbed.render url={Schema.item_value(@item, key)} />
           <% else %>
             <% value = Schema.item_value(@item, field["key"]) %>
-            <%= if field["key"] == "title" do %>
-              <p
-                :if={!is_nil(field["label_override"])}
-                class={["small-caps", Label.hidden_class(field)]}
-              >
+            <dl :if={value not in [nil, ""]}>
+              <dt class={["small-caps", Label.hidden_class(field)]}>
                 {field["label"]}
-              </p>
-              <h2 class="text-xl font-semibold">{value}</h2>
-            <% else %>
-              <dl :if={value not in [nil, ""]}>
-                <dt class={["small-caps", Label.hidden_class(field)]}>
-                  {field["label"]}
-                </dt>
-                <dd class="text-sm opacity-80 break-words">
-                  <FieldValue.render type={field["type"]} value={value} />
-                </dd>
-              </dl>
-            <% end %>
+              </dt>
+              <dd class="text-sm opacity-80 break-words">
+                <FieldValue.render type={field["type"]} value={value} />
+              </dd>
+            </dl>
           <% end %>
         <% end %>
       </div>
