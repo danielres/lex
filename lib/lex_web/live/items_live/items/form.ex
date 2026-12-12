@@ -9,7 +9,6 @@ defmodule LexWeb.ItemsLive.Items.Form do
   alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.ItemsLive.Items.Form.Automation
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
-  alias LexWeb.ItemsLive.Types
   alias Lex.Items.Schema
 
   def on_mount(_params, _session, socket) do
@@ -19,7 +18,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   @impl true
   def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
-    [type | _] = Types.all(socket.assigns.types)
+    [type | _] = socket.assigns.types
 
     if Access.can?(socket.assigns.scope, :author_shared_content),
       do: {:noreply, socket |> Items.deselect() |> assign(:mode, :add_item) |> open(type, nil)},
@@ -35,7 +34,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         %{"item" => %{"type_id" => id}},
         %{assigns: %{mode: :add_item}} = socket
       ) do
-    case Types.fetch(socket.assigns.types, id) do
+    case Catalog.find_type_schema(socket.assigns.types, id) do
       nil -> {:noreply, socket}
       type -> {:noreply, open(socket, type, nil)}
     end

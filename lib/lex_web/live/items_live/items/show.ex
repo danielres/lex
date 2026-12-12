@@ -9,12 +9,12 @@ defmodule LexWeb.ItemsLive.Items.Show do
   alias LexWeb.ItemsLive.Items.Components.Label
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias LexWeb.ItemsLive.Items.Form
-  alias LexWeb.ItemsLive.Types
+  alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
 
   @impl true
   def handle_event("edit", _params, %{assigns: %{mode: :view, items: %{selected: item}}} = socket) do
-    type = Types.fetch(socket.assigns.types, item["type_id"])
+    type = Catalog.find_type_schema(socket.assigns.types, item["type_id"])
 
     if Access.can?(socket.assigns.scope, :author_shared_content),
       do: {:noreply, socket |> assign(:mode, :edit_item) |> Form.open(type, item)},
@@ -34,13 +34,13 @@ defmodule LexWeb.ItemsLive.Items.Show do
   attr :class, :string, default: ""
   attr :item, :map, required: true
   attr :can_author?, :boolean, required: true
-  attr :types, :map, required: true
+  attr :types, :list, required: true
 
   @impl true
   def render(assigns) do
     ~H"""
     <section class={@class} data-testid="item-detail">
-      <% type = Types.fetch(@types, @item["type_id"]) %>
+      <% type = Catalog.find_type_schema(@types, @item["type_id"]) %>
       <Label.type_name name={type["name"]} class="block" />
 
       <div class="space-y-3">

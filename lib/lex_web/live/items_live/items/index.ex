@@ -1,16 +1,16 @@
 defmodule LexWeb.ItemsLive.Items.Index do
   use LexWeb, :html
 
+  alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
   alias LexWeb.ItemsLive.Items.Components.{FieldValue, Label}
-  alias LexWeb.ItemsLive.Types
   alias LexWeb.Router.Path
 
   attr :scope, :map, required: true
   attr :class, :string, default: ""
   attr :empty?, :boolean, required: true
   attr :item_stream, :any, required: true
-  attr :types, :map, required: true
+  attr :types, :list, required: true
 
   def render(assigns) do
     ~H"""
@@ -19,7 +19,11 @@ defmodule LexWeb.ItemsLive.Items.Index do
 
       <ul id="items" phx-update="stream" class="divide-y divide-base-content/20">
         <li :for={{dom_id, item} <- @item_stream} id={dom_id}>
-          <.item_row scope={@scope} item={item} type={Types.fetch(@types, item["type_id"])} />
+          <.item_row
+            scope={@scope}
+            item={item}
+            type={Catalog.find_type_schema(@types, item["type_id"])}
+          />
         </li>
       </ul>
     </section>

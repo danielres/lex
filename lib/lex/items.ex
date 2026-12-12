@@ -15,6 +15,14 @@ defmodule Lex.Items do
   def list_types(scope),
     do: ItemType |> Ash.Query.sort(inserted_at: :asc) |> Ash.read(scope: scope)
 
+  def list_type_schemas(scope) do
+    with {:ok, records} <- list_types(scope) do
+      {:ok, Presets.all() ++ Enum.map(records, &ItemType.to_schema/1)}
+    end
+  end
+
+  def find_type_schema(schemas, id), do: Enum.find(schemas, &(&1["id"] == id))
+
   def get_type(id, opts), do: Ash.get(ItemType, id, Keyword.put(opts, :not_found_error?, false))
 
   def schema({:preset, key}, _opts), do: {:ok, Presets.fetch(key)}

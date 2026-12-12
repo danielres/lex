@@ -92,6 +92,14 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/items/#{id}"
   end
 
+  def item_types(%Scope{} = scope) do
+    ~p"/#{scope.space.slug}/items/types"
+  end
+
+  def item_type(%Scope{} = scope, id) do
+    ~p"/#{scope.space.slug}/items/types/#{id}"
+  end
+
   def wiki(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/wiki"
   end

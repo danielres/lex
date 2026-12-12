@@ -1,0 +1,130 @@
+defmodule LexWeb.ItemTypeLive do
+  use LexWeb, :live_view
+  use LiveDelegate
+
+  alias Ash.Notifier.Notification
+  alias Lex.Items
+  alias Lex.Items.{ItemType, Presets, Schema}
+  alias Lex.Scope
+  alias LexWeb.ItemTypeLive.Editor
+  alias LexWeb.Router.Path
+  alias LexWeb.UI
+
+  delegate(:ui, UI)
+
+  @impl true
+  def mount(%{"type_id" => id} = params, session, socket) do
+    scope = socket.assigns.scope
+
+    if Scope.space_owner?(scope) do
+      if connected?(socket), do: Items.subscribe(scope.space.id)
+
+      socket = socket |> delegate_mount(params, session) |> assign(:form, nil) |> load_schema(id)
+      {:ok, socket}
+    else
+      {:ok, redirect(socket, to: Path.items(scope))}
+    end
+  end
+
+  @impl true
+  def handle_info(
+        %Notification{resource: ItemType, data: %{id: id}},
+        %{assigns: %{type_schema: %{"id" => id}}} = socket
+      ) do
+    {:noreply, load_schema(socket, id)}
+  end
+
+  def handle_info(%Notification{}, socket), do: {:noreply, socket}
+
+  @impl true
+  def handle_event("edit-type", _params, %{assigns: %{form: nil}} = socket) do
+    schema = socket.assigns.type_schema
+
+    if custom_type?(schema) do
+      {:noreply, assign(socket, :form, %{json: Schema.to_json(schema), error: nil})}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, :form, nil)}
+
+  def handle_event(
+        "save-type",
+        %{"type" => %{"json" => json}},
+        %{assigns: %{form: %{}, type_schema: %{"id" => id}, scope: scope}} = socket
+      )
+      when is_binary(json) do
+    with {:ok, schema} <- Schema.decode(json),
+         {:ok, %ItemType{} = type} <- Items.get_type(id, scope: scope),
+         {:ok, updated} <- Ash.update(type, %{schema: schema}, scope: scope) do
+      {:noreply, assign(socket, form: nil, type_schema: ItemType.to_schema(updated))}
+    else
+      {:ok, nil} ->
+        {:noreply, assign(socket, :form, %{json: json, error: "Item type no longer exists."})}
+
+      {:error, error} ->
+        message = if is_binary(error), do: error, else: Exception.message(error)
+        {:noreply, assign(socket, :form, %{json: json, error: message})}
+    end
+  end
+
+  def handle_event(event, _params, socket) when event in ~w(edit-type save-type),
+    do: {:noreply, socket}
+
+  defp custom_type?(%{"id" => id}), do: is_nil(Presets.fetch(id))
+
+  defp load_schema(socket, id) do
+    scope = socket.assigns.scope
+
+    case Items.schema(id, scope: scope) do
+      {:ok, %{} = schema} ->
+        assign(socket, :type_schema, schema)
+
+      _unavailable ->
+        socket
+        |> put_flash(:error, "Item type not found.")
+        |> push_navigate(to: Path.item_types(scope), replace: true)
+    end
+  end
+
+  @impl true
+  def render(assigns) do
+    ~H"""
+    <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+      <:page_head>
+        <Layouts.page_head>
+          <:title>Items</:title>
+          <:actions>
+            <.link
+              :if={is_nil(@form)}
+              class="btn btn-ghost btn-sm"
+              data-testid="back-to-item-types"
+              navigate={Path.item_types(@scope)}
+            >
+              Back to Types
+            </.link>
+            <button
+              :if={is_nil(@form) and custom_type?(@type_schema)}
+              class="btn btn-sm"
+              phx-click="edit-type"
+              type="button"
+            >
+              Edit
+            </button>
+            <button :if={@form} class="btn btn-ghost btn-sm" phx-click="cancel" type="button">
+              Cancel
+            </button>
+          </:actions>
+        </Layouts.page_head>
+      </:page_head>
+
+      <section :if={is_nil(@form)} class="max-w-2xl space-y-3" data-testid="item-type-detail">
+        <h2 class="text-xl font-semibold">{@type_schema["name"]}</h2>
+        <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Schema.to_json(@type_schema)}</code></pre>
+      </section>
+      <Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
+    </Layouts.app>
+    """
+  end
+end

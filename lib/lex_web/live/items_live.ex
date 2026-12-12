@@ -5,18 +5,16 @@ defmodule LexWeb.ItemsLive do
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
-  alias Lex.Items.{Item, ItemType}
+  alias Lex.Items.{Item, ItemType, Presets}
   alias Lex.Scope
   alias LexWeb.ItemsLive.Items
   alias LexWeb.ItemsLive.Items.Form
   alias LexWeb.ItemsLive.Items.Index
   alias LexWeb.ItemsLive.Items.Show
-  alias LexWeb.ItemsLive.Types
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:items, Items, info: false)
-  delegate(:types, Types, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -26,7 +24,7 @@ defmodule LexWeb.ItemsLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> Types.load()
+      |> load_types()
       |> Items.refresh_previews()
 
     {:ok, socket}
@@ -48,11 +46,23 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def handle_info(%Notification{resource: ItemType}, socket) do
-    {:noreply, socket |> Types.load() |> Items.refresh_previews()}
+    {:noreply, socket |> load_types() |> Items.refresh_previews()}
   end
 
   def handle_info(%Notification{resource: Item, data: item, action: action}, socket) do
     {:noreply, Items.sync_item(socket, action.type, item.id)}
+  end
+
+  defp load_types(socket) do
+    case Catalog.list_type_schemas(socket.assigns.scope) do
+      {:ok, types} ->
+        assign(socket, :types, types)
+
+      {:error, _error} ->
+        socket
+        |> assign_new(:types, &Presets.all/0)
+        |> put_flash(:error, "Could not load item types.")
+    end
   end
 
   defp show_index(socket), do: socket |> Form.close() |> Items.deselect() |> assign(:mode, :list)
@@ -96,12 +106,8 @@ defmodule LexWeb.ItemsLive do
           class="max-w-xl space-y-3"
           form={@items.form}
           mode={@mode}
-          types={Types.all(@types)}
+          types={@types}
         />
-
-        <Types.index :if={@mode == :types} class="max-w-2xl space-y-3" types={@types} />
-        <Types.show :if={@mode == :type_view} class="max-w-2xl space-y-3" types={@types} />
-        <Types.editor :if={@mode == :type_form} class="max-w-2xl space-y-3" types={@types} />
       </div>
     </Layouts.app>
     """
@@ -112,14 +118,13 @@ defmodule LexWeb.ItemsLive do
 
   defp page_actions(%{mode: :list} = assigns) do
     ~H"""
-    <button
+    <.link
       :if={Scope.space_owner?(@scope)}
       class="btn btn-ghost btn-sm"
-      phx-click="types:manage"
-      type="button"
+      navigate={Path.item_types(@scope)}
     >
       Types
-    </button>
+    </.link>
 
     <button
       :if={Access.can?(@scope, :author_shared_content)}
@@ -150,9 +155,6 @@ defmodule LexWeb.ItemsLive do
     <button class="btn btn-ghost btn-sm" phx-click={@event} type="button">{@label}</button>
     """
   end
-
-  defp back_action(mode) when mode in [:type_form, :type_view],
-    do: {"Back to Types", "types:manage"}
 
   defp back_action(:edit_item), do: {"Cancel", "items:form:cancel"}
   defp back_action(_mode), do: {"Back to Items", "back"}
