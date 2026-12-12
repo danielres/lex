@@ -1,5 +1,5 @@
 defmodule Lex.Items.Schema do
-  alias Lex.Items.DataFetcher
+  alias Lex.Items.Automations
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
@@ -55,7 +55,7 @@ defmodule Lex.Items.Schema do
          :ok <- validate_fields(fields),
          :ok <- validate_title_field(fields),
          {:ok, automations} <- validate_automations(rules, fields),
-         :ok <- validate_automation_targets(fields, automations),
+         :ok <- validate_automation_targets(automations),
          :ok <- validate_layouts(layouts, fields, automations),
          :ok <- validate_required_fields(layouts["create"], fields, automations) do
       {:ok,
@@ -77,14 +77,17 @@ defmodule Lex.Items.Schema do
     if Enum.all?(fields, &valid_field?/1) do
       keys = Enum.map(fields, & &1["key"])
 
-      if Enum.uniq(keys) == keys,
-        do: :ok,
-        else: {:error, "Field keys must be unique."}
+      case duplicate_key(keys) do
+        nil -> :ok
+        key -> {:error, ~s(Field key "#{key}" is declared twice.)}
+      end
     else
       {:error,
-       "Each field needs a key, a label, and a type (text, multiline_text, or url) or the data_fetcher source. Use true or false for required and text for placeholder."}
+       "Each field needs a key, a nonblank label, and a type (text, multiline_text, url, or image)."}
     end
   end
+
+  defp duplicate_key(keys), do: List.first(keys -- Enum.uniq(keys))
 
   defp validate_title_field(fields) do
     case Enum.find(fields, &match?(%{"key" => "title"}, &1)) do
@@ -92,7 +95,7 @@ defmodule Lex.Items.Schema do
         :ok
 
       _other ->
-        {:error, ~s(Include a required text field with the key "title".)}
+        {:error, ~s(Declare the field "title" with "type": "text" and "required": true.)}
     end
   end
 
@@ -107,8 +110,7 @@ defmodule Lex.Items.Schema do
 
   defp valid_field?(_field), do: false
 
-  defp valid_field_type?(%{"source" => "data_fetcher"}), do: true
-  defp valid_field_type?(field), do: field["type"] in ~w(text multiline_text url)
+  defp valid_field_type?(field), do: field["type"] in ~w(text multiline_text url image)
 
   defp validate_automations(rules, fields) when is_list(rules) do
     rules
@@ -126,33 +128,51 @@ defmodule Lex.Items.Schema do
 
   defp validate_automations(_rules, _fields), do: {:error, "Provide an array of automations."}
 
-  defp validate_automation(%{"on_paste" => source, "action" => "data_fetcher"}, fields) do
-    if Enum.any?(fields, &(&1["key"] == source and &1["type"] == "url")),
-      do: {:ok, %{"on_paste" => source, "action" => "data_fetcher"}},
-      else: {:error, "Data Fetcher needs a URL field."}
-  end
-
   defp validate_automation(
-         %{"on_paste" => source, "action" => action, "map_outputs" => outputs},
+         %{"on_paste" => source, "action" => action, "map_outputs" => mapping} = rule,
          fields
-       )
-       when action in ["current_datetime", "random_string"] and is_map(outputs) and
-              map_size(outputs) > 0 do
-    source_field = Enum.find(fields, &(&1["key"] == source))
+       ) do
+    field_types = Map.new(fields, &{&1["key"], &1["type"]})
 
-    field_keys = for %{"type" => type, "key" => key} <- fields, type != "url", do: key
+    if field_types[source] == "url" do
+      output_types = Automations.output_types(action)
 
-    output = if action == "current_datetime", do: "timestamp", else: "value"
-
-    if source_field["type"] == "url" and Map.keys(outputs) == [output] and
-         Enum.all?(Map.values(outputs), &(&1 in field_keys)) do
-      {:ok, %{"on_paste" => source, "action" => action, "map_outputs" => outputs}}
+      case Enum.find_value(
+             Enum.sort(mapping),
+             &mapping_error(&1, action, output_types, field_types)
+           ) do
+        nil -> {:ok, rule}
+        error -> {:error, error}
+      end
     else
-      {:error, "The automation needs a URL field and existing output fields."}
+      {:error, ~s(#{action} needs a declared URL field for on_paste. Check "#{source}".)}
     end
   end
 
-  defp validate_automation(_automation, _fields), do: {:error, "Unknown automation rule."}
+  defp mapping_error({output, destination}, action, output_types, field_types) do
+    output_type = output_types[output]
+    field_type = field_types[destination]
+
+    cond do
+      is_nil(output_type) ->
+        recognized = output_types |> Map.keys() |> Enum.sort() |> Enum.join(", ")
+        ~s(Output "#{output}" not recognized by #{action}. Recognized keys: #{recognized}.)
+
+      is_nil(field_type) ->
+        ~s(#{action} maps "#{output}" to unknown field "#{destination}".)
+
+      not compatible_types?(output_type, field_type) ->
+        ~s(#{action} output "#{output}" has type "#{output_type}" and cannot fill "#{destination}" of type "#{field_type}".)
+
+      true ->
+        nil
+    end
+  end
+
+  defp compatible_types?(output_type, field_type) do
+    output_type == field_type or
+      (output_type in ~w(text multiline_text) and field_type in ~w(text multiline_text))
+  end
 
   def data_fetcher_source(type) do
     Enum.find_value(type["automations"], fn
@@ -161,21 +181,23 @@ defmodule Lex.Items.Schema do
     end)
   end
 
-  defp validate_automation_targets(fields, rules) do
+  defp validate_automation_targets(rules) do
     sources = for %{"action" => "data_fetcher", "on_paste" => key} <- rules, do: key
     targets = for %{"map_outputs" => outputs} <- rules, key <- Map.values(outputs), do: key
-    generated? = Enum.any?(fields, &(&1["source"] == "data_fetcher"))
 
     cond do
       length(sources) > 1 -> {:error, "Use at most one Data Fetcher automation per type."}
-      generated? and sources == [] -> {:error, "Generated fields need a Data Fetcher automation."}
       Enum.uniq(targets) != targets -> {:error, "Map each output field from a single automation."}
       true -> :ok
     end
   end
 
   defp validate_required_fields(steps, fields, automations) do
-    mapped = for %{"map_outputs" => outputs} <- automations, key <- Map.values(outputs), do: key
+    mapped =
+      for %{"action" => action, "map_outputs" => outputs} <- automations,
+          action != "data_fetcher",
+          key <- Map.values(outputs),
+          do: key
 
     editable =
       case steps do
@@ -201,82 +223,69 @@ defmodule Lex.Items.Schema do
   end
 
   defp validate_layouts(layouts, fields, automations) do
-    by_key = Map.new(fields, &{&1["key"], &1})
+    field_keys = MapSet.new(fields, & &1["key"])
+    media_source = data_fetcher_source(%{"automations" => automations})
 
-    media_sources =
-      for %{"action" => "data_fetcher", "on_paste" => key} <- automations,
-          into: MapSet.new(),
-          do: key
+    Enum.find_value(@layouts, :ok, fn layout ->
+      steps = if layout in ~w(create update), do: layouts[layout], else: [layouts[layout]]
 
-    case Enum.find(@layouts, &(not valid_layout?(&1, layouts[&1], by_key, media_sources))) do
-      nil ->
-        :ok
+      steps
+      |> List.wrap()
+      |> Enum.with_index(1)
+      |> Enum.find_value(fn {entries, step} ->
+        location = if layout in ~w(create update), do: "#{layout} step #{step}", else: layout
+        layout_error(entries || [], field_keys, media_source, location)
+      end)
+    end)
+  end
 
-      layout ->
-        {:error,
-         "Check the #{layout} layout. Use declared field keys and the expected list structure. Labels must be text or false. Embeds need a data_fetcher URL field."}
+  defp layout_error(entries, field_keys, media_source, location) do
+    keys = for %{"field" => key} <- entries, do: key
+
+    if key = duplicate_key(keys) do
+      {:error, ~s(#{location} lists field "#{key}" twice.)}
+    else
+      Enum.find_value(entries, &entry_error(&1, field_keys, media_source, location))
     end
   end
 
-  defp valid_layout?(_layout, nil, _fields, _media_sources), do: true
-
-  defp valid_layout?(layout, [_ | _] = steps, fields, media_sources)
-       when layout in ~w(create update) do
-    Enum.all?(steps, fn step -> step != [] and valid_entries?(step, fields, media_sources) end)
+  defp entry_error(%{"embed" => %{"from" => key}}, _fields, media_source, location) do
+    if key != media_source do
+      {:error, ~s(#{location} embeds "#{key}", which must be the Data Fetcher URL field.)}
+    end
   end
 
-  defp valid_layout?("view", entries, fields, media_sources),
-    do: valid_entries?(entries, fields, media_sources)
+  defp entry_error(%{"field" => key} = entry, field_keys, _media_source, location) do
+    cond do
+      not MapSet.member?(field_keys, key) ->
+        {:error, ~s(#{location} references unknown field "#{key}".)}
 
-  defp valid_layout?("preview", entries, fields, _media_sources),
-    do: valid_entries?(entries, fields, MapSet.new())
+      not valid_layout_label?(Map.fetch(entry, "label")) ->
+        {:error, ~s(#{location} label for "#{key}" must be nonblank text or false.)}
 
-  defp valid_layout?(_layout, _entries, _fields, _media_sources), do: false
-
-  defp valid_entries?(entries, fields, media_sources) when is_list(entries) do
-    keys = for %{"field" => key} <- entries, do: key
-
-    Enum.uniq(keys) == keys and
-      Enum.all?(entries, fn
-        %{"embed" => %{"source" => "data_fetcher", "from" => key}} ->
-          MapSet.member?(media_sources, key)
-
-        %{"embed" => _embed} ->
-          false
-
-        %{"field" => key} = entry ->
-          Map.has_key?(fields, key) and is_boolean(Map.get(entry, "readonly", false)) and
-            valid_layout_label?(Map.fetch(entry, "label"))
-
-        _other ->
-          false
-      end)
+      true ->
+        nil
+    end
   end
-
-  defp valid_entries?(_entries, _fields, _media_sources), do: false
 
   defp valid_layout_label?(:error), do: true
   defp valid_layout_label?({:ok, false}), do: true
   defp valid_layout_label?({:ok, label}) when is_binary(label), do: String.trim(label) != ""
   defp valid_layout_label?(_label), do: false
 
-  def form_steps(type, layout, provider) when layout in ~w(create update) do
-    fields = type["fields"]
-    media_fields = provider_fields(provider)
-
+  def form_steps(type, layout) when layout in ~w(create update) do
     case type[layout] do
       nil ->
-        [resolve_fields(fields, media_fields)]
+        [type["fields"]]
 
       steps ->
-        by_key = Map.new(fields, &{&1["key"], &1})
-        Enum.map(steps, &resolve_entries(&1, by_key, media_fields))
+        by_key = Map.new(type["fields"], &{&1["key"], &1})
+        Enum.map(steps, &resolve_entries(&1, by_key))
     end
   end
 
-  def presentation_fields(type, layout, provider) when layout in ~w(preview view) do
+  def presentation_fields(type, layout) when layout in ~w(preview view) do
     fields = type["fields"]
-    media_fields = provider_fields(provider)
 
     case type[layout] do
       nil when layout == "preview" ->
@@ -284,62 +293,33 @@ defmodule Lex.Items.Schema do
 
       nil ->
         title = Enum.find(fields, &(&1["key"] == "title"))
-        [title | detail_fields(type, provider)]
+        [title | without_title(fields)]
 
       entries ->
-        resolve_entries(entries, Map.new(fields, &{&1["key"], &1}), media_fields)
+        resolve_entries(entries, Map.new(fields, &{&1["key"], &1}))
     end
   end
 
-  defp resolve_entries(entries, fields, media_fields) do
-    for entry <- entries, resolved = resolve_entry(entry, fields, media_fields), do: resolved
+  defp resolve_entries(entries, fields), do: Enum.map(entries, &resolve_entry(&1, fields))
+
+  defp resolve_entry(%{"embed" => _key} = entry, _fields), do: entry
+
+  defp resolve_entry(%{"field" => key} = entry, fields) do
+    field = Map.fetch!(fields, key)
+    label = entry["label"]
+
+    Map.merge(field, %{
+      "label" => if(is_binary(label), do: label, else: field["label"]),
+      "label_override" => label,
+      "readonly" => field["readonly"] == true or entry["readonly"] == true
+    })
   end
-
-  defp resolve_entry(%{"embed" => _key} = entry, _fields, _media_fields), do: entry
-
-  defp resolve_entry(%{"field" => key} = entry, fields, media_fields) do
-    case resolve_field(fields[key], media_fields) do
-      nil ->
-        nil
-
-      field ->
-        label = entry["label"]
-
-        Map.merge(field, %{
-          "label" => if(is_binary(label), do: label, else: field["label"]),
-          "label_override" => label,
-          "readonly" => field["readonly"] == true or entry["readonly"] == true
-        })
-    end
-  end
-
-  defp resolve_field(%{"source" => "data_fetcher", "key" => key} = field, media_fields) do
-    case media_fields[key] do
-      nil ->
-        nil
-
-      %{"type" => type} ->
-        Map.merge(field, %{"key" => DataFetcher.field_key(key), "type" => type})
-    end
-  end
-
-  defp resolve_field(field, _media_fields), do: field
-
-  def detail_fields(type, provider) do
-    resolve_fields(without_title(type["fields"]), provider_fields(provider))
-  end
-
-  defp resolve_fields(fields, media_fields) do
-    for field <- fields, resolved = resolve_field(field, media_fields), do: resolved
-  end
-
-  defp provider_fields(provider), do: Map.new(DataFetcher.fields(provider), &{&1["key"], &1})
 
   def item_value(item, "title"), do: item["title"]
   def item_value(item, key), do: item["fields"][key]
 
   def validate_item(type, params) do
-    fields = detail_fields(type, params["provider"])
+    fields = without_title(type["fields"])
 
     values =
       Map.new(fields, fn field ->
@@ -368,7 +348,7 @@ defmodule Lex.Items.Schema do
           errors
       end
 
-    {%{"title" => title, "fields" => values, "provider" => params["provider"]}, errors}
+    {%{"title" => title, "fields" => values}, errors}
   end
 
   def valid_url?(url) when is_binary(url) do

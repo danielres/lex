@@ -4,15 +4,29 @@ defmodule Lex.Items.Presets do
   @media ~S"""
   {
     "name": "Media",
-    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
+    "automations": [
+      {
+        "on_paste": "url",
+        "action": "data_fetcher",
+        "map_outputs": {
+          "title": "title",
+          "description": "description",
+          "thumbnail": "thumbnail",
+          "address": "address",
+          "channel": "channel",
+          "artist": "artist",
+          "duration": "duration"
+        }
+      }
+    ],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true},
+      {"key": "thumbnail", "label": "Thumbnail", "type": "image", "readonly": true},
       {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste URL (YouTube, Google Maps, ...)"},
-      {"key": "address", "label": "Address", "source": "data_fetcher"},
-      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
-      {"key": "artist", "label": "Artist", "source": "data_fetcher"},
-      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
+      {"key": "address", "label": "Address", "type": "multiline_text"},
+      {"key": "channel", "label": "Channel", "type": "text"},
+      {"key": "artist", "label": "Artist", "type": "text"},
+      {"key": "duration", "label": "Duration", "type": "text"},
       {"key": "description", "label": "Description", "type": "multiline_text"}
     ],
     "create": [
@@ -48,20 +62,26 @@ defmodule Lex.Items.Presets do
   @video ~S"""
   {
     "name": "Video",
-    "automations": [{"on_paste": "url", "action": "data_fetcher"}],
+    "automations": [
+      {
+        "on_paste": "url",
+        "action": "data_fetcher",
+        "map_outputs": {
+          "title": "title",
+          "description": "description",
+          "channel": "channel",
+          "duration": "duration",
+          "thumbnail": "thumbnail"
+        }
+      }
+    ],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      {
-        "key": "url",
-        "label": "URL",
-        "type": "url",
-        "required": true,
-        "placeholder": "Paste a video URL (YouTube)"
-      },
+      { "key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste a video URL (YouTube)" },
       {"key": "description", "label": "Description", "type": "multiline_text"},
-      {"key": "channel", "label": "Channel", "source": "data_fetcher"},
-      {"key": "duration", "label": "Duration", "source": "data_fetcher"},
-      {"key": "thumbnail", "label": "Thumbnail", "source": "data_fetcher", "readonly": true}
+      {"key": "channel", "label": "Channel", "type": "text"},
+      {"key": "duration", "label": "Duration", "type": "text"},
+      {"key": "thumbnail", "label": "Thumbnail", "type": "image", "readonly": true}
     ],
     "create": [
       [

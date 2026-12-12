@@ -139,7 +139,6 @@ defmodule LexWeb.ItemsLive.Items do
       "id" => item.id,
       "type_id" => Item.type_key(item),
       "title" => item.title,
-      "provider" => item.provider,
       "fields" => item.fields
     }
   end

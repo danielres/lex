@@ -5,7 +5,6 @@ defmodule LexWeb.ItemsLive.Items.Form do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
   alias Lex.Items.Automations
-  alias Lex.Items.DataFetcher
   alias LexWeb.ItemsLive.Items
   alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.ItemsLive.Items.Form.Automation
@@ -74,11 +73,9 @@ defmodule LexWeb.ItemsLive.Items.Form do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   def open(socket, type, original) do
-    values = if original, do: Automation.restore_preview(original, type), else: %{}
-
     socket
     |> clear_lookup()
-    |> put_form(type: type, values: values, errors: %{}, step: 0)
+    |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
   def close(socket) do
@@ -102,7 +99,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
     values =
       type
-      |> Schema.form_steps(item_layout(socket.assigns.mode), values["provider"])
+      |> Schema.form_steps(item_layout(socket.assigns.mode))
       |> Enum.at(step)
       |> Enum.reduce(values, fn
         %{"embed" => _key}, values ->
@@ -142,7 +139,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp previous_step(socket), do: socket
 
   defp submit(
-         %{assigns: %{items: %{form: %{lookup: %{status: :loading}}}}} = socket,
+         %{assigns: %{items: %{form: %{lookup: %{}}}}} = socket,
          _params,
          _original
        ) do
@@ -153,7 +150,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
     socket = change(socket, params)
     %{type: type, step: step, values: draft} = socket.assigns.items.form
     {values, errors} = Schema.validate_item(type, draft)
-    steps = Schema.form_steps(type, item_layout(socket.assigns.mode), draft["provider"])
+    steps = Schema.form_steps(type, item_layout(socket.assigns.mode))
 
     if step + 1 < length(steps) do
       errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
@@ -177,7 +174,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
     form = socket.assigns.items.form
 
     steps =
-      Schema.form_steps(form.type, item_layout(socket.assigns.mode), form.values["provider"])
+      Schema.form_steps(form.type, item_layout(socket.assigns.mode))
 
     with %{"id" => ^id} <- form.type,
          true <- field in editable_field_keys(Enum.at(steps, form.step)),
@@ -193,18 +190,23 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def finish_lookup(
-        %{assigns: %{items: %{form: %{lookup: %{status: :loading} = lookup} = form}}} = socket,
+        %{assigns: %{items: %{form: %{lookup: %{} = lookup} = form}}} = socket,
         result
       ) do
     case result do
-      {:ok, {:ok, %{provider: provider, values: values} = preview}} ->
-        values = Automation.apply_preview(form.values, provider, values, lookup.field, lookup.url)
-        status = if preview[:error], do: %{lookup | status: :failed}
-        put_form(socket, values: values, lookup: status)
+      {:ok, {:ok, outputs}} ->
+        values =
+          Automation.prefill(form.values, outputs, lookup.mapping, lookup.field, lookup.url)
+
+        put_form(socket, values: values, lookup: nil)
 
       _error ->
-        values = Automation.apply_preview(form.values, "youtube", %{}, lookup.field, lookup.url)
-        put_form(socket, values: values, lookup: %{lookup | status: :failed})
+        socket
+        |> put_form(lookup: nil)
+        |> Toast.put_toast(
+          :error,
+          "Could not fetch details. You can enter them manually."
+        )
     end
   end
 
@@ -234,7 +236,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         />
       </.form>
 
-      <% steps = Schema.form_steps(@form.type, item_layout(@mode), @form.values["provider"]) %>
+      <% steps = Schema.form_steps(@form.type, item_layout(@mode)) %>
       <% step_fields = Enum.at(steps, @form.step) %>
       <% next? = @form.step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
@@ -294,11 +296,8 @@ defmodule LexWeb.ItemsLive.Items.Form do
           {message}
         </p>
 
-        <p :if={match?(%{status: :loading}, @form.lookup)} class="text-sm" role="status">
-          Fetching YouTube details…
-        </p>
-        <p :if={match?(%{status: :failed}, @form.lookup)} class="text-sm" role="status">
-          Could not fetch YouTube details. You can enter them manually.
+        <p :if={not is_nil(@form.lookup)} class="text-sm" role="status">
+          Fetching details…
         </p>
 
         <div class="flex gap-2">
@@ -312,7 +311,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
           </button>
           <button
             class="btn btn-sm"
-            disabled={match?(%{status: :loading}, @form.lookup)}
+            disabled={not is_nil(@form.lookup)}
             type="submit"
           >
             {if next?, do: "Next", else: "Save item"}
@@ -323,37 +322,31 @@ defmodule LexWeb.ItemsLive.Items.Form do
     """
   end
 
-  defp run_paste_rule(socket, %{"action" => action} = rule, field, url) do
-    if action == "data_fetcher" and DataFetcher.youtube_url?(url) do
-      socket
-      |> clear_lookup()
-      |> put_form(lookup: %{field: field, url: url, status: :loading})
-      |> start_async(:youtube_lookup, fn -> Automations.run(action, url) end)
-    else
-      form = socket.assigns.items.form
+  defp run_paste_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
+    socket
+    |> clear_lookup()
+    |> put_form(lookup: %{field: field, url: url, mapping: mapping})
+    |> start_async(:data_fetcher_lookup, fn -> Automations.run("data_fetcher", url) end)
+  end
 
-      case Automations.run(action, url) do
-        {:ok, %{provider: provider, values: values}} ->
-          put_form(socket,
-            values: Automation.apply_preview(form.values, provider, values, field, url)
-          )
+  defp run_paste_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
+    form = socket.assigns.items.form
 
-        {:ok, outputs} ->
-          values =
-            Automation.apply_outputs(form.values, outputs, rule["map_outputs"], form.timezone)
+    case Automations.run(action, url) do
+      {:ok, outputs} ->
+        put_form(socket,
+          values: Automation.apply_outputs(form.values, outputs, mapping, form.timezone)
+        )
 
-          put_form(socket, values: values)
-
-        :error ->
-          socket
-      end
+      :error ->
+        socket
     end
   end
 
   defp clear_lookup(socket) do
     socket =
       case socket.assigns.items.form.lookup do
-        %{status: :loading} -> cancel_async(socket, :youtube_lookup)
+        %{} -> cancel_async(socket, :data_fetcher_lookup)
         _other -> socket
       end
 
@@ -385,7 +378,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
     values =
       values
-      |> Map.take(["provider", "fields" | keys])
+      |> Map.take(["fields" | keys])
       |> Map.update!("fields", &Map.take(&1, keys))
 
     {values, Map.take(errors, keys)}

@@ -15,7 +15,7 @@ defmodule Lex.Items.SchemaTest do
 
     assert {:error, _message} = Schema.validate(Map.put(contact, "extra", true), nil)
 
-    assert {:error, _message} =
+    assert {:error, ~s(view references unknown field "unknown".)} =
              Schema.validate(Map.put(contact, "view", [%{"field" => "unknown"}]), nil)
 
     rule = %{
@@ -26,6 +26,53 @@ defmodule Lex.Items.SchemaTest do
 
     assert {:error, _message} =
              Schema.validate(Map.update!(video, "automations", &(&1 ++ [rule])), nil)
+  end
+
+  test "schema errors name duplicate keys and explain the title requirement" do
+    contact = Presets.fetch("contact") |> Schema.payload()
+    [title | _fields] = contact["fields"]
+
+    assert {:error, ~s(Field key "title" is declared twice.)} =
+             Schema.validate(Map.update!(contact, "fields", &[title | &1]), nil)
+
+    assert {:error, ~s(Declare the field "title" with "type": "text" and "required": true.)} =
+             Schema.validate(Map.update!(contact, "fields", &tl/1), nil)
+  end
+
+  test "Data Fetcher mappings name unknown outputs and destinations and check type compatibility" do
+    video = Presets.fetch("video") |> Schema.payload()
+
+    validate_mapping = fn mapping ->
+      [rule] = video["automations"]
+      Schema.validate(%{video | "automations" => [%{rule | "map_outputs" => mapping}]}, nil)
+    end
+
+    assert {:error, message} = validate_mapping.(%{"channnel" => "channel"})
+    assert message =~ ~s(Output "channnel" not recognized by data_fetcher.)
+
+    assert message =~
+             "Recognized keys: address, artist, channel, description, duration, thumbnail, title."
+
+    assert {:error, ~s(data_fetcher maps "channel" to unknown field "creator".)} =
+             validate_mapping.(%{"channel" => "creator"})
+
+    assert {:error, message} = validate_mapping.(%{"thumbnail" => "channel"})
+
+    assert message =~
+             ~s(output "thumbnail" has type "image" and cannot fill "channel" of type "text")
+
+    assert {:ok, _schema} =
+             validate_mapping.(%{"thumbnail" => "thumbnail", "channel" => "description"})
+  end
+
+  test "a Video form resolves its explicit fields before any lookup" do
+    video = Presets.fetch("video")
+    [_url_step, details] = Schema.form_steps(video, "create")
+
+    assert %{"type" => "text"} = Enum.find(details, &(&1["key"] == "channel"))
+
+    assert %{"type" => "image", "readonly" => true} =
+             Enum.find(details, &(&1["key"] == "thumbnail"))
   end
 
   test "a create layout must let the user provide the title" do

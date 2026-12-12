@@ -31,7 +31,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
   attr :type, :map, required: true
 
   defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
-    fields = Schema.presentation_fields(assigns.type, "preview", assigns.item["provider"])
+    fields = Schema.presentation_fields(assigns.type, "preview")
     assigns = assign(assigns, :fields, fields)
 
     ~H"""

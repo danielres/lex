@@ -80,9 +80,7 @@ defmodule Lex.ItemsTest do
     assert {:error, _error} = Ash.destroy(item, scope: other_space)
 
     assert {:error, _error} =
-             Ash.update(type, %{schema: Map.put(schema, "name", "Other")},
-               scope: other_space
-             )
+             Ash.update(type, %{schema: Map.put(schema, "name", "Other")}, scope: other_space)
 
     assert {:ok, %Item{title: "Contact"}} = Ash.get(Item, item.id, scope: owner)
   end
@@ -113,7 +111,7 @@ defmodule Lex.ItemsTest do
     assert {:error, %Ash.Error.Invalid{}} = Ash.create(Item, %{attrs | title: ""}, scope: scope)
   end
 
-  test "changing a media URL drops metadata from the previous source" do
+  test "changing a media URL preserves ordinary item fields" do
     scope = create_scope()
 
     item =
@@ -122,7 +120,7 @@ defmodule Lex.ItemsTest do
         %{
           preset_key: "video",
           title: "Video",
-          fields: %{"url" => "https://youtu.be/eQxrcCr6UAc", "data_fetcher.channel" => "Channel"}
+          fields: %{"url" => "https://youtu.be/eQxrcCr6UAc", "channel" => "Channel"}
         },
         scope: scope
       )
@@ -133,7 +131,7 @@ defmodule Lex.ItemsTest do
              Ash.update(item, %{fields: %{"url" => "https://youtu.be/aBcDeFgHiJk"}}, scope: scope)
 
     assert updated.provider == "youtube"
-    refute Map.has_key?(updated.fields, "data_fetcher.channel")
+    assert updated.fields["channel"] == "Channel"
   end
 
   test "item changes are broadcast only within the owning space" do

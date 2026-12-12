@@ -45,15 +45,14 @@ defmodule Lex.Items.Item.Changes.SetValues do
 
   defp prepare_values(type, title, patch, previous_fields) do
     source = Schema.data_fetcher_source(type)
-    retained_fields = clear_previous_outputs(previous_fields || %{}, patch, source)
+    retained_fields = previous_fields || %{}
     fields = Map.merge(retained_fields, patch)
     provider = provider(fields[source])
 
     {values, errors} =
       Schema.validate_item(type, %{
         "title" => title,
-        "fields" => fields,
-        "provider" => provider
+        "fields" => fields
       })
 
     keys = if is_nil(previous_fields), do: Map.keys(values["fields"]), else: Map.keys(patch)
@@ -97,14 +96,6 @@ defmodule Lex.Items.Item.Changes.SetValues do
       {key, _value} -> {inspect(key), "is not a field for this item type"}
     end)
     |> Map.reject(fn {_key, error} -> is_nil(error) end)
-  end
-
-  defp clear_previous_outputs(previous, patch, source) do
-    if Map.has_key?(patch, source) and patch[source] != previous[source] do
-      Map.reject(previous, fn {key, _value} -> String.starts_with?(key, "data_fetcher.") end)
-    else
-      previous
-    end
   end
 
   defp provider(url) when is_binary(url) do

@@ -58,7 +58,7 @@ defmodule LexWeb.ItemsLive do
   defp show_index(socket), do: socket |> Form.close() |> Items.deselect() |> assign(:mode, :list)
 
   @impl true
-  def handle_async(:youtube_lookup, result, socket),
+  def handle_async(:data_fetcher_lookup, result, socket),
     do: {:noreply, Form.finish_lookup(socket, result)}
 
   @impl true

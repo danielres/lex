@@ -44,7 +44,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
       <Label.type_name name={type["name"]} class="block" />
 
       <div class="space-y-3">
-        <%= for field <- Schema.presentation_fields(type, "view", @item["provider"]) do %>
+        <%= for field <- Schema.presentation_fields(type, "view") do %>
           <%= if key = field["embed"]["from"] do %>
             <MediaEmbed.render url={Schema.item_value(@item, key)} />
           <% else %>

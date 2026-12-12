@@ -26,11 +26,9 @@
             "enum": [
               "text",
               "multiline_text",
-              "url"
+              "url",
+              "image"
             ]
-          },
-          "source": {
-            "const": "data_fetcher"
           },
           "required": {
             "type": "boolean"
@@ -45,19 +43,8 @@
         },
         "required": [
           "key",
-          "label"
-        ],
-        "oneOf": [
-          {
-            "required": [
-              "type"
-            ]
-          },
-          {
-            "required": [
-              "source"
-            ]
-          }
+          "label",
+          "type"
         ]
       },
       "minItems": 1,
@@ -125,27 +112,9 @@
         },
         "required": [
           "on_paste",
-          "action"
-        ],
-        "if": {
-          "properties": {
-            "action": {
-              "const": "data_fetcher"
-            }
-          }
-        },
-        "then": {
-          "not": {
-            "required": [
-              "map_outputs"
-            ]
-          }
-        },
-        "else": {
-          "required": [
-            "map_outputs"
-          ]
-        }
+          "action",
+          "map_outputs"
+        ]
       },
       "minItems": 0,
       "maxItems": 16
