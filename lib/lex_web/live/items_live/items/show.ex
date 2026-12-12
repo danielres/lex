@@ -41,7 +41,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
     ~H"""
     <section class={@class} data-testid="item-detail">
       <% type = Catalog.find_type_schema(@types, @item["type_id"]) %>
-      <Label.type_name name={type["name"]} class="block" />
+      <Label.type_name name={type["name"]} class="block mb-2 text-right" />
 
       <div class="space-y-3">
         <%= for field <- Schema.presentation_fields(type, "view") do %>
