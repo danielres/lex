@@ -53,6 +53,7 @@ defmodule LexWeb.Layouts.Drawer do
           active?={@active == "items"}
           expand?={@open?}
           icon="hero-paper-clip-micro"
+          key="4"
           label="Items"
           navigate={Path.items(@scope)}
         />
