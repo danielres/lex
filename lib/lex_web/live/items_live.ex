@@ -77,8 +77,14 @@ defmodule LexWeb.ItemsLive do
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
         <Layouts.page_head>
-          <:title>Items</:title>
-          <:actions>
+          <:crumb>
+            <span :if={@live_action == :index} class="opacity-80">Items</span>
+            <.link :if={@live_action == :show} class="clickable" patch={Path.items(@scope)}>
+              Items
+            </.link>
+          </:crumb>
+          <:title>{if @live_action == :index, do: "Overview", else: @items.selected["title"]}</:title>
+          <:actions :if={@mode != :view}>
             <.page_actions mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
@@ -134,12 +140,6 @@ defmodule LexWeb.ItemsLive do
     >
       Add item
     </button>
-    """
-  end
-
-  defp page_actions(%{mode: :view} = assigns) do
-    ~H"""
-    <.link patch={Path.items(@scope)} class="btn btn-ghost btn-sm">Back to Items</.link>
     """
   end
 

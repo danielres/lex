@@ -94,16 +94,18 @@ defmodule LexWeb.ItemTypeLive do
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
         <Layouts.page_head>
-          <:title>Items</:title>
-          <:actions>
+          <:crumb><.link class="clickable" navigate={Path.items(@scope)}>Items</.link></:crumb>
+          <:crumb>
             <.link
-              :if={is_nil(@form)}
-              class="btn btn-ghost btn-sm"
+              class="clickable"
               data-testid="back-to-item-types"
               navigate={Path.item_types(@scope)}
             >
-              Back to Types
+              Types
             </.link>
+          </:crumb>
+          <:title>{@type_schema["name"]}</:title>
+          <:actions>
             <button
               :if={is_nil(@form) and custom_type?(@type_schema)}
               class="btn btn-sm"
