@@ -75,14 +75,9 @@ defmodule LexWeb.ItemTypesLive do
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
-        <Layouts.page_head>
+        <Layouts.page_head done_event={if @form, do: "cancel"}>
           <:crumb><.link class="clickable" navigate={Path.items(@scope)}>Items</.link></:crumb>
           <:title>Types</:title>
-          <:actions :if={@form}>
-            <button class="btn btn-ghost btn-sm" phx-click="cancel" type="button">
-              Back to Types
-            </button>
-          </:actions>
         </Layouts.page_head>
       </:page_head>
 

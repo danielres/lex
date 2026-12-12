@@ -22,7 +22,7 @@ defmodule LexWeb.ItemTypesLiveTest do
     assert has_element?(view, "[data-testid='item-type-editor']")
     refute_patched(view)
 
-    render_click(view, "cancel")
+    view |> element("[data-testid='page-done']") |> render_click()
     assert has_element?(view, "[data-testid='item-type-detail']")
     refute_patched(view)
 

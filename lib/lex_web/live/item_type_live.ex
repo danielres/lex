@@ -93,7 +93,7 @@ defmodule LexWeb.ItemTypeLive do
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
-        <Layouts.page_head>
+        <Layouts.page_head done_event={if @form, do: "cancel"}>
           <:crumb><.link class="clickable" navigate={Path.items(@scope)}>Items</.link></:crumb>
           <:crumb>
             <.link
@@ -105,18 +105,8 @@ defmodule LexWeb.ItemTypeLive do
             </.link>
           </:crumb>
           <:title>{@type_schema["name"]}</:title>
-          <:actions>
-            <button
-              :if={is_nil(@form) and custom_type?(@type_schema)}
-              class="btn btn-sm"
-              phx-click="edit-type"
-              type="button"
-            >
-              Edit
-            </button>
-            <button :if={@form} class="btn btn-ghost btn-sm" phx-click="cancel" type="button">
-              Cancel
-            </button>
+          <:actions :if={is_nil(@form)}>
+            <.action_buttons can_edit?={custom_type?(@type_schema)} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
@@ -127,6 +117,19 @@ defmodule LexWeb.ItemTypeLive do
       </section>
       <Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
     </Layouts.app>
+    """
+  end
+
+  attr :can_edit?, :boolean, required: true
+
+  defp action_buttons(assigns) do
+    ~H"""
+    <Layouts.action_button
+      :if={@can_edit?}
+      icon="hero-pencil-mini"
+      phx-click="edit-type"
+      title="Edit type"
+    />
     """
   end
 end

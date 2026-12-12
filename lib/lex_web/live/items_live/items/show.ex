@@ -3,8 +3,6 @@ defmodule LexWeb.ItemsLive.Items.Show do
   use LiveDelegate, path: [:items, :show]
 
   alias Lex.Accounts.Membership.Access
-  alias LexWeb.ItemsLive.Items
-
   alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.ItemsLive.Items.Components.Label
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
@@ -21,19 +19,10 @@ defmodule LexWeb.ItemsLive.Items.Show do
       else: {:noreply, socket}
   end
 
-  def handle_event(
-        "delete",
-        %{"id" => id},
-        %{assigns: %{mode: :view, items: %{selected: %{"id" => id}}}} = socket
-      ) do
-    {:noreply, Items.delete(socket, id)}
-  end
-
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   attr :class, :string, default: ""
   attr :item, :map, required: true
-  attr :can_author?, :boolean, required: true
   attr :types, :list, required: true
 
   @impl true
@@ -59,19 +48,6 @@ defmodule LexWeb.ItemsLive.Items.Show do
             </dl>
           <% end %>
         <% end %>
-      </div>
-
-      <div :if={@can_author?} class="flex gap-2">
-        <button class="btn btn-sm" phx-click={delegate_event("edit")} type="button">Edit item</button>
-        <button
-          class="btn btn-soft btn-error btn-sm"
-          data-confirm="Delete this item?"
-          phx-click={delegate_event("delete")}
-          phx-value-id={@item["id"]}
-          type="button"
-        >
-          Delete item
-        </button>
       </div>
     </section>
     """

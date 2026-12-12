@@ -21,7 +21,7 @@ defmodule LexWeb.ItemsLiveTest do
     assert has_element?(view, "[data-testid='item-editor']")
     refute_patched(view)
 
-    render_click(view, "items:form:cancel")
+    view |> element("[data-testid='page-done']") |> render_click()
     assert has_element?(view, "[data-testid='item-detail']")
     refute_patched(view)
   end

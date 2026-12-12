@@ -61,6 +61,14 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def handle_event(
+        "delete",
+        %{"id" => id},
+        %{assigns: %{mode: :edit_item, items: %{selected: %{"id" => id}}}} = socket
+      ) do
+    {:noreply, Items.delete(socket, id)}
+  end
+
+  def handle_event(
         "paste",
         %{"type_id" => id, "field" => field, "url" => url},
         %{assigns: %{mode: mode}} = socket
@@ -211,6 +219,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   def finish_lookup(socket, _result), do: socket
 
+  attr :can_author?, :boolean, required: true
   attr :class, :string, default: ""
   attr :form, :map, required: true
   attr :mode, :atom, required: true
@@ -220,9 +229,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   def render(assigns) do
     ~H"""
     <section class={@class} data-testid="item-editor">
-      <h2 class="text-xl font-semibold">
-        {if @mode == :edit_item, do: "Edit item", else: "Add item"}
-      </h2>
+      <h2 :if={@mode == :edit_item} class="text-xl font-semibold">Edit item</h2>
 
       <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change={delegate_event("choose-type")}>
         <.input
@@ -314,6 +321,16 @@ defmodule LexWeb.ItemsLive.Items.Form do
             type="submit"
           >
             {if next?, do: "Next", else: "Save item"}
+          </button>
+          <button
+            :if={@mode == :edit_item and not next? and @can_author?}
+            class="btn btn-soft btn-error btn-sm"
+            data-confirm="Delete this item?"
+            phx-click={delegate_event("delete")}
+            phx-value-id={@form.values["id"]}
+            type="button"
+          >
+            Delete item
           </button>
         </div>
       </.form>

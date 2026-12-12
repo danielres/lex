@@ -73,19 +73,21 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :can_author?, Access.can?(assigns.scope, :author_shared_content))
+
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <:page_head>
-        <Layouts.page_head>
+        <Layouts.page_head done_event={done_event(@mode)}>
           <:crumb>
             <span :if={@live_action == :index} class="opacity-80">Items</span>
             <.link :if={@live_action == :show} class="clickable" patch={Path.items(@scope)}>
               Items
             </.link>
           </:crumb>
-          <:title>{if @live_action == :index, do: "Overview", else: @items.selected["title"]}</:title>
-          <:actions :if={@mode != :view}>
-            <.page_actions mode={@mode} scope={@scope} />
+          <:title>{page_title(@mode, @items.selected)}</:title>
+          <:actions :if={@mode in [:list, :view]}>
+            <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
@@ -101,15 +103,14 @@ defmodule LexWeb.ItemsLive do
 
         <Show.render
           :if={@mode == :view}
-          class="max-w-xl"
-          can_author?={Access.can?(@scope, :author_shared_content)}
           item={@items.selected}
           types={@types}
         />
 
         <Form.render
           :if={@mode in [:add_item, :edit_item]}
-          class="max-w-xl space-y-3"
+          can_author?={@can_author?}
+          class="space-y-3"
           form={@items.form}
           mode={@mode}
           types={@types}
@@ -119,10 +120,11 @@ defmodule LexWeb.ItemsLive do
     """
   end
 
+  attr :can_author?, :boolean, required: true
   attr :mode, :atom, required: true
   attr :scope, :map, required: true
 
-  defp page_actions(%{mode: :list} = assigns) do
+  defp action_buttons(%{mode: :list} = assigns) do
     ~H"""
     <.link
       :if={Scope.space_owner?(@scope)}
@@ -133,7 +135,7 @@ defmodule LexWeb.ItemsLive do
     </.link>
 
     <button
-      :if={Access.can?(@scope, :author_shared_content)}
+      :if={@can_author?}
       class="btn btn-sm"
       phx-click="items:form:add"
       type="button"
@@ -143,19 +145,22 @@ defmodule LexWeb.ItemsLive do
     """
   end
 
-  defp page_actions(%{mode: mode} = assigns) do
-    {label, event} = back_action(mode)
-
-    assigns =
-      assigns
-      |> assign(label: label)
-      |> assign(event: event)
-
+  defp action_buttons(%{mode: :view} = assigns) do
     ~H"""
-    <button class="btn btn-ghost btn-sm" phx-click={@event} type="button">{@label}</button>
+    <Layouts.action_button
+      :if={@can_author?}
+      icon="hero-pencil-mini"
+      phx-click="items:show:edit"
+      title="Edit item"
+    />
     """
   end
 
-  defp back_action(:edit_item), do: {"Cancel", "items:form:cancel"}
-  defp back_action(_mode), do: {"Back to Items", "back"}
+  defp page_title(:list, _item), do: "Overview"
+  defp page_title(:add_item, _item), do: "Add item"
+  defp page_title(_mode, %{"title" => title}), do: title
+
+  defp done_event(:add_item), do: "back"
+  defp done_event(:edit_item), do: "items:form:cancel"
+  defp done_event(_mode), do: nil
 end
