@@ -37,13 +37,13 @@ defmodule Lex.Items.Presets do
       ],
       [
         {"field": "url", "readonly": true},
-        {"field": "thumbnail"},
         {"field": "title"},
+        {"field": "duration"},
+        {"field": "thumbnail"},
         {"field": "address"},
         {"field": "channel"},
-        {"field": "description"},
         {"field": "artist"},
-        {"field": "duration"}
+        {"field": "description"}
       ]
     ],
     "view": [
@@ -92,9 +92,9 @@ defmodule Lex.Items.Presets do
         {"field": "url", "readonly": true},
         {"field": "title"},
         {"field": "duration"},
+        {"field": "thumbnail"},
         {"field": "channel"},
-        {"field": "description"},
-        {"field": "thumbnail"}
+        {"field": "description"}
       ]
     ],
     "update": [
