@@ -253,7 +253,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         data-type-id={@form.type["id"]}
         phx-change={delegate_event("change")}
         phx-submit={delegate_event("save")}
-        class="[&_textarea]:min-h-68 space-y-4"
+        class="space-y-4"
       >
         <%= for field <- step_fields do %>
           <%= if key = field["embed"]["from"] do %>
@@ -266,31 +266,42 @@ defmodule LexWeb.ItemsLive.Items.Form do
               if field["key"] == "title",
                 do: "item-title",
                 else: "item-field-#{field["key"]}" %>
-            <label :if={hidden_label?} for={id} class="sr-only">{field["label"]}</label>
-            <.input
-              data-paste-field={
-                if !readonly? and MapSet.member?(paste_fields, field["key"]),
-                  do: field["key"]
-              }
-              disabled={readonly?}
-              errors={List.wrap(@form.errors[field["key"]])}
-              id={id}
-              label={if !hidden_label?, do: field["label"]}
-              name={
-                if field["key"] == "title",
-                  do: "item[title]",
-                  else: "item[fields][#{field["key"]}]"
-              }
-              placeholder={field["placeholder"]}
-              required={field["required"] == true and !readonly?}
-              type={field_input_type(field["type"])}
-              value={value}
-            />
-            <FieldValue.render
-              :if={readonly? and field["type"] == "image" and value not in [nil, ""]}
-              type="image"
-              value={value}
-            />
+            <div
+              class={[
+                "[&_textarea]:field-sizing-content",
+                "[&_textarea]:min-h-[3lh]",
+                "[&_textarea]:max-h-96",
+                "[&_textarea]:overflow-y-auto",
+                readonly? && "opacity-60 [&_*]:border-none"
+              ]}
+              inert={readonly?}
+            >
+              <label :if={hidden_label?} for={id} class="sr-only">{field["label"]}</label>
+              <.input
+                inert={readonly?}
+                data-paste-field={
+                  if !readonly? and MapSet.member?(paste_fields, field["key"]),
+                    do: field["key"]
+                }
+                errors={List.wrap(@form.errors[field["key"]])}
+                id={id}
+                label={if !hidden_label?, do: field["label"]}
+                name={
+                  if field["key"] == "title",
+                    do: "item[title]",
+                    else: "item[fields][#{field["key"]}]"
+                }
+                placeholder={field["placeholder"]}
+                required={field["required"] == true and !readonly?}
+                type={field_input_type(field["type"])}
+                value={value}
+              />
+              <FieldValue.render
+                :if={readonly? and field["type"] == "image" and value not in [nil, ""]}
+                type="image"
+                value={value}
+              />
+            </div>
           <% end %>
         <% end %>
 

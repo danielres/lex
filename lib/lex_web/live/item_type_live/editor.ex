@@ -13,23 +13,18 @@ defmodule LexWeb.ItemTypeLive.Editor do
       {render_slot(@inner_block)}
 
       <.form for={%{}} as={:type} class="space-y-3" phx-submit="save-type">
-        <div class={[
-          "[&_textarea]:font-mono",
-          "[&_textarea]:leading-tight",
-          "[&_textarea]:min-h-92"
-        ]}>
-          <.input
-            errors={List.wrap(@form.error)}
-            id="item-type-json"
-            label="Type schema (JSON)"
-            name="type[json]"
-            required
-            rows="12"
-            spellcheck="false"
-            type="textarea"
-            value={@form.json}
-          />
-        </div>
+        <.input
+          class="textarea w-full field-sizing-content min-h-[3lh] max-h-[60dvh] overflow-y-auto font-mono leading-tight"
+          errors={List.wrap(@form.error)}
+          id="item-type-json"
+          label="Type schema (JSON)"
+          name="type[json]"
+          required
+          rows="12"
+          spellcheck="false"
+          type="textarea"
+          value={@form.json}
+        />
         <button class="btn btn-sm" type="submit">Save type</button>
       </.form>
     </section>
