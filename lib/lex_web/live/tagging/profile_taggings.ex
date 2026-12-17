@@ -28,7 +28,7 @@ defmodule LexWeb.Live.Tagging.ProfileTaggings do
           text={group.self_assessment.text}
         />
 
-        <Components.endorsements :if={group.endorsements != []}>
+        <Components.member_rows :if={group.endorsements != []}>
           <Components.endorsement
             :for={endorsement <- group.endorsements}
             endorsement={endorsement}
@@ -40,7 +40,7 @@ defmodule LexWeb.Live.Tagging.ProfileTaggings do
               {render_slot(@endorsement_actions, %{endorsement: endorsement, topic: group.topic})}
             </:action_buttons>
           </Components.endorsement>
-        </Components.endorsements>
+        </Components.member_rows>
       </Components.card>
     </Components.cards>
     """

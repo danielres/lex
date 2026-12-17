@@ -32,13 +32,13 @@ defmodule LexWeb.Live.Tagging.TopicTaggings do
           text={group.self_assessment.text}
         />
 
-        <Components.endorsements :if={group.endorsements != []}>
+        <Components.member_rows :if={group.endorsements != []}>
           <Components.endorsement
             :for={endorsement <- group.endorsements}
             endorsement={endorsement}
             scope={@scope}
           />
-        </Components.endorsements>
+        </Components.member_rows>
       </Components.card>
     </Components.cards>
     """

@@ -252,7 +252,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
             <.link class="clickable" navigate={Path.to(@scope, group.topic)}>{group.topic.name}</.link>
           </:title>
 
-          <Components.endorsements>
+          <Components.member_rows>
             <Components.member_row
               :for={tagging <- group.taggings}
               scope={@scope}
@@ -277,7 +277,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
                 show_value?={false}
               />
             </Components.member_row>
-          </Components.endorsements>
+          </Components.member_rows>
         </Components.card>
       </Components.cards>
     </section>

@@ -52,7 +52,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   slot :inner_block, required: true
 
-  def endorsements(assigns) do
+  def member_rows(assigns) do
     ~H"""
     <div class="space-y-0">
       <%!-- <h3 class="small-caps opacity-80 flex items-center gap-2"> --%>
