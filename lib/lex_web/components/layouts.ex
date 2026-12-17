@@ -218,8 +218,9 @@ defmodule LexWeb.Layouts do
         "aria-label": assigns.title,
         title: assigns.title,
         class: [
-          "btn btn-sm btn-circle hover:btn-info",
-          assigns.active? && "btn-info",
+          "btn btn-sm btn-circle hover:bg-info border-none",
+          !assigns.active? && "bg-transparent",
+          assigns.active? && "bg-info",
           assigns.class
         ]
       })
