@@ -12,7 +12,7 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias LexWeb.ItemsLive.Items
-  alias LexWeb.ItemsLive.Items.Components.Label
+  alias LexWeb.ItemsLive.Items.Components
   alias LexWeb.ItemsLive.Items.Form
   alias LexWeb.ItemsLive.Items.Index
   alias LexWeb.ItemsLive.Items.Show
@@ -98,7 +98,7 @@ defmodule LexWeb.ItemsLive do
           </:crumb>
           <:title>
             {page_title(@mode, @items.selected)}
-            <Label.type_name
+            <Components.type_name
               :if={type = Catalog.find_type_schema(@types, @items.selected["type_id"])}
               name={type["name"]}
               class="ml-2"

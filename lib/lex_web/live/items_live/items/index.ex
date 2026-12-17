@@ -3,7 +3,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
 
   alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
-  alias LexWeb.ItemsLive.Items.Components.Label
+  alias LexWeb.ItemsLive.Items.Components
   alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.Router.Path
 
@@ -57,7 +57,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
         </div>
       <% end %>
 
-      <Label.type_name name={@type["name"]} class="ml-auto" />
+      <Components.type_name name={@type["name"]} class="ml-auto" />
 
       <.view_link
         :if={!Enum.any?(@fields, &(&1.key == "title"))}
@@ -78,7 +78,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
       path={Path.item(@scope, @item["id"])}
     >
       <span class="clickable wrap-break-word">{@item["title"]}</span>
-      <Label.type_name name={@type["name"]} class="shrink-0" />
+      <Components.type_name name={@type["name"]} class="shrink-0" />
     </.view_link>
     """
   end

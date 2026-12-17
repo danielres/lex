@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Items.Components.Label do
+defmodule LexWeb.ItemsLive.Items.Components do
   use LexWeb, :html
 
   attr :name, :string, required: true
@@ -9,7 +9,4 @@ defmodule LexWeb.ItemsLive.Items.Components.Label do
     <span class={["text-sm opacity-70 small-caps", @class]}>{@name}</span>
     """
   end
-
-  def hidden_class(%{"label_override" => false}), do: "sr-only"
-  def hidden_class(_field), do: nil
 end
