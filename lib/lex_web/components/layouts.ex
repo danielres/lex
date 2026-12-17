@@ -5,9 +5,8 @@ defmodule LexWeb.Layouts do
   """
   use LexWeb, :html
 
+  alias __MODULE__, as: This
   alias LexWeb.Components.Shortcut
-  alias LexWeb.Layouts.Drawer
-  alias LexWeb.Layouts.Navbar
 
   # Embed all files in layouts/* within this module.
   # The default root.html.heex file contains the HTML
@@ -51,14 +50,14 @@ defmodule LexWeb.Layouts do
       <div class={[
         @ui.drawer_open? && "max-sm:opacity-0"
       ]}>
-        <Navbar.render
+        <This.Navbar.render
           drawer_open?={@ui.drawer_open?}
           scope={@scope}
           socket={@socket}
         />
       </div>
 
-      <Drawer.render
+      <This.Drawer.render
         active={@active}
         open?={@ui.drawer_open?}
         scope={@scope}
@@ -79,7 +78,7 @@ defmodule LexWeb.Layouts do
             {render_slot(@inner_block)}
           </div>
         </div>
-      </Drawer.render>
+      </This.Drawer.render>
     </div>
 
     <Toast.toast_group flash={@flash} connection_toasts={true} theme="system" rich_colors={false} />
