@@ -90,7 +90,7 @@ defmodule Lex.Items.Item do
 
   relationships do
     belongs_to :space, Lex.Accounts.Space, allow_nil?: false
-    belongs_to :item_type, Lex.Items.ItemType
+    belongs_to :item_type, Lex.Items.Type
     belongs_to :author, Membership, allow_nil?: false
   end
 

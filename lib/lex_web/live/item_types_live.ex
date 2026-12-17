@@ -4,7 +4,7 @@ defmodule LexWeb.ItemTypesLive do
 
   alias Ash.Notifier.Notification
   alias Lex.Items
-  alias Lex.Items.{Item, ItemType, Schema}
+  alias Lex.Items.{Item, Type, Schema}
   alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias LexWeb.ItemTypeLive.Editor
@@ -28,7 +28,7 @@ defmodule LexWeb.ItemTypesLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: ItemType}, socket),
+  def handle_info(%Notification{resource: Type}, socket),
     do: {:noreply, load_types(socket)}
 
   def handle_info(%Notification{resource: Item}, socket), do: {:noreply, socket}
@@ -58,7 +58,7 @@ defmodule LexWeb.ItemTypesLive do
       )
       when is_binary(json) do
     with {:ok, schema} <- Schema.decode(json),
-         {:ok, _type} <- Ash.create(ItemType, %{schema: schema}, scope: socket.assigns.scope) do
+         {:ok, _type} <- Ash.create(Type, %{schema: schema}, scope: socket.assigns.scope) do
       {:noreply, socket |> load_types() |> assign(:form, nil)}
     else
       {:error, error} ->

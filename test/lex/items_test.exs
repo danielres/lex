@@ -3,7 +3,7 @@ defmodule Lex.ItemsTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Items
-  alias Lex.Items.{Item, ItemType}
+  alias Lex.Items.{Item, Type}
   alias Lex.Items.Schema.Presets
 
   test "active members can read, and only shared content authors can write items" do
@@ -62,14 +62,14 @@ defmodule Lex.ItemsTest do
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
     schema = Presets.fetch("contact") |> Map.delete("id")
-    type = Ash.create!(ItemType, %{schema: schema}, scope: owner)
+    type = Ash.create!(Type, %{schema: schema}, scope: owner)
     attrs = %{title: "Contact", item_type_id: type.id}
     item = Ash.create!(Item, attrs, scope: member)
 
-    assert {:ok, [%ItemType{}]} = Items.list_types(member)
+    assert {:ok, [%Type{}]} = Items.list_types(member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Ash.create(ItemType, %{schema: schema}, scope: member)
+             Ash.create(Type, %{schema: schema}, scope: member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Ash.update(type, %{schema: schema}, scope: member)
@@ -89,7 +89,7 @@ defmodule Lex.ItemsTest do
   test "writes validate fields and preserve omitted values after a schema edit" do
     scope = create_scope()
     schema = Presets.fetch("contact") |> Map.delete("id")
-    type = Ash.create!(ItemType, %{schema: schema}, scope: scope)
+    type = Ash.create!(Type, %{schema: schema}, scope: scope)
     attrs = %{item_type_id: type.id, title: "Alice", fields: %{"phone" => "123"}}
     item = Ash.create!(Item, attrs, scope: scope)
 

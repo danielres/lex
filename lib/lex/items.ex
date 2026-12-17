@@ -6,31 +6,31 @@ defmodule Lex.Items do
 
   resources do
     resource This.Item
-    resource This.ItemType
+    resource This.Type
   end
 
   def list(scope),
     do: This.Item |> Ash.Query.sort(inserted_at: :desc, id: :desc) |> Ash.read(scope: scope)
 
   def list_types(scope),
-    do: This.ItemType |> Ash.Query.sort(inserted_at: :asc) |> Ash.read(scope: scope)
+    do: This.Type |> Ash.Query.sort(inserted_at: :asc) |> Ash.read(scope: scope)
 
   def list_type_schemas(scope) do
     with {:ok, records} <- list_types(scope) do
-      {:ok, This.Schema.Presets.all() ++ Enum.map(records, &This.ItemType.to_schema/1)}
+      {:ok, This.Schema.Presets.all() ++ Enum.map(records, &This.Type.to_schema/1)}
     end
   end
 
   def find_type_schema(schemas, id), do: Enum.find(schemas, &(&1["id"] == id))
 
   def get_type(id, opts),
-    do: Ash.get(This.ItemType, id, Keyword.put(opts, :not_found_error?, false))
+    do: Ash.get(This.Type, id, Keyword.put(opts, :not_found_error?, false))
 
   def schema({:preset, key}, _opts), do: {:ok, This.Schema.Presets.fetch(key)}
 
   def schema({:custom, id}, opts) do
-    with {:ok, %This.ItemType{} = type} <- get_type(id, opts),
-         do: {:ok, This.ItemType.to_schema(type)}
+    with {:ok, %This.Type{} = type} <- get_type(id, opts),
+         do: {:ok, This.Type.to_schema(type)}
   end
 
   def schema(key, opts) do

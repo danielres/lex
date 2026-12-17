@@ -5,7 +5,7 @@ defmodule LexWeb.ItemTypeLive do
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Items
-  alias Lex.Items.{ItemType, Schema}
+  alias Lex.Items.{Type, Schema}
   alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias LexWeb.Router.Path
@@ -29,7 +29,7 @@ defmodule LexWeb.ItemTypeLive do
 
   @impl true
   def handle_info(
-        %Notification{resource: ItemType, data: %{id: id}},
+        %Notification{resource: Type, data: %{id: id}},
         %{assigns: %{type_schema: %{"id" => id}}} = socket
       ) do
     {:noreply, load_schema(socket, id)}
@@ -57,9 +57,9 @@ defmodule LexWeb.ItemTypeLive do
       )
       when is_binary(json) do
     with {:ok, schema} <- Schema.decode(json),
-         {:ok, %ItemType{} = type} <- Items.get_type(id, scope: scope),
+         {:ok, %Type{} = type} <- Items.get_type(id, scope: scope),
          {:ok, updated} <- Ash.update(type, %{schema: schema}, scope: scope) do
-      {:noreply, assign(socket, form: nil, type_schema: ItemType.to_schema(updated))}
+      {:noreply, assign(socket, form: nil, type_schema: Type.to_schema(updated))}
     else
       {:ok, nil} ->
         {:noreply, assign(socket, :form, %{json: json, error: "Item type no longer exists."})}

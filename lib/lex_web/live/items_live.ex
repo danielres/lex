@@ -6,7 +6,7 @@ defmodule LexWeb.ItemsLive do
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
-  alias Lex.Items.ItemType
+  alias Lex.Items.Type
   alias Lex.Scope
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -42,7 +42,7 @@ defmodule LexWeb.ItemsLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: ItemType} = notification, socket) do
+  def handle_info(%Notification{resource: Type} = notification, socket) do
     {:noreply, socket} = This.Types.handle_info(notification, socket)
     {:noreply, This.Items.refresh_previews(socket)}
   end
