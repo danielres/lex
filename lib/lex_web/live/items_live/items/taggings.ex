@@ -14,16 +14,16 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
 
   def event(name), do: delegate_event(name)
 
-  def on_mount(_params, _session, socket), do: reset(socket)
+  def on_mount(_params, _session, socket), do: delegate_assign(socket, initial_state())
 
-  defp reset(socket) do
-    delegate_assign(socket, %{
+  defp initial_state do
+    %{
       subscription: nil,
       expanded?: false,
       form: nil,
       groups: [],
       authors: %{}
-    })
+    }
   end
 
   def open(socket, item) do
@@ -32,7 +32,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
     if socket.assigns.items.taggings.subscription == subscription do
       socket
     else
-      socket |> close() |> subscribe(subscription) |> reload()
+      socket |> subscribe(subscription) |> reload()
     end
   end
 
@@ -45,7 +45,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
     delegate_assign(socket, :subscription, subscription)
   end
 
-  def close(socket) do
+  def reset(socket) do
     subscription = socket.assigns.items.taggings.subscription
 
     if subscription && connected?(socket) do
@@ -53,7 +53,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
       PubSub.unsubscribe(Lex.PubSub, @topic_updates)
     end
 
-    reset(socket)
+    delegate_assign(socket, initial_state())
   end
 
   @impl true

@@ -29,16 +29,16 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def handle_params(_params, _uri, %{assigns: %{live_action: :index}} = socket) do
-    {:noreply, show_index(socket)}
+    {:noreply, reset(socket)}
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, socket |> This.Items.Form.close() |> This.Items.open(id)}
+    {:noreply, socket |> reset() |> This.Items.open(id)}
   end
 
   @impl true
   def handle_event("back", _params, %{assigns: %{live_action: :index}} = socket) do
-    {:noreply, show_index(socket)}
+    {:noreply, reset(socket)}
   end
 
   @impl true
@@ -50,12 +50,11 @@ defmodule LexWeb.ItemsLive do
   def handle_info(%Notification{} = notification, socket),
     do: This.Items.handle_info(notification, socket)
 
-  defp show_index(socket),
-    do: socket |> This.Items.Form.close() |> This.Items.deselect() |> assign(:mode, :list)
+  defp reset(socket),
+    do: socket |> This.Items.reset() |> assign(:mode, :list)
 
   @impl true
-  def handle_async(:data_fetcher_lookup, result, socket),
-    do: {:noreply, This.Items.Form.finish_lookup(socket, result)}
+  def handle_async(name, result, socket), do: This.Items.handle_async(name, result, socket)
 
   @impl true
   def render(assigns) do

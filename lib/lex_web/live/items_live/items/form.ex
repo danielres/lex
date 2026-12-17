@@ -14,7 +14,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
-    delegate_assign(socket, %{timezone: timezone, lookup: nil})
+    delegate_assign(socket, initial_state(timezone))
   end
 
   @impl true
@@ -22,12 +22,12 @@ defmodule LexWeb.ItemsLive.Items.Form do
     [type | _] = socket.assigns.types
 
     if Access.can?(socket.assigns.scope, :author_shared_content),
-      do: {:noreply, socket |> Items.deselect() |> assign(:mode, :add_item) |> open(type, nil)},
+      do: {:noreply, socket |> assign(:mode, :add_item) |> open(type, nil)},
       else: {:noreply, socket}
   end
 
   def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> close() |> Items.open(socket.assigns.items.record.id)}
+    {:noreply, socket |> reset() |> Items.open(socket.assigns.items.record.id)}
   end
 
   def handle_event(
@@ -86,10 +86,14 @@ defmodule LexWeb.ItemsLive.Items.Form do
     |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
-  def close(socket) do
+  def reset(socket) do
     socket
     |> clear_lookup()
-    |> put_form(type: nil, values: %{}, errors: %{}, step: 0)
+    |> delegate_assign(initial_state(socket.assigns.items.form.timezone))
+  end
+
+  defp initial_state(timezone) do
+    %{timezone: timezone, lookup: nil, type: nil, values: %{}, errors: %{}, step: 0}
   end
 
   defp form_params(%{"item" => params}) when is_map(params), do: params

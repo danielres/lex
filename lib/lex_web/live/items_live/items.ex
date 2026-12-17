@@ -15,10 +15,28 @@ defmodule LexWeb.ItemsLive.Items do
 
   def on_mount(params, session, socket) do
     socket
-    |> delegate_assign(%{preview_ids: MapSet.new(), selected: nil, record: nil})
+    |> delegate_assign(%{preview_ids: MapSet.new()})
+    |> clear_selection()
     |> stream(:items, [], dom_id: &"item-#{&1["id"]}")
     |> delegate_mount(params, session)
   end
+
+  def reset(socket) do
+    socket
+    |> This.Form.reset()
+    |> This.Taggings.reset()
+    |> clear_selection()
+  end
+
+  defp clear_selection(socket) do
+    socket
+    |> delegate_assign(:selected, nil)
+    |> delegate_assign(:record, nil)
+  end
+
+  @impl true
+  def handle_async(:data_fetcher_lookup, result, socket),
+    do: {:noreply, This.Form.finish_lookup(socket, result)}
 
   def refresh_previews(socket) do
     case Catalog.list(socket.assigns.scope) do
@@ -76,13 +94,6 @@ defmodule LexWeb.ItemsLive.Items do
     end
   end
 
-  def deselect(socket) do
-    socket
-    |> This.Taggings.close()
-    |> delegate_assign(:selected, nil)
-    |> delegate_assign(:record, nil)
-  end
-
   def open(socket, id) do
     scope = socket.assigns.scope
 
@@ -110,9 +121,7 @@ defmodule LexWeb.ItemsLive.Items do
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
-        socket
-        |> deselect()
-        |> push_patch(to: Path.items(scope), replace: true)
+        push_patch(socket, to: Path.items(scope), replace: true)
 
       {:error, _error} ->
         put_flash(socket, :error, "Could not delete the item.")
@@ -136,10 +145,8 @@ defmodule LexWeb.ItemsLive.Items do
 
     case result do
       {:ok, item} ->
-        socket = This.Form.close(socket)
-
         if record do
-          show_item(socket, item)
+          socket |> This.Form.reset() |> show_item(item)
         else
           push_patch(socket, to: Path.item(scope, item.id))
         end
