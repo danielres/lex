@@ -7,6 +7,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
   alias LexWeb.ItemsLive.Items.Components.Label
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias LexWeb.ItemsLive.Items.Form
+  alias LexWeb.ItemsLive.Items.Taggings
   alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
 
@@ -15,7 +16,9 @@ defmodule LexWeb.ItemsLive.Items.Show do
     type = Catalog.find_type_schema(socket.assigns.types, item["type_id"])
 
     if Access.can?(socket.assigns.scope, :author_shared_content),
-      do: {:noreply, socket |> assign(:mode, :edit_item) |> Form.open(type, item)},
+      do:
+        {:noreply,
+         socket |> Taggings.hide_controls() |> assign(:mode, :edit_item) |> Form.open(type, item)},
       else: {:noreply, socket}
   end
 
@@ -30,9 +33,11 @@ defmodule LexWeb.ItemsLive.Items.Show do
     ~H"""
     <section class={@class} data-testid="item-detail">
       <% type = Catalog.find_type_schema(@types, @item["type_id"]) %>
-      <Label.type_name name={type["name"]} class="block mb-2 text-right" />
+      <%!-- <div class="flex flex-wrap items-start gap-2 mb-2"> --%>
+      <%!--   <Label.type_name name={type["name"]} class="ml-auto shrink-0 text-right" /> --%>
+      <%!-- </div> --%>
 
-      <div class="space-y-3">
+      <div class="space-y-6">
         <%= for field <- Schema.presentation_fields(type, "view") do %>
           <%= if key = field["embed"]["from"] do %>
             <MediaEmbed.render url={Schema.item_value(@item, key)} />

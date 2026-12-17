@@ -5,12 +5,17 @@ defmodule LexWeb.ItemsLive do
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
-  alias Lex.Items.{Item, ItemType, Presets}
+  alias Lex.Items.Item
+  alias Lex.Items.ItemType
+  alias Lex.Items.Presets
   alias Lex.Scope
+  alias Lex.Topics.Tagging
+  alias Lex.Topics.Topic
   alias LexWeb.ItemsLive.Items
   alias LexWeb.ItemsLive.Items.Form
   alias LexWeb.ItemsLive.Items.Index
   alias LexWeb.ItemsLive.Items.Show
+  alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -53,6 +58,11 @@ defmodule LexWeb.ItemsLive do
     {:noreply, Items.sync_item(socket, action.type, item.id)}
   end
 
+  def handle_info(%Notification{resource: resource} = notification, socket)
+      when resource in [Tagging, Topic] do
+    {:noreply, Taggings.handle_info(notification, socket)}
+  end
+
   defp load_types(socket) do
     case Catalog.list_type_schemas(socket.assigns.scope) do
       {:ok, types} ->
@@ -85,12 +95,24 @@ defmodule LexWeb.ItemsLive do
               Items
             </.link>
           </:crumb>
-          <:title>{page_title(@mode, @items.selected)}</:title>
+          <:title>
+            {page_title(@mode, @items.selected)}
+            <span
+              :if={type = Catalog.find_type_schema(@types, @items.selected["type_id"])}
+              class="small-caps text-sm ml-2 opacity-50"
+            >
+              {type["name"]}
+            </span>
+          </:title>
           <:actions :if={@mode in [:list, :view]}>
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
+
+      <:page_extras :if={@mode == :view}>
+        <.page_extras items={@items} scope={@scope} />
+      </:page_extras>
 
       <div id="items-page" phx-hook="Items">
         <Index.render
@@ -117,6 +139,47 @@ defmodule LexWeb.ItemsLive do
         />
       </div>
     </Layouts.app>
+    """
+  end
+
+  attr :items, :map, required: true
+  attr :scope, :map, required: true
+
+  def page_extras(assigns) do
+    ~H"""
+    <div class={[
+      "transition",
+      "py-2",
+      "border-b border-base-content/10",
+      @items.taggings.expanded? && "bg-base-300"
+    ]}>
+      <div
+        phx-hook="AutoAnimate"
+        id="item-topics-panel"
+        class={[
+          "relative",
+          "container",
+          "py-3"
+        ]}
+      >
+        <div class="flex justify-end">
+          <div class={[
+            "flex gap-2",
+            "-mt-1",
+            if(@items.taggings.expanded?, do: "mb-3", else: "-mb-8")
+          ]}>
+            <Taggings.button_add :if={@items.taggings.expanded?} data={@items.taggings} />
+            <Taggings.button_toggle data={@items.taggings} />
+          </div>
+        </div>
+
+        <%= if @items.taggings.expanded? do %>
+          <Taggings.expanded data={@items.taggings} scope={@scope} />
+        <% else %>
+          <Taggings.compact data={@items.taggings} scope={@scope} />
+        <% end %>
+      </div>
+    </div>
     """
   end
 

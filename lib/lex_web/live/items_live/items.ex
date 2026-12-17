@@ -3,12 +3,16 @@ defmodule LexWeb.ItemsLive.Items do
   use LiveDelegate, path: [:items]
 
   alias Lex.Items, as: Catalog
-  alias Lex.Items.{Item, Presets}
-  alias LexWeb.ItemsLive.Items.{Form, Show}
+  alias Lex.Items.Item
+  alias Lex.Items.Presets
+  alias LexWeb.ItemsLive.Items.Form
+  alias LexWeb.ItemsLive.Items.Show
+  alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.Router.Path
 
   delegate(:show, Show, info: false, mount: false)
   delegate(:form, Form, info: false)
+  delegate(:taggings, Taggings, info: false)
 
   def on_mount(params, session, socket) do
     socket
@@ -66,7 +70,7 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   def deselect(socket) do
-    socket |> delegate_assign(:selected, nil) |> delegate_assign(:record, nil)
+    socket |> Taggings.close() |> delegate_assign(:selected, nil) |> delegate_assign(:record, nil)
   end
 
   def open(socket, id) do
@@ -88,6 +92,7 @@ defmodule LexWeb.ItemsLive.Items do
     |> delegate_assign(:record, item)
     |> delegate_assign(:selected, to_entry(item))
     |> assign(:mode, :view)
+    |> Taggings.open(item)
   end
 
   def delete(socket, id) do
