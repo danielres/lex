@@ -38,11 +38,15 @@ defmodule LexWeb.ItemTypeLive do
   @impl true
   def handle_event("edit-type", _params, %{assigns: %{form: nil}} = socket) do
     schema = socket.assigns.type_schema
+    scope = socket.assigns.scope
 
-    if custom_type?(schema) do
-      {:noreply, assign(socket, :form, %{json: Items.Schema.to_json(schema), error: nil})}
+    with true <- custom_type?(schema),
+         {:ok, %Items.Type{} = type} <- Items.get_type(schema["id"], scope: scope) do
+      form = %{type: type, json: Items.Schema.to_json(type.schema), error: nil}
+      {:noreply, assign(socket, :form, form)}
     else
-      {:noreply, socket}
+      false -> {:noreply, socket}
+      _unavailable -> {:noreply, Toast.put_toast(socket, :error, "Could not load item type.")}
     end
   end
 
@@ -51,20 +55,27 @@ defmodule LexWeb.ItemTypeLive do
   def handle_event(
         "save-type",
         %{"type" => %{"json" => json}},
-        %{assigns: %{form: %{}, type_schema: %{"id" => id}, scope: scope}} = socket
+        %{assigns: %{form: %{} = form, scope: scope}} = socket
       )
       when is_binary(json) do
     with {:ok, schema} <- Items.Schema.decode(json),
-         {:ok, %Items.Type{} = type} <- Items.get_type(id, scope: scope),
-         {:ok, updated} <- Ash.update(type, %{schema: schema}, scope: scope) do
+         {:ok, updated} <- Ash.update(form.type, %{schema: schema}, scope: scope) do
       {:noreply, assign(socket, form: nil, type_schema: Items.Type.to_schema(updated))}
     else
-      {:ok, nil} ->
-        {:noreply, assign(socket, :form, %{json: json, error: "Item type no longer exists."})}
+      {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} ->
+        message =
+          "This schema has changed. Copy your edits, then reopen the editor for the latest version."
+
+        socket =
+          socket
+          |> assign(:form, %{form | json: json, error: nil})
+          |> Toast.put_toast(:error, message)
+
+        {:noreply, socket}
 
       {:error, error} ->
         message = if is_binary(error), do: error, else: Exception.message(error)
-        {:noreply, assign(socket, :form, %{json: json, error: message})}
+        {:noreply, assign(socket, :form, %{form | json: json, error: message})}
     end
   end
 

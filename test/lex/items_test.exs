@@ -54,6 +54,21 @@ defmodule Lex.ItemsTest do
              Ash.update(edited, %{author_id: member.membership.id}, scope: member)
   end
 
+  test "a stale schema edit cannot overwrite a newer version" do
+    scope = create_scope()
+    schema = Presets.fetch("contact") |> Items.Schema.payload()
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
+    latest = Map.put(schema, "name", "Person")
+    Ash.update!(type, %{schema: latest}, scope: scope)
+
+    stale = Map.put(schema, "name", "Doctor")
+
+    assert {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} =
+             Ash.update(type, %{schema: stale}, scope: scope)
+
+    assert {:ok, %{schema: ^latest}} = Items.get_type(type.id, scope: scope)
+  end
+
   test "custom types are owner-managed and stay within their space" do
     owner = create_scope()
     member = join_space(owner)

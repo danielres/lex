@@ -28,6 +28,7 @@ defmodule Lex.Items.Type do
       primary? true
       require_atomic? false
       accept [:schema]
+      change optimistic_lock(:version)
       change &validate_schema/2
     end
   end
@@ -57,6 +58,7 @@ defmodule Lex.Items.Type do
   attributes do
     uuid_v7_primary_key :id
     attribute :schema, :map, allow_nil?: false
+    attribute :version, :integer, allow_nil?: false, default: 1
     timestamps()
   end
 
