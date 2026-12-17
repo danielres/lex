@@ -116,7 +116,10 @@ defmodule Lex.Topics.Topic do
   relationships do
     belongs_to :author, Accounts.User, allow_nil?: false
     belongs_to :space, Accounts.Space, allow_nil?: false
-    has_many :member_taggings, Tagging
+
+    has_many :member_taggings, Tagging do
+      filter expr(taggable_type == "membership")
+    end
   end
 
   aggregates do

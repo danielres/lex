@@ -16,6 +16,10 @@ defmodule Lex.Items.Item do
     table "items"
     repo Lex.Repo
 
+    custom_indexes do
+      index [:id, :space_id], unique: true
+    end
+
     references do
       reference :author, match_with: [space_id: :space_id], match_type: :full
     end

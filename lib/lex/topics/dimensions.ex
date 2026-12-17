@@ -1,5 +1,14 @@
 defmodule Lex.Topics.Dimensions do
   @definitions %{
+    "item" => %{
+      "relevancy" => %{
+        color: "var(--color-info)",
+        field: :relevancy,
+        key: "relevancy",
+        label: "Relevancy",
+        max: 10
+      }
+    },
     "membership" => %{
       "interest" => %{
         color: "oklch(63% 0.13 358)",

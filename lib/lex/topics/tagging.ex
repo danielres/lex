@@ -4,6 +4,8 @@ defmodule Lex.Topics.Tagging do
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.ActorOwnsSpace
+  alias Lex.Changes.RelateActorMembership
+  alias Lex.Items.Item
   alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging.Presenter
   alias Lex.Topics.Tagging.Validations.ValidDimensions
@@ -26,6 +28,15 @@ defmodule Lex.Topics.Tagging do
     references do
       reference :tagged_by_membership, on_delete: :delete
       reference :topic, on_delete: :delete
+      reference :tagged_item, on_delete: :delete, match_with: [space_id: :space_id]
+    end
+
+    check_constraints do
+      check_constraint [:tagged_item_id, :taggable_id, :taggable_type],
+                       "topic_taggings_item_target",
+                       check:
+                         "(taggable_type = 'item' AND tagged_item_id IS NOT NULL AND tagged_item_id = taggable_id) OR (taggable_type <> 'item' AND tagged_item_id IS NULL)",
+                       message: "item taggings must reference their target item"
     end
   end
 
@@ -73,10 +84,40 @@ defmodule Lex.Topics.Tagging do
       validate {RelationshipInSpace, relationship: :topic}
     end
 
+    create :tag_item do
+      accept [:tagged_item_id, :topic_id]
+      require_attributes [:tagged_item_id]
+
+      argument :relevancy, :integer do
+        allow_nil? false
+        constraints min: 1, max: 10
+      end
+
+      upsert? true
+      upsert_identity :unique_tagging
+      upsert_fields [:dimensions]
+
+      change {RelateActorMembership, attribute: :tagged_by_membership_id}
+
+      change fn changeset, _context ->
+        item_id = Ash.Changeset.get_attribute(changeset, :tagged_item_id)
+        relevancy = Ash.Changeset.get_argument(changeset, :relevancy)
+
+        changeset
+        |> Ash.Changeset.force_change_attribute(:taggable_type, "item")
+        |> Ash.Changeset.force_change_attribute(:taggable_id, item_id)
+        |> Ash.Changeset.force_change_attribute(:dimensions, %{"relevancy" => relevancy})
+      end
+
+      validate {RelationshipInSpace, relationship: :tagged_item}
+      validate {RelationshipInSpace, relationship: :topic}
+    end
+
     update :update do
       accept [:dimensions, :text]
       require_atomic? false
 
+      validate attribute_equals(:taggable_type, "membership")
       validate ValidDimensions
     end
   end
@@ -89,6 +130,8 @@ defmodule Lex.Topics.Tagging do
     policy action(:former_profile) do
       authorize_if ActorOwnsSpace
     end
+
+    policy action(:tag_item), authorize_if: ActiveMember
 
     policy action(:create) do
       forbid_unless ActiveMember
@@ -112,6 +155,7 @@ defmodule Lex.Topics.Tagging do
     name Lex.PubSub
     prefix "topics"
 
+    publish :tag_item, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", "topic", :topic_id]
     publish :destroy, ["taggings", :taggable_type, :taggable_id]
@@ -123,6 +167,7 @@ defmodule Lex.Topics.Tagging do
       transform: &__MODULE__.topic_counts_changed/1
 
     publish :destroy, ["taggings", "space", :space_id],
+      filter: &match?(%{data: %{taggable_type: "membership"}}, &1),
       transform: &__MODULE__.topic_counts_changed/1
   end
 
@@ -151,6 +196,7 @@ defmodule Lex.Topics.Tagging do
     end
 
     belongs_to :topic, Topic, allow_nil?: false
+    belongs_to :tagged_item, Item
 
     has_one :tagged_membership, Membership do
       source_attribute :taggable_id
@@ -339,6 +385,7 @@ defmodule Lex.Topics.Tagging do
     |> Ash.read_one(scope: scope)
   end
 
+  defp target_ref(%Item{id: id}), do: {"item", id}
   defp target_ref(%Membership{id: id}), do: {"membership", id}
 
   defp dimensions_for(%Membership{} = target, %Membership{} = tagged_by, dimensions) do
