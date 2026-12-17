@@ -17,7 +17,7 @@ export const Items = {
     // Let the browser insert the URL and send the form change before running the automation.
     setTimeout(() => {
       if (!form.isConnected) return
-      this.pushEvent("items:form:paste", {
+      this.pushEvent("form:paste", {
         type_id: form.dataset.typeId,
         field: key,
         url: source.value.trim(),

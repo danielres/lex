@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Items.Components.FieldValue do
+defmodule LexWeb.ItemsLive.Components.FieldValue do
   use LexWeb, :html
 
   alias Lex.Items.Schema

@@ -1,4 +1,4 @@
-defmodule Lex.Items.ItemType do
+defmodule Lex.Items.Type do
   use Ash.Resource,
     otp_app: :lex,
     domain: Lex.Items,

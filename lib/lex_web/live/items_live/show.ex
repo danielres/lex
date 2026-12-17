@@ -1,23 +1,23 @@
-defmodule LexWeb.ItemsLive.Items.Show do
+defmodule LexWeb.ItemsLive.Show do
   use LexWeb, :live_view
-  use LiveDelegate, path: [:items, :show]
+  use LiveDelegate, path: [:show]
 
   alias Lex.Accounts.Membership.Access
-  alias LexWeb.ItemsLive.Items.Components.FieldValue
-  alias LexWeb.ItemsLive.Items.Components.MediaEmbed
-  alias LexWeb.ItemsLive.Items.Form
-  alias LexWeb.ItemsLive.Items.Taggings
-  alias LexWeb.ItemsLive.Types
   alias Lex.Items.Schema
+  alias LexWeb.ItemsLive
+  alias LexWeb.ItemsLive.Components
 
   @impl true
-  def handle_event("edit", _params, %{assigns: %{mode: :view, items: %{selected: item}}} = socket) do
-    type = Types.for_item(socket.assigns.types, item)
+  def handle_event("edit", _params, %{assigns: %{mode: :view, selected: item}} = socket) do
+    type = ItemsLive.Types.for_item(socket.assigns.types, item)
 
     if Access.can?(socket.assigns.scope, :author_shared_content),
       do:
         {:noreply,
-         socket |> Taggings.hide_controls() |> assign(:mode, :edit_item) |> Form.open(type, item)},
+         socket
+         |> ItemsLive.Taggings.hide_controls()
+         |> assign(:mode, :edit_item)
+         |> ItemsLive.Form.open(type, item)},
       else: {:noreply, socket}
   end
 
@@ -39,7 +39,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
         <%= for entry <- Schema.presentation_fields(@type, "view") do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
-              <MediaEmbed.render url={Schema.item_value(@item, key)} />
+              <Components.MediaEmbed.render url={Schema.item_value(@item, key)} />
             <% %Schema.Field{} = field -> %>
               <% value = Schema.item_value(@item, field.key) %>
               <dl :if={value not in [nil, ""]}>
@@ -47,7 +47,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
                   {field.label}
                 </dt>
                 <dd class="text-sm opacity-80 break-words">
-                  <FieldValue.render type={field.type} value={value} />
+                  <Components.FieldValue.render type={field.type} value={value} />
                 </dd>
               </dl>
           <% end %>

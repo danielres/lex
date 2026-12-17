@@ -10,7 +10,10 @@ defmodule LexWeb.ItemsLive do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:items, This.Items, info: false)
+  delegate(:index, This.Index, events: false, info: false)
+  delegate(:show, This.Show, mount: false, info: false)
+  delegate(:form, This.Form, info: false)
+  delegate(:taggings, This.Taggings, info: false)
   delegate(:types, This.Types, events: false, info: false)
   delegate(:ui, UI)
 
@@ -18,12 +21,7 @@ defmodule LexWeb.ItemsLive do
   def mount(params, session, socket) do
     if connected?(socket), do: Items.subscribe(socket.assigns.scope.space.id)
 
-    socket =
-      socket
-      |> delegate_mount(params, session)
-      |> This.Items.refresh_previews()
-
-    {:ok, socket}
+    {:ok, delegate_mount(socket, params, session)}
   end
 
   @impl true
@@ -32,35 +30,92 @@ defmodule LexWeb.ItemsLive do
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, socket |> reset() |> This.Items.open(id)}
+    {:noreply, socket |> reset() |> open(id)}
   end
 
   @impl true
-  def handle_event("back", _params, %{assigns: %{live_action: :index}} = socket) do
+  def handle_event("reset", _params, %{assigns: %{live_action: :index}} = socket) do
     {:noreply, reset(socket)}
   end
 
   @impl true
   def handle_info(%Notification{resource: Items.Type} = notification, socket) do
     {:noreply, socket} = This.Types.handle_info(notification, socket)
-    {:noreply, This.Items.refresh_previews(socket)}
+    {:noreply, This.Index.refresh_previews(socket)}
   end
 
-  def handle_info(%Notification{} = notification, socket),
-    do: This.Items.handle_info(notification, socket)
+  def handle_info(%Notification{resource: Items.Item} = notification, socket),
+    do: This.Index.handle_info(notification, socket)
 
-  defp reset(socket),
-    do: socket |> This.Items.reset() |> assign(:mode, :list)
+  def handle_info(%Notification{} = notification, socket),
+    do: This.Taggings.handle_info(notification, socket)
 
   @impl true
-  def handle_async(name, result, socket), do: This.Items.handle_async(name, result, socket)
+  def handle_async(:data_fetcher_lookup, result, socket),
+    do: {:noreply, This.Form.finish_lookup(socket, result)}
+
+  defp reset(socket) do
+    socket
+    |> This.Form.reset()
+    |> This.Taggings.reset()
+    |> assign(mode: :list, selected: nil, record: nil)
+  end
+
+  def fetch_item(socket, id) do
+    Ash.get(Items.Item, id, scope: socket.assigns.scope, not_found_error?: false)
+  end
+
+  def open(socket, id) do
+    case fetch_item(socket, id) do
+      {:ok, %Items.Item{} = item} ->
+        show_item(socket, item)
+
+      _unavailable ->
+        socket
+        |> put_flash(:error, "Item not found.")
+        |> push_navigate(to: Path.items(socket.assigns.scope), replace: true)
+    end
+  end
+
+  defp show_item(socket, item) do
+    socket
+    |> assign(record: item, selected: to_entry(item), mode: :view)
+    |> This.Taggings.open(item)
+  end
+
+  def deleted(%{assigns: %{record: %{id: id}}} = socket, id),
+    do: push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
+
+  def deleted(socket, _id), do: socket
+
+  def updated(%{assigns: %{mode: :view, record: %{id: id}}} = socket, %{id: id} = item),
+    do: show_item(socket, item)
+
+  def updated(socket, _item), do: socket
+
+  def saved(socket, item) do
+    if socket.assigns.record do
+      socket |> This.Form.reset() |> show_item(item)
+    else
+      push_patch(socket, to: Path.item(socket.assigns.scope, item.id))
+    end
+  end
+
+  def to_entry(item) do
+    %{
+      "id" => item.id,
+      "type_id" => Items.Item.type_key(item),
+      "title" => item.title,
+      "fields" => item.fields
+    }
+  end
 
   @impl true
   def render(assigns) do
     assigns =
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
-      |> assign(:selected_type, This.Types.for_item(assigns.types, assigns.items.selected))
+      |> assign(:selected_type, This.Types.for_item(assigns.types, assigns.selected))
 
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
@@ -73,8 +128,8 @@ defmodule LexWeb.ItemsLive do
             </.link>
           </:crumb>
           <:title>
-            {page_title(@mode, @items.selected)}
-            <This.Items.Components.type_name
+            {page_title(@mode, @selected)}
+            <This.Components.type_name
               :if={@selected_type}
               name={@selected_type["name"]}
               class="ml-2"
@@ -87,29 +142,29 @@ defmodule LexWeb.ItemsLive do
       </:page_head>
 
       <:page_extras :if={@mode == :view}>
-        <This.Items.Taggings.render data={@items.taggings} scope={@scope} />
+        <This.Taggings.render data={@taggings} scope={@scope} />
       </:page_extras>
 
       <div id="items-page" phx-hook="Items">
-        <This.Items.Index.render
+        <This.Index.render
           class={@mode != :list && "hidden"}
           scope={@scope}
-          empty?={MapSet.size(@items.preview_ids) == 0}
+          empty?={MapSet.size(@index.preview_ids) == 0}
           item_stream={@streams.items}
           types={@types}
         />
 
-        <This.Items.Show.render
+        <This.Show.render
           :if={@mode == :view}
-          item={@items.selected}
+          item={@selected}
           type={@selected_type}
         />
 
-        <This.Items.Form.render
+        <This.Form.render
           :if={@mode in [:add_item, :edit_item]}
           can_author?={@can_author?}
           class="space-y-3"
-          form={@items.form}
+          form={@form}
           mode={@mode}
           types={@types}
         />
@@ -135,7 +190,7 @@ defmodule LexWeb.ItemsLive do
     <button
       :if={@can_author?}
       class="btn btn-sm"
-      phx-click="items:form:add"
+      phx-click="form:add"
       type="button"
     >
       Add item
@@ -148,7 +203,7 @@ defmodule LexWeb.ItemsLive do
     <Layouts.action_button
       :if={@can_author?}
       icon="hero-pencil-mini"
-      phx-click="items:show:edit"
+      phx-click="show:edit"
       title="Edit item"
     />
     """
@@ -158,7 +213,7 @@ defmodule LexWeb.ItemsLive do
   defp page_title(:add_item, _item), do: "Add item"
   defp page_title(_mode, %{"title" => title}), do: title
 
-  defp done_event(:add_item), do: "back"
-  defp done_event(:edit_item), do: "items:form:cancel"
+  defp done_event(:add_item), do: "reset"
+  defp done_event(:edit_item), do: "form:cancel"
   defp done_event(_mode), do: nil
 end

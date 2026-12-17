@@ -1,15 +1,12 @@
-defmodule LexWeb.ItemsLive.Items.Form do
+defmodule LexWeb.ItemsLive.Form do
   use LexWeb, :live_view
-  use LiveDelegate, path: [:items, :form]
+  use LiveDelegate, path: [:form]
 
   alias __MODULE__, as: This
   alias Lex.Accounts.Membership.Access
   alias Lex.Items
-  alias Lex.Items.Automations
   alias LexWeb.ItemsLive
-  alias LexWeb.ItemsLive.Items.Components.FieldValue
-  alias LexWeb.ItemsLive.Items.Components.MediaEmbed
-  alias Lex.Items.Schema
+  alias LexWeb.ItemsLive.Components
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -26,7 +23,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> reset() |> ItemsLive.Items.open(socket.assigns.items.record.id)}
+    {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.record.id)}
   end
 
   def handle_event(
@@ -52,20 +49,20 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
-    original = socket.assigns.items.selected
+    original = socket.assigns.selected
 
     case submit(socket, form_params(params), original) do
       {:continue, socket} -> {:noreply, socket}
-      {:ok, socket, type, values} -> {:noreply, ItemsLive.Items.save(socket, type, values)}
+      {:ok, socket, type, values} -> {:noreply, save(socket, type, values)}
     end
   end
 
   def handle_event(
         "delete",
         %{"id" => id},
-        %{assigns: %{mode: :edit_item, items: %{selected: %{"id" => id}}}} = socket
+        %{assigns: %{mode: :edit_item, selected: %{"id" => id}}} = socket
       ) do
-    {:noreply, ItemsLive.Items.delete(socket, id)}
+    {:noreply, delete(socket, id)}
   end
 
   def handle_event(
@@ -88,11 +85,47 @@ defmodule LexWeb.ItemsLive.Items.Form do
   def reset(socket) do
     socket
     |> clear_lookup()
-    |> delegate_assign(initial_state(socket.assigns.items.form.timezone))
+    |> delegate_assign(initial_state(socket.assigns.form.timezone))
   end
 
   defp initial_state(timezone) do
     %{timezone: timezone, lookup: nil, type: nil, values: %{}, errors: %{}, step: 0}
+  end
+
+  defp delete(socket, id) do
+    %{scope: scope, record: %Items.Item{id: ^id} = item} = socket.assigns
+
+    case Ash.destroy(item, scope: scope) do
+      :ok ->
+        ItemsLive.deleted(socket, id)
+
+      {:error, _error} ->
+        put_flash(socket, :error, "Could not delete the item.")
+    end
+  end
+
+  defp save(socket, type, values) do
+    %{scope: scope, record: record} = socket.assigns
+    attrs = Map.take(values, ["title", "fields"])
+
+    result =
+      case record do
+        %Items.Item{} ->
+          Ash.update(record, attrs, scope: scope)
+
+        nil ->
+          key = type["id"]
+          ref = if Items.Schema.Presets.fetch(key), do: "preset_key", else: "item_type_id"
+          Ash.create(Items.Item, Map.put(attrs, ref, key), scope: scope)
+      end
+
+    case result do
+      {:ok, item} ->
+        ItemsLive.saved(socket, item)
+
+      {:error, error} ->
+        put_flash(socket, :error, Exception.message(error))
+    end
   end
 
   defp form_params(%{"item" => params}) when is_map(params), do: params
@@ -106,25 +139,25 @@ defmodule LexWeb.ItemsLive.Items.Form do
         do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
         else: %{}
 
-    %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.items.form
+    %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.form
 
     values =
       type
-      |> Schema.form_steps(item_layout(socket.assigns.mode))
+      |> Items.Schema.form_steps(item_layout(socket.assigns.mode))
       |> Enum.at(step)
       |> Enum.reduce(values, fn
         {:embed, _key}, values ->
           values
 
-        %Schema.Field{readonly?: true}, values ->
+        %Items.Schema.Field{readonly?: true}, values ->
           values
 
-        %Schema.Field{key: "title"}, values ->
+        %Items.Schema.Field{key: "title"}, values ->
           if is_binary(params["title"]),
             do: Map.put(values, "title", params["title"]),
             else: values
 
-        %Schema.Field{key: key}, values ->
+        %Items.Schema.Field{key: key}, values ->
           patch = Map.take(fields, [key])
           Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
@@ -143,14 +176,14 @@ defmodule LexWeb.ItemsLive.Items.Form do
     put_form(socket, values: This.Automation.clear_changed_preview(values))
   end
 
-  defp previous_step(%{assigns: %{items: %{form: %{step: step}}}} = socket) when step > 0 do
+  defp previous_step(%{assigns: %{form: %{step: step}}} = socket) when step > 0 do
     put_form(socket, step: step - 1, errors: %{})
   end
 
   defp previous_step(socket), do: socket
 
   defp submit(
-         %{assigns: %{items: %{form: %{lookup: %{}}}}} = socket,
+         %{assigns: %{form: %{lookup: %{}}}} = socket,
          _params,
          _original
        ) do
@@ -159,9 +192,9 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   defp submit(socket, params, original) do
     socket = change(socket, params)
-    %{type: type, step: step, values: draft} = socket.assigns.items.form
-    {values, errors} = Schema.validate_item(type, draft)
-    steps = Schema.form_steps(type, item_layout(socket.assigns.mode))
+    %{type: type, step: step, values: draft} = socket.assigns.form
+    {values, errors} = Items.Schema.validate_item(type, draft)
+    steps = Items.Schema.form_steps(type, item_layout(socket.assigns.mode))
 
     if step + 1 < length(steps) do
       errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
@@ -182,16 +215,16 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   defp paste(socket, id, field, url) do
-    form = socket.assigns.items.form
+    form = socket.assigns.form
 
     steps =
-      Schema.form_steps(form.type, item_layout(socket.assigns.mode))
+      Items.Schema.form_steps(form.type, item_layout(socket.assigns.mode))
 
     with %{"id" => ^id} <- form.type,
          true <- field in editable_field_keys(Enum.at(steps, form.step)),
          raw_url when is_binary(raw_url) <- form.values["fields"][field],
          ^url <- String.trim(raw_url),
-         true <- Schema.valid_url?(url) do
+         true <- Items.Schema.valid_url?(url) do
       socket.assigns.scope
       |> Items.paste_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
@@ -201,7 +234,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def finish_lookup(
-        %{assigns: %{items: %{form: %{lookup: %{} = lookup} = form}}} = socket,
+        %{assigns: %{form: %{lookup: %{} = lookup} = form}} = socket,
         result
       ) do
     case result do
@@ -246,7 +279,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         />
       </.form>
 
-      <% steps = Schema.form_steps(@form.type, item_layout(@mode)) %>
+      <% steps = Items.Schema.form_steps(@form.type, item_layout(@mode)) %>
       <% step_fields = Enum.at(steps, @form.step) %>
       <% next? = @form.step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
@@ -262,9 +295,9 @@ defmodule LexWeb.ItemsLive.Items.Form do
         <%= for entry <- step_fields do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
-              <MediaEmbed.render url={Schema.item_value(@form.values, key)} />
-            <% %Schema.Field{} = field -> %>
-              <% value = Schema.item_value(@form.values, field.key) %>
+              <Components.MediaEmbed.render url={Items.Schema.item_value(@form.values, key)} />
+            <% %Items.Schema.Field{} = field -> %>
+              <% value = Items.Schema.item_value(@form.values, field.key) %>
               <% id =
                 if field.key == "title",
                   do: "item-title",
@@ -299,7 +332,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
                   type={field_input_type(field.type)}
                   value={value}
                 />
-                <FieldValue.render
+                <Components.FieldValue.render
                   :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
                   type="image"
                   value={value}
@@ -356,13 +389,13 @@ defmodule LexWeb.ItemsLive.Items.Form do
     socket
     |> clear_lookup()
     |> put_form(lookup: %{field: field, url: url, mapping: mapping})
-    |> start_async(:data_fetcher_lookup, fn -> Automations.run("data_fetcher", url) end)
+    |> start_async(:data_fetcher_lookup, fn -> Items.Automations.run("data_fetcher", url) end)
   end
 
   defp run_paste_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
-    form = socket.assigns.items.form
+    form = socket.assigns.form
 
-    case Automations.run(action, url) do
+    case Items.Automations.run(action, url) do
       {:ok, outputs} ->
         put_form(socket,
           values: This.Automation.apply_outputs(form.values, outputs, mapping, form.timezone)
@@ -375,7 +408,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   defp clear_lookup(socket) do
     socket =
-      case socket.assigns.items.form.lookup do
+      case socket.assigns.form.lookup do
         %{} -> cancel_async(socket, :data_fetcher_lookup)
         _other -> socket
       end
@@ -384,7 +417,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   defp put_form(socket, updates) do
-    delegate_assign(socket, Enum.into(updates, socket.assigns.items.form))
+    delegate_assign(socket, Enum.into(updates, socket.assigns.form))
   end
 
   defp item_layout(:add_item), do: "create"
@@ -395,7 +428,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp field_input_type(type), do: type
 
   defp editable_field_keys(fields),
-    do: for(%Schema.Field{key: key, readonly?: false} <- fields, do: key)
+    do: for(%Items.Schema.Field{key: key, readonly?: false} <- fields, do: key)
 
   defp update_values(original, draft, steps, values, errors) do
     edited_keys = steps |> List.flatten() |> editable_field_keys()

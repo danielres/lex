@@ -1,9 +1,9 @@
-defmodule LexWeb.ItemsLive.Items.Taggings.Form do
+defmodule LexWeb.ItemsLive.Taggings.Form do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Combobox
-  alias LexWeb.ItemsLive.Items.Taggings
+  alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
   def build(topics) do

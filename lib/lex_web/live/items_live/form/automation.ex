@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Items.Form.Automation do
+defmodule LexWeb.ItemsLive.Form.Automation do
   alias Lex.Items.Schema
 
   def prefill(draft, outputs, mapping, field, url) do

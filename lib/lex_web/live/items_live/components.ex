@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Items.Components do
+defmodule LexWeb.ItemsLive.Components do
   use LexWeb, :html
 
   attr :name, :string, required: true

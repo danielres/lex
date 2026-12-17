@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Items.Taggings.Compact do
+defmodule LexWeb.ItemsLive.Taggings.Compact do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions

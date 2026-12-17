@@ -1,6 +1,6 @@
-defmodule LexWeb.ItemsLive.Items.Taggings do
+defmodule LexWeb.ItemsLive.Taggings do
   use LexWeb, :live_view
-  use LiveDelegate, path: [:items, :taggings]
+  use LiveDelegate, path: [:taggings]
 
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
@@ -29,7 +29,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   def open(socket, item) do
     subscription = Tagging.pub_sub_topic(item)
 
-    if socket.assigns.items.taggings.subscription == subscription do
+    if socket.assigns.taggings.subscription == subscription do
       socket
     else
       socket |> subscribe(subscription) |> reload()
@@ -46,7 +46,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   end
 
   def reset(socket) do
-    subscription = socket.assigns.items.taggings.subscription
+    subscription = socket.assigns.taggings.subscription
 
     if subscription && connected?(socket) do
       PubSub.unsubscribe(Lex.PubSub, subscription)
@@ -58,15 +58,18 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
 
   @impl true
   def handle_info(
-        %Notification{resource: Tagging, data: %{taggable_type: "item", taggable_id: id}},
-        %{assigns: %{items: %{record: %{id: id}}}} = socket
-      ),
-      do: {:noreply, reload(socket)}
+        %Notification{resource: Tagging, data: %{taggable_id: id}},
+        %{assigns: %{record: %{id: id}}} = socket
+      ) do
+    {:noreply, reload(socket)}
+  end
 
   def handle_info(%Notification{resource: Topic, data: %{space_id: space_id}}, socket) do
-    if socket.assigns.items.record && socket.assigns.scope.space.id == space_id,
-      do: {:noreply, reload(socket)},
-      else: {:noreply, socket}
+    if socket.assigns.record && socket.assigns.scope.space.id == space_id do
+      {:noreply, reload(socket)}
+    else
+      {:noreply, socket}
+    end
   end
 
   def handle_info(%Notification{}, socket), do: {:noreply, socket}
@@ -75,14 +78,14 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
 
   @impl true
   def handle_event("toggle", _params, %{assigns: %{mode: :view}} = socket) do
-    expanded? = not socket.assigns.items.taggings.expanded?
+    expanded? = not socket.assigns.taggings.expanded?
     {:noreply, socket |> delegate_assign(:expanded?, expanded?) |> hide_controls()}
   end
 
   def handle_event(
         event,
         params,
-        %{assigns: %{mode: :view, items: %{taggings: %{expanded?: true}}}} = socket
+        %{assigns: %{mode: :view, taggings: %{expanded?: true}}} = socket
       ) do
     {:noreply, handle_expanded_event(socket, event, params)}
   end
@@ -90,7 +93,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp handle_expanded_event(socket, "add", _params) do
-    case Tagging.Item.available_topics(socket.assigns.items.taggings.groups, socket.assigns.scope) do
+    case Tagging.Item.available_topics(socket.assigns.taggings.groups, socket.assigns.scope) do
       {:ok, topics} ->
         delegate_assign(socket, :form, This.Form.build(topics))
 
@@ -100,7 +103,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   end
 
   defp handle_expanded_event(socket, "edit", %{"id" => id}) do
-    groups = socket.assigns.items.taggings.groups
+    groups = socket.assigns.taggings.groups
     membership_id = socket.assigns.scope.membership.id
 
     case find_own_tagging(groups, id, membership_id) do
@@ -112,17 +115,17 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   defp handle_expanded_event(socket, "cancel", _params), do: hide_controls(socket)
 
   defp handle_expanded_event(socket, "change", %{"tagging" => params}) when is_map(params) do
-    if form = socket.assigns.items.taggings.form,
+    if form = socket.assigns.taggings.form,
       do: delegate_assign(socket, :form, This.Form.with_params(form, params)),
       else: socket
   end
 
   defp handle_expanded_event(socket, "save", %{"tagging" => params}) when is_map(params) do
-    if form = socket.assigns.items.taggings.form do
+    if form = socket.assigns.taggings.form do
       {topic_id, relevancy} = This.Form.values(form, params)
 
       case Tagging.Item.set(
-             socket.assigns.items.record,
+             socket.assigns.record,
              topic_id,
              relevancy,
              socket.assigns.scope
@@ -145,9 +148,9 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   end
 
   defp handle_expanded_event(socket, "remove", _params) do
-    case socket.assigns.items.taggings.form do
+    case socket.assigns.taggings.form do
       %{tagging: %Tagging{} = tagging} ->
-        case Tagging.Item.remove(socket.assigns.items.record, tagging, socket.assigns.scope) do
+        case Tagging.Item.remove(socket.assigns.record, tagging, socket.assigns.scope) do
           {:ok, _tagging} -> socket |> hide_controls() |> reload()
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
@@ -166,7 +169,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   end
 
   defp reload(socket) do
-    case Tagging.Item.list(socket.assigns.items.record, socket.assigns.scope) do
+    case Tagging.Item.list(socket.assigns.record, socket.assigns.scope) do
       {:ok, %{groups: groups, authors: authors}} ->
         socket |> delegate_assign(:groups, groups) |> delegate_assign(:authors, authors)
 
@@ -175,8 +178,8 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
     end
   end
 
-  attr :data, :map, required: true
-  attr :scope, Lex.Scope, required: true
+  attr(:data, :map, required: true)
+  attr(:scope, Lex.Scope, required: true)
 
   @impl true
   def render(assigns) do
@@ -217,7 +220,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
     """
   end
 
-  attr :expanded?, :boolean, required: true
+  attr(:expanded?, :boolean, required: true)
 
   defp button_toggle(assigns) do
     ~H"""

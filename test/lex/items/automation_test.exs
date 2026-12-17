@@ -1,7 +1,7 @@
 defmodule Lex.Items.AutomationTest do
   use ExUnit.Case, async: true
 
-  alias LexWeb.ItemsLive.Items.Form.Automation
+  alias LexWeb.ItemsLive.Form.Automation
 
   test "prefill applies mapped outputs and preserves manual values when the URL changes" do
     draft = %{

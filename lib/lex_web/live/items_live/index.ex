@@ -1,11 +1,58 @@
-defmodule LexWeb.ItemsLive.Items.Index do
-  use LexWeb, :html
+defmodule LexWeb.ItemsLive.Index do
+  use LexWeb, :live_view
+  use LiveDelegate, path: [:index]
 
-  alias Lex.Items.Schema
-  alias LexWeb.ItemsLive.Items.Components
-  alias LexWeb.ItemsLive.Items.Components.FieldValue
-  alias LexWeb.ItemsLive.Types
+  alias Ash.Notifier.Notification
+  alias Lex.Items
+  alias LexWeb.ItemsLive
+  alias LexWeb.ItemsLive.Components
   alias LexWeb.Router.Path
+
+  def on_mount(_params, _session, socket) do
+    socket
+    |> delegate_assign(%{preview_ids: MapSet.new()})
+    |> stream(:items, [], dom_id: &"item-#{&1["id"]}")
+    |> refresh_previews()
+  end
+
+  def refresh_previews(socket) do
+    case Items.list(socket.assigns.scope) do
+      {:ok, records} ->
+        socket
+        |> delegate_assign(:preview_ids, MapSet.new(records, & &1.id))
+        |> stream(:items, Enum.map(records, &ItemsLive.to_entry/1), reset: true)
+
+      {:error, _error} ->
+        put_flash(socket, :error, "Could not load items.")
+    end
+  end
+
+  @impl true
+  def handle_info(%Notification{action: %{type: :destroy}, data: %{id: id}}, socket) do
+    {:noreply, socket |> remove(id) |> ItemsLive.deleted(id)}
+  end
+
+  def handle_info(%Notification{data: %{id: id}}, socket) do
+    case ItemsLive.fetch_item(socket, id) do
+      {:ok, %Items.Item{} = item} ->
+        {:noreply, socket |> upsert(item) |> ItemsLive.updated(item)}
+
+      _unavailable ->
+        {:noreply, socket}
+    end
+  end
+
+  defp remove(socket, id) do
+    socket
+    |> delegate_assign(:preview_ids, MapSet.delete(socket.assigns.index.preview_ids, id))
+    |> stream_delete(:items, %{"id" => id})
+  end
+
+  defp upsert(socket, item) do
+    socket
+    |> delegate_assign(:preview_ids, MapSet.put(socket.assigns.index.preview_ids, item.id))
+    |> stream_insert(:items, ItemsLive.to_entry(item), at: 0)
+  end
 
   attr :scope, :map, required: true
   attr :class, :string, default: ""
@@ -13,6 +60,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
   attr :item_stream, :any, required: true
   attr :types, :list, required: true
 
+  @impl true
   def render(assigns) do
     ~H"""
     <section class={@class}>
@@ -23,7 +71,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
           <.item_row
             scope={@scope}
             item={item}
-            type={Types.for_item(@types, item)}
+            type={ItemsLive.Types.for_item(@types, item)}
           />
         </li>
       </ul>
@@ -36,13 +84,13 @@ defmodule LexWeb.ItemsLive.Items.Index do
   attr :type, :map, required: true
 
   defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
-    fields = Schema.presentation_fields(assigns.type, "preview")
+    fields = Items.Schema.presentation_fields(assigns.type, "preview")
     assigns = assigns |> assign(fields: fields)
 
     ~H"""
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">
       <%= for field <- @fields do %>
-        <% value = Schema.item_value(@item, field.key) %>
+        <% value = Items.Schema.item_value(@item, field.key) %>
         <div :if={value not in [nil, ""]} class="min-w-0 break-words">
           <span class={if field.label_hidden?, do: "sr-only", else: "text-sm opacity-70"}>
             {field.label}
@@ -51,7 +99,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
             <.view_link path={Path.item(@scope, @item["id"])} class="clickable text-left">{value}</.view_link>
           <% else %>
             <div class="opacity-60 text-xs">
-              <FieldValue.render type={field.type} value={value} />
+              <Components.FieldValue.render type={field.type} value={value} />
             </div>
           <% end %>
         </div>

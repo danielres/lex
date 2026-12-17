@@ -1,9 +1,8 @@
-defmodule LexWeb.ItemsLive.Items.Taggings.Expanded do
+defmodule LexWeb.ItemsLive.Taggings.Expanded do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
-  alias LexWeb.ItemsLive.Items.Taggings
-  alias LexWeb.ItemsLive.Items.Taggings.Form
+  alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Router.Path
 
@@ -13,7 +12,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings.Expanded do
   def render(assigns) do
     ~H"""
     <section class="space-y-8" data-testid="item-taggings">
-      <Form.render :if={@data.form} form={@data.form} />
+      <Taggings.Form.render :if={@data.form} form={@data.form} />
 
       <Components.cards>
         <Components.card :for={group <- @data.groups} id={"item-topic-#{group.topic.id}"}>
