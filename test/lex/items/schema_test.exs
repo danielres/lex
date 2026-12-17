@@ -38,6 +38,17 @@ defmodule Lex.Items.SchemaTest do
              Schema.form_steps(type, "update")
   end
 
+  test "media URLs are editable only during creation" do
+    for key <- ~w(media video) do
+      preset = Schema.Presets.fetch(key)
+      [first | _] = Schema.form_steps(preset, "create")
+      assert Enum.any?(first, &match?(%Schema.Field{key: "url", readonly?: false}, &1))
+
+      [update] = Schema.form_steps(preset, "update")
+      assert Enum.any?(update, &match?(%Schema.Field{key: "url", readonly?: true}, &1))
+    end
+  end
+
   test "malformed JSON surfaces the parser error" do
     json = ~s({"fields": [{"key": "title"},]})
     assert {:error, error} = Jason.decode(json)

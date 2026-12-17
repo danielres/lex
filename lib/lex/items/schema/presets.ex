@@ -46,6 +46,18 @@ defmodule Lex.Items.Schema.Presets do
         {"field": "description"}
       ]
     ],
+    "update": [
+      [
+        {"field": "title"},
+        {"field": "thumbnail"},
+        {"field": "url", "readonly": true},
+        {"field": "address"},
+        {"field": "channel"},
+        {"field": "artist"},
+        {"field": "duration"},
+        {"field": "description"}
+      ]
+    ],
     "view": [
       {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "url", "label": false},
@@ -100,7 +112,7 @@ defmodule Lex.Items.Schema.Presets do
     "update": [
       [
         {"field": "title"},
-        {"field": "url"},
+        {"field": "url", "readonly": true},
         {"field": "duration"},
         {"field": "channel"},
         {"field": "description"},
