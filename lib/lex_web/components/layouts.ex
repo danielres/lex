@@ -39,6 +39,7 @@ defmodule LexWeb.Layouts do
 
   slot :inner_block, required: true
   slot :page_head, required: false
+  slot :page_extras, required: false
 
   def app(assigns) do
     ~H"""
@@ -66,11 +67,17 @@ defmodule LexWeb.Layouts do
         {render_slot(@page_head)}
 
         <div class={[
-          "container",
-          "py-4",
           "min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
         ]}>
-          {render_slot(@inner_block)}
+          <div :if={@page_extras != []}>
+            {render_slot(@page_extras)}
+          </div>
+          <div class={[
+            "container",
+            "py-4"
+          ]}>
+            {render_slot(@inner_block)}
+          </div>
         </div>
       </Drawer.render>
     </div>
