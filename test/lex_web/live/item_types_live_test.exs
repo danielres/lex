@@ -3,7 +3,8 @@ defmodule LexWeb.ItemTypesLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Lex.Items.{ItemType, Presets, Schema}
+  alias Lex.Items.{ItemType, Schema}
+  alias Lex.Items.Schema.Presets
 
   setup :authenticate
 

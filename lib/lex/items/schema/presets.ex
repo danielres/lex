@@ -1,4 +1,4 @@
-defmodule Lex.Items.Presets do
+defmodule Lex.Items.Schema.Presets do
   alias Lex.Items.Schema
 
   @media ~S"""

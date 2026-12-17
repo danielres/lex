@@ -2,7 +2,8 @@ defmodule Lex.Items do
   use Ash.Domain
 
   alias Lex.Accounts.Membership.Access
-  alias Lex.Items.{Item, ItemType, Presets}
+  alias Lex.Items.{Item, ItemType}
+  alias Lex.Items.Schema.Presets
 
   resources do
     resource Item

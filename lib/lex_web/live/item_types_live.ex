@@ -4,7 +4,8 @@ defmodule LexWeb.ItemTypesLive do
 
   alias Ash.Notifier.Notification
   alias Lex.Items
-  alias Lex.Items.{Item, ItemType, Presets, Schema}
+  alias Lex.Items.{Item, ItemType, Schema}
+  alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias LexWeb.ItemTypeLive.Editor
   alias LexWeb.Router.Path

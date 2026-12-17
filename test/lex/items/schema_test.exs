@@ -1,7 +1,8 @@
 defmodule Lex.Items.SchemaTest do
   use ExUnit.Case, async: true
 
-  alias Lex.Items.{Schema, Presets}
+  alias Lex.Items.Schema
+  alias Lex.Items.Schema.Presets
 
   test "item detail fields exclude the title while previews can include it" do
     contact = Presets.fetch("contact")

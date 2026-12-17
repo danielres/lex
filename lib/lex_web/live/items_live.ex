@@ -7,7 +7,7 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Items, as: Catalog
   alias Lex.Items.Item
   alias Lex.Items.ItemType
-  alias Lex.Items.Presets
+  alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic

@@ -3,7 +3,8 @@ defmodule Lex.ItemsTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Items
-  alias Lex.Items.{Item, ItemType, Presets}
+  alias Lex.Items.{Item, ItemType}
+  alias Lex.Items.Schema.Presets
 
   test "active members can read, and only shared content authors can write items" do
     owner = create_scope()
