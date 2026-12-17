@@ -54,7 +54,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def endorsements(assigns) do
     ~H"""
-    <div class="mt-2 space-y-2">
+    <div class="space-y-0">
       <%!-- <h3 class="small-caps opacity-80 flex items-center gap-2"> --%>
       <%!--   <span>Endorsements</span> --%>
       <%!--   <span class="border-t grow h-0 border-base-content/20" /> --%>
@@ -81,13 +81,13 @@ defmodule LexWeb.Live.Tagging.Components do
         dimensions={@dimensions}
         levels={@endorsement.dimensions}
       />
-      <div>
+      <blockquote>
         <Components.text_preview
           :if={@endorsement.text}
-          class="text-sm text-base-content/50"
+          class="text-sm leading-tight mt-0 opacity-50 ml-2 Xborder-l-4 border-base-content/20 pl-2"
           text={@endorsement.text}
         />
-      </div>
+      </blockquote>
     </.member_row>
     """
   end
@@ -99,10 +99,10 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def member_row(assigns) do
     ~H"""
-    <div class="flex gap-3 border-t border-base-content/20 pt-3">
-      <.link :if={@author} class="clickable" navigate={Path.to(@scope, @author)}>
-        <Avatar.render class="clickable" for={@author} />
-      </.link>
+    <div class="flex gap-3 Xborder-t border-base-content/20 pt-3">
+      <%!-- <.link :if={@author} class="clickable" navigate={Path.to(@scope, @author)}> --%>
+      <%!--   <Avatar.render class="clickable" for={@author} /> --%>
+      <%!-- </.link> --%>
       <Avatar.neutral :if={!@author} />
 
       <div class="grow">
@@ -142,7 +142,7 @@ defmodule LexWeb.Live.Tagging.Components do
       style={"--tt-bg:#{@dimension.color}"}
     >
       <div
-        class="rounded-sm h-full w-full opacity-20"
+        class="rounded-sm h-full w-full opacity-40"
         style={"background-color: #{@dimension.color}"}
       />
       <div
