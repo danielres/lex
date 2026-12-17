@@ -74,13 +74,32 @@ defmodule LexWeb.Live.Tagging.Components do
     assigns = assigns |> assign_new(:author, fn -> assigns.endorsement.tagged_by_membership end)
 
     ~H"""
-    <div class={
-      [
-        "flex gap-3",
-        # "bg-base-200 px-3 py-2 rounded-lg",
-        "border-t border-base-content/20 pt-3"
-      ]
-    }>
+    <.member_row author={@author} scope={@scope}>
+      <:action_buttons>{render_slot(@action_buttons)}</:action_buttons>
+      <.assessment
+        :if={Enum.any?(@dimensions, &(Map.get(@endorsement.dimensions, &1.key, 0) > 0))}
+        dimensions={@dimensions}
+        levels={@endorsement.dimensions}
+      />
+      <div>
+        <Components.text_preview
+          :if={@endorsement.text}
+          class="text-sm text-base-content/50"
+          text={@endorsement.text}
+        />
+      </div>
+    </.member_row>
+    """
+  end
+
+  attr :author, :map, required: true
+  attr :scope, :map, required: true
+  slot :action_buttons
+  slot :inner_block, required: true
+
+  def member_row(assigns) do
+    ~H"""
+    <div class="flex gap-3 border-t border-base-content/20 pt-3">
       <.link :if={@author} class="clickable" navigate={Path.to(@scope, @author)}>
         <Avatar.render class="clickable" for={@author} />
       </.link>
@@ -100,33 +119,24 @@ defmodule LexWeb.Live.Tagging.Components do
           <div class="ml-auto h-0">{render_slot(@action_buttons)}</div>
         </div>
 
-        <.assessment
-          :if={Enum.any?(@dimensions, &(Map.get(@endorsement.dimensions, &1.key, 0) > 0))}
-          dimensions={@dimensions}
-          levels={@endorsement.dimensions}
-        />
-        <div>
-          <Components.text_preview
-            :if={@endorsement.text}
-            class="text-sm text-base-content/50"
-            text={@endorsement.text}
-          />
-        </div>
+        {render_slot(@inner_block)}
       </div>
     </div>
     """
   end
 
   attr :dimension, :map, required: true
-  attr :level, :integer, required: true
+  attr :level, :any, required: true
   attr :class, :any, default: "w-24 h-2"
 
-  defp dimension(assigns) do
+  attr :show_value?, :boolean, default: true
+
+  def dimension(assigns) do
     ~H"""
     <div
       class={[
         "stacked",
-        "tooltip",
+        @show_value? && "tooltip",
         @class
       ]}
       style={"--tt-bg:#{@dimension.color}"}
@@ -139,9 +149,38 @@ defmodule LexWeb.Live.Tagging.Components do
         class="rounded-sm h-full"
         style={"background-color: #{@dimension.color}; width: #{100/@dimension.max*@level}%"}
       />
-      <div class="tooltip-content">
+      <div :if={@show_value?} class="tooltip-content">
         <span class="font-bold">{@dimension.label}:</span> {@level}/{@dimension.max}
       </div>
+    </div>
+    """
+  end
+
+  attr(:dimension, :map, required: true)
+  attr(:field, Phoenix.HTML.FormField, required: true)
+  attr(:minimum, :integer, default: 0)
+
+  def rating_input(assigns) do
+    ~H"""
+    <div>
+      <label
+        for={@field.id}
+        class="flex items-center justify-between gap-4 text-sm"
+      >
+        <span>{@dimension.label}</span>
+      </label>
+
+      <input
+        id={@field.id}
+        name={@field.name}
+        value={@field.value}
+        type="range"
+        min={@minimum}
+        max={@dimension.max}
+        step="1"
+        class="range range-xs w-full"
+        style={"color: #{@dimension.color}"}
+      />
     </div>
     """
   end
@@ -264,4 +303,11 @@ defmodule LexWeb.Live.Tagging.Components do
 
   defp direction(%{by: by, direction: direction}, by), do: direction
   defp direction(_sorting, _by), do: nil
+
+  def combobox_options(topics) do
+    options = topics |> Enum.map(&%{label: &1.name, value: &1.id})
+    suggested_values = options |> Enum.map(& &1.value) |> Enum.take(8)
+
+    {Jason.encode!(options), Jason.encode!(suggested_values)}
+  end
 end

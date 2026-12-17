@@ -4,9 +4,10 @@ defmodule LexWeb.Live.Tagging.ProfileForm do
   alias Lex.Topics.Dimensions
   alias Lex.Topics.Tagging
   alias LexWeb.Components.Combobox
+  alias LexWeb.Live.Tagging.Components
 
   def build(topics, own_profile?) do
-    {options_json, suggested_values_json} = topics |> combobox_options()
+    {options_json, suggested_values_json} = Components.combobox_options(topics)
     dimensions = if own_profile?, do: Dimensions.all_for("membership"), else: []
 
     %{
@@ -67,10 +68,10 @@ defmodule LexWeb.Live.Tagging.ProfileForm do
           ]}
         >
           <div class="space-y-2">
-            <.dimension
+            <Components.rating_input
               :for={dimension <- @form.dimensions}
               dimension={dimension}
-              form={@form}
+              field={@form.data[dimension.field]}
             />
           </div>
 
@@ -125,34 +126,6 @@ defmodule LexWeb.Live.Tagging.ProfileForm do
     """
   end
 
-  attr(:dimension, :map, required: true)
-  attr(:form, :map, required: true)
-
-  defp dimension(assigns) do
-    ~H"""
-    <div>
-      <label
-        for={@form.data[@dimension.field].id}
-        class="flex items-center justify-between gap-4 text-sm"
-      >
-        <span>{@dimension.label}</span>
-      </label>
-
-      <input
-        id={@form.data[@dimension.field].id}
-        name={@form.data[@dimension.field].name}
-        value={@form.data[@dimension.field].value}
-        type="range"
-        min="0"
-        max={@dimension.max}
-        step="1"
-        class="range range-xs w-full"
-        style={"color: #{@dimension.color}"}
-      />
-    </div>
-    """
-  end
-
   defp make_form(params \\ %{})
 
   defp make_form(%Tagging{} = tagging) do
@@ -173,12 +146,5 @@ defmodule LexWeb.Live.Tagging.ProfileForm do
       |> Map.merge(params)
 
     params |> to_form(as: :tagging)
-  end
-
-  defp combobox_options(topics) do
-    options = topics |> Enum.map(&%{label: &1.name, value: &1.id})
-    suggested_values = options |> Enum.map(& &1.value) |> Enum.take(8)
-
-    {Jason.encode!(options), Jason.encode!(suggested_values)}
   end
 end
