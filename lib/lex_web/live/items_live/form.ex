@@ -25,7 +25,7 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.record.id)}
+    {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.item.id)}
   end
 
   def handle_event(
@@ -95,7 +95,7 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp delete(socket, id) do
-    %{scope: scope, record: %Items.Item{id: ^id} = item} = socket.assigns
+    %{scope: scope, item: %Items.Item{id: ^id} = item} = socket.assigns
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
@@ -108,13 +108,13 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp save(socket, type, values) do
-    %{scope: scope, record: record} = socket.assigns
+    %{scope: scope, item: item} = socket.assigns
     attrs = Map.take(values, ["title", "fields"])
 
     result =
-      case record do
+      case item do
         %Items.Item{} ->
-          Ash.update(record, attrs, scope: scope)
+          Ash.update(item, attrs, scope: scope)
 
         nil ->
           key = type["id"]

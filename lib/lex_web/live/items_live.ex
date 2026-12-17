@@ -58,7 +58,7 @@ defmodule LexWeb.ItemsLive do
     socket
     |> This.Form.reset()
     |> This.Taggings.reset()
-    |> assign(mode: :list, selected: nil, record: nil)
+    |> assign(mode: :list, selected: nil, item: nil)
   end
 
   def fetch_item(socket, id) do
@@ -79,22 +79,22 @@ defmodule LexWeb.ItemsLive do
 
   defp show_item(socket, item) do
     socket
-    |> assign(record: item, selected: to_entry(item), mode: :view)
+    |> assign(item: item, selected: to_entry(item), mode: :view)
     |> This.Taggings.open(item)
   end
 
-  def deleted(%{assigns: %{record: %{id: id}}} = socket, id),
+  def deleted(%{assigns: %{item: %{id: id}}} = socket, id),
     do: push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
 
   def deleted(socket, _id), do: socket
 
-  def updated(%{assigns: %{mode: :view, record: %{id: id}}} = socket, %{id: id} = item),
+  def updated(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
     do: show_item(socket, item)
 
   def updated(socket, _item), do: socket
 
   def saved(socket, item) do
-    if socket.assigns.record do
+    if socket.assigns.item do
       socket |> This.Form.reset() |> show_item(item)
     else
       push_patch(socket, to: Path.item(socket.assigns.scope, item.id))

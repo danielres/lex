@@ -59,13 +59,13 @@ defmodule LexWeb.ItemsLive.Taggings do
   @impl true
   def handle_info(
         %Notification{resource: Tagging, data: %{taggable_id: id}},
-        %{assigns: %{record: %{id: id}}} = socket
+        %{assigns: %{item: %{id: id}}} = socket
       ) do
     {:noreply, reload(socket)}
   end
 
   def handle_info(%Notification{resource: Topic, data: %{space_id: space_id}}, socket) do
-    item = socket.assigns.record
+    item = socket.assigns.item
     current_space_id = socket.assigns.scope.space.id
 
     if item && current_space_id == space_id do
@@ -117,7 +117,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp handle_expanded_event(socket, "save", %{"tagging" => params}) when is_map(params) do
     form = socket.assigns.taggings.form
-    item = socket.assigns.record
+    item = socket.assigns.item
     scope = socket.assigns.scope
 
     if form do
@@ -143,7 +143,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp handle_expanded_event(socket, "remove", _params) do
     form = socket.assigns.taggings.form
-    item = socket.assigns.record
+    item = socket.assigns.item
     scope = socket.assigns.scope
 
     case form do
@@ -167,7 +167,7 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp reload(socket) do
-    item = socket.assigns.record
+    item = socket.assigns.item
     scope = socket.assigns.scope
 
     case Tagging.Item.list(item, scope) do
