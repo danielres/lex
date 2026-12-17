@@ -1,10 +1,28 @@
 defmodule LexWeb.ItemsLive.Items.Taggings.Form do
   use LexWeb, :html
-  use LiveDelegate, path: [:items, :taggings]
 
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Combobox
+  alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.Live.Tagging.Components
+
+  def build(topics) do
+    {options, suggested} = Components.combobox_options(topics)
+
+    %{tagging: nil, topics: topics, options: options, suggested: suggested}
+    |> with_params(%{"topic_id" => "", "relevancy" => "1"})
+  end
+
+  def edit(tagging) do
+    with_params(%{tagging: tagging}, %{"relevancy" => tagging.dimensions["relevancy"]})
+  end
+
+  def with_params(form, params), do: Map.put(form, :data, to_form(params, as: :tagging))
+
+  def values(form, params) do
+    topic_id = if form.tagging, do: form.tagging.topic_id, else: params["topic_id"]
+    {topic_id, params["relevancy"]}
+  end
 
   attr :form, :map, required: true
 
@@ -14,12 +32,11 @@ defmodule LexWeb.ItemsLive.Items.Taggings.Form do
       for={@form.data}
       id="item-tagging-form"
       class="space-y-2"
-      phx-change={delegate_event("change")}
-      phx-submit={delegate_event("save")}
+      phx-change={Taggings.event("change")}
+      phx-submit={Taggings.event("save")}
     >
-      <% selected = Enum.find(@form.topics, &(&1.id == @form.data[:topic_id].value)) %>
-
       <div :if={is_nil(@form.tagging)} class="max-w-64">
+        <% selected = Enum.find(@form.topics, &(&1.id == @form.data[:topic_id].value)) %>
         <Combobox.field
           display_value={selected && selected.name}
           empty_message="No matching topic"
@@ -39,7 +56,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings.Form do
           :if={@form.tagging}
           type="button"
           class="btn btn-sm btn-soft hover:btn-error"
-          phx-click={delegate_event("remove")}
+          phx-click={Taggings.event("remove")}
           data-testid="item-tagging-remove"
           data-confirm="Remove your rating?"
         >
@@ -49,7 +66,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings.Form do
         <button
           type="button"
           class="btn btn-sm btn-ghost ml-auto"
-          phx-click={delegate_event("cancel")}
+          phx-click={Taggings.event("cancel")}
         >Cancel</button>
 
         <button

@@ -2,6 +2,7 @@ defmodule LexWeb.ItemsLive.Items do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items]
 
+  alias Ash.Notifier.Notification
   alias Lex.Items, as: Catalog
   alias Lex.Items.Item
   alias Lex.Items.Schema.Presets
@@ -33,7 +34,15 @@ defmodule LexWeb.ItemsLive.Items do
     end
   end
 
-  def sync_item(socket, :destroy, id) do
+  @impl true
+  def handle_info(%Notification{resource: Item, data: item, action: action}, socket) do
+    {:noreply, sync_item(socket, action.type, item.id)}
+  end
+
+  def handle_info(%Notification{} = notification, socket),
+    do: Taggings.handle_info(notification, socket)
+
+  defp sync_item(socket, :destroy, id) do
     preview_ids = MapSet.delete(socket.assigns.items.preview_ids, id)
 
     socket =
@@ -48,7 +57,7 @@ defmodule LexWeb.ItemsLive.Items do
     end
   end
 
-  def sync_item(socket, action, id) when action in [:create, :update] do
+  defp sync_item(socket, action, id) when action in [:create, :update] do
     case Ash.get(Item, id, scope: socket.assigns.scope, not_found_error?: false) do
       {:ok, %Item{} = item} ->
         preview_ids = MapSet.put(socket.assigns.items.preview_ids, id)
