@@ -126,6 +126,7 @@ defmodule LexWeb.ItemTypeLive do
     <Layouts.action_button
       :if={@can_edit?}
       icon="hero-pencil-mini"
+      data-testid="item-type-edit"
       phx-click="edit-type"
       title="Edit type"
     />

@@ -19,7 +19,7 @@ defmodule LexWeb.ItemTypesLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/items/types/#{type.id}")
     assert has_element?(view, "[data-testid='item-type-detail']")
 
-    render_click(view, "edit-type")
+    view |> element("[data-testid='item-type-edit']") |> render_click()
     assert has_element?(view, "[data-testid='item-type-editor']")
     refute_patched(view)
 

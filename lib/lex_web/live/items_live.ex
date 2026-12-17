@@ -203,6 +203,7 @@ defmodule LexWeb.ItemsLive do
     <Layouts.action_button
       :if={@can_author?}
       icon="hero-pencil-mini"
+      data-testid="item-edit"
       phx-click="show:edit"
       title="Edit item"
     />
