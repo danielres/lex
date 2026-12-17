@@ -8,6 +8,8 @@ defmodule LexWeb.ItemsLive.Form do
   alias LexWeb.ItemsLive
   alias LexWeb.ItemsLive.Components
 
+  require Logger
+
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
     delegate_assign(socket, initial_state(timezone))
@@ -99,8 +101,9 @@ defmodule LexWeb.ItemsLive.Form do
       :ok ->
         ItemsLive.deleted(socket, id)
 
-      {:error, _error} ->
-        put_flash(socket, :error, "Could not delete the item.")
+      {:error, error} ->
+        Logger.error("Could not delete item: #{Exception.format_banner(:error, error)}")
+        Toast.put_toast(socket, :error, "Could not delete the item.")
     end
   end
 
@@ -124,7 +127,8 @@ defmodule LexWeb.ItemsLive.Form do
         ItemsLive.saved(socket, item)
 
       {:error, error} ->
-        put_flash(socket, :error, Exception.message(error))
+        Logger.error("Could not save item: #{Exception.format_banner(:error, error)}")
+        Toast.put_toast(socket, :error, "Could not save the item.")
     end
   end
 
