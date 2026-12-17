@@ -3,7 +3,8 @@ defmodule LexWeb.ItemsLive.Items.Index do
 
   alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
-  alias LexWeb.ItemsLive.Items.Components.{FieldValue, Label}
+  alias LexWeb.ItemsLive.Items.Components.Label
+  alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.Router.Path
 
   attr :scope, :map, required: true
@@ -41,19 +42,16 @@ defmodule LexWeb.ItemsLive.Items.Index do
     ~H"""
     <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">
       <%= for field <- @fields do %>
-        <% value = Schema.item_value(@item, field["key"]) %>
+        <% value = Schema.item_value(@item, field.key) %>
         <div :if={value not in [nil, ""]} class="min-w-0 break-words">
-          <span
-            :if={!is_nil(field["label_override"])}
-            class={["text-sm opacity-70", Label.hidden_class(field)]}
-          >
-            {field["label"]}
+          <span class={if field.label_hidden?, do: "sr-only", else: "text-sm opacity-70"}>
+            {field.label}
           </span>
-          <%= if field["key"] == "title" do %>
+          <%= if field.key == "title" do %>
             <.view_link path={Path.item(@scope, @item["id"])} class="clickable text-left">{value}</.view_link>
           <% else %>
             <div class="opacity-60 text-xs">
-              <FieldValue.render type={field["type"]} value={value} />
+              <FieldValue.render type={field.type} value={value} />
             </div>
           <% end %>
         </div>
@@ -62,7 +60,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
       <Label.type_name name={@type["name"]} class="ml-auto" />
 
       <.view_link
-        :if={!Enum.any?(@fields, &(&1["key"] == "title"))}
+        :if={!Enum.any?(@fields, &(&1.key == "title"))}
         aria_label={"View #{@item["title"]}"}
         class="btn btn-ghost btn-sm"
         path={Path.item(@scope, @item["id"])}

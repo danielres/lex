@@ -1,5 +1,6 @@
 defmodule Lex.Items.Schema do
   alias Lex.Items.Automations
+  alias Lex.Items.Schema.Field
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
@@ -274,47 +275,41 @@ defmodule Lex.Items.Schema do
   defp valid_layout_label?(_label), do: false
 
   def form_steps(type, layout) when layout in ~w(create update) do
-    case type[layout] do
-      nil ->
-        [type["fields"]]
+    fields = type["fields"]
+    by_key = Map.new(fields, &{&1["key"], &1})
+    steps = type[layout] || [default_entries(fields)]
 
-      steps ->
-        by_key = Map.new(type["fields"], &{&1["key"], &1})
-        Enum.map(steps, &resolve_entries(&1, by_key))
-    end
+    Enum.map(steps, &resolve_entries(&1, by_key, layout))
   end
 
   def presentation_fields(type, layout) when layout in ~w(preview view) do
     fields = type["fields"]
+    by_key = Map.new(fields, &{&1["key"], &1})
 
-    presentation =
+    entries =
       case type[layout] do
-        nil when layout == "preview" ->
-          Enum.filter(fields, &(&1["key"] == "title"))
-
-        nil ->
-          fields
-
-        entries ->
-          resolve_entries(entries, Map.new(fields, &{&1["key"], &1}))
+        nil when layout == "preview" -> [%{"field" => "title"}]
+        nil -> default_entries(fields)
+        entries -> entries
       end
 
-    if layout == "view", do: without_title(presentation), else: presentation
+    presentation = resolve_entries(entries, by_key, layout)
+
+    if layout == "view",
+      do: Enum.reject(presentation, &match?(%Field{key: "title"}, &1)),
+      else: presentation
   end
 
-  defp resolve_entries(entries, fields), do: Enum.map(entries, &resolve_entry(&1, fields))
+  defp default_entries(fields), do: Enum.map(fields, &%{"field" => &1["key"]})
 
-  defp resolve_entry(%{"embed" => _key} = entry, _fields), do: entry
+  defp resolve_entries(entries, fields, layout) do
+    Enum.map(entries, &resolve_entry(&1, fields, layout))
+  end
 
-  defp resolve_entry(%{"field" => key} = entry, fields) do
-    field = Map.fetch!(fields, key)
-    label = entry["label"]
+  defp resolve_entry(%{"embed" => %{"from" => key}}, _fields, _layout), do: {:embed, key}
 
-    Map.merge(field, %{
-      "label" => if(is_binary(label), do: label, else: field["label"]),
-      "label_override" => label,
-      "readonly" => field["readonly"] == true or entry["readonly"] == true
-    })
+  defp resolve_entry(%{"field" => key} = entry, fields, layout) do
+    Field.resolve(Map.fetch!(fields, key), entry, layout)
   end
 
   def item_value(item, "title"), do: item["title"]

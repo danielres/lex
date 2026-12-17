@@ -10,6 +10,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   alias LexWeb.ItemsLive.Items.Form.Automation
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias Lex.Items.Schema
+  alias Lex.Items.Schema.Field
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -109,18 +110,18 @@ defmodule LexWeb.ItemsLive.Items.Form do
       |> Schema.form_steps(item_layout(socket.assigns.mode))
       |> Enum.at(step)
       |> Enum.reduce(values, fn
-        %{"embed" => _key}, values ->
+        {:embed, _key}, values ->
           values
 
-        %{"readonly" => true}, values ->
+        %Field{readonly?: true}, values ->
           values
 
-        %{"key" => "title"}, values ->
+        %Field{key: "title"}, values ->
           if is_binary(params["title"]),
             do: Map.put(values, "title", params["title"]),
             else: values
 
-        %{"key" => key}, values ->
+        %Field{key: key}, values ->
           patch = Map.take(fields, [key])
           Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
@@ -255,53 +256,52 @@ defmodule LexWeb.ItemsLive.Items.Form do
         phx-submit={delegate_event("save")}
         class="space-y-4"
       >
-        <%= for field <- step_fields do %>
-          <%= if key = field["embed"]["from"] do %>
-            <MediaEmbed.render url={Schema.item_value(@form.values, key)} />
-          <% else %>
-            <% value = Schema.item_value(@form.values, field["key"]) %>
-            <% readonly? = field["readonly"] == true %>
-            <% hidden_label? = field["label_override"] == false %>
-            <% id =
-              if field["key"] == "title",
-                do: "item-title",
-                else: "item-field-#{field["key"]}" %>
-            <div
-              class={[
-                "[&_textarea]:field-sizing-content",
-                "[&_textarea]:min-h-[3lh]",
-                "[&_textarea]:max-h-96",
-                "[&_textarea]:overflow-y-auto",
-                readonly? && "opacity-60 [&_*]:border-none"
-              ]}
-              inert={readonly?}
-            >
-              <label :if={hidden_label?} for={id} class="sr-only">{field["label"]}</label>
-              <.input
-                inert={readonly?}
-                data-paste-field={
-                  if !readonly? and MapSet.member?(paste_fields, field["key"]),
-                    do: field["key"]
-                }
-                errors={List.wrap(@form.errors[field["key"]])}
-                id={id}
-                label={if !hidden_label?, do: field["label"]}
-                name={
-                  if field["key"] == "title",
-                    do: "item[title]",
-                    else: "item[fields][#{field["key"]}]"
-                }
-                placeholder={field["placeholder"]}
-                required={field["required"] == true and !readonly?}
-                type={field_input_type(field["type"])}
-                value={value}
-              />
-              <FieldValue.render
-                :if={readonly? and field["type"] == "image" and value not in [nil, ""]}
-                type="image"
-                value={value}
-              />
-            </div>
+        <%= for entry <- step_fields do %>
+          <%= case entry do %>
+            <% {:embed, key} -> %>
+              <MediaEmbed.render url={Schema.item_value(@form.values, key)} />
+            <% %Field{} = field -> %>
+              <% value = Schema.item_value(@form.values, field.key) %>
+              <% id =
+                if field.key == "title",
+                  do: "item-title",
+                  else: "item-field-#{field.key}" %>
+              <div
+                class={[
+                  "[&_textarea]:field-sizing-content",
+                  "[&_textarea]:min-h-[3lh]",
+                  "[&_textarea]:max-h-96",
+                  "[&_textarea]:overflow-y-auto",
+                  field.readonly? && "opacity-60 [&_*]:border-none"
+                ]}
+                inert={field.readonly?}
+              >
+                <label :if={field.label_hidden?} for={id} class="sr-only">{field.label}</label>
+                <.input
+                  inert={field.readonly?}
+                  data-paste-field={
+                    if !field.readonly? and MapSet.member?(paste_fields, field.key),
+                      do: field.key
+                  }
+                  errors={List.wrap(@form.errors[field.key])}
+                  id={id}
+                  label={if !field.label_hidden?, do: field.label}
+                  name={
+                    if field.key == "title",
+                      do: "item[title]",
+                      else: "item[fields][#{field.key}]"
+                  }
+                  placeholder={field.placeholder}
+                  required={field.required? and !field.readonly?}
+                  type={field_input_type(field.type)}
+                  value={value}
+                />
+                <FieldValue.render
+                  :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
+                  type="image"
+                  value={value}
+                />
+              </div>
           <% end %>
         <% end %>
 
@@ -392,7 +392,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp field_input_type(type), do: type
 
   defp editable_field_keys(fields),
-    do: for(%{"key" => key} = field <- fields, field["readonly"] != true, do: key)
+    do: for(%Field{key: key, readonly?: false} <- fields, do: key)
 
   defp update_values(original, draft, steps, values, errors) do
     edited_keys = steps |> List.flatten() |> editable_field_keys()

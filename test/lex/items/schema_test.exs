@@ -2,15 +2,41 @@ defmodule Lex.Items.SchemaTest do
   use ExUnit.Case, async: true
 
   alias Lex.Items.Schema
+  alias Lex.Items.Schema.Field
   alias Lex.Items.Schema.Presets
 
   test "item detail fields exclude the title while previews can include it" do
     contact = Presets.fetch("contact")
-    refute Enum.any?(Schema.presentation_fields(contact, "view"), &(&1["key"] == "title"))
+
+    refute Enum.any?(
+             Schema.presentation_fields(contact, "view"),
+             &match?(%Field{key: "title"}, &1)
+           )
 
     custom = Map.put(contact, "view", [%{"field" => "title"}, %{"field" => "email"}])
-    assert [%{"key" => "email"}] = Schema.presentation_fields(custom, "view")
-    assert [%{"key" => "title"}] = Schema.presentation_fields(custom, "preview")
+    assert [%Field{key: "email"}] = Schema.presentation_fields(custom, "view")
+    assert [%Field{key: "title"}] = Schema.presentation_fields(custom, "preview")
+  end
+
+  test "layouts resolve label text and visibility before rendering" do
+    type = %{
+      "fields" => [
+        %{"key" => "title", "label" => "Name"},
+        %{"key" => "email", "label" => "Email"}
+      ],
+      "preview" => [%{"field" => "title"}, %{"field" => "email", "label" => "Contact"}],
+      "update" => [[%{"field" => "email", "label" => false}]]
+    }
+
+    assert [
+             %Field{label: "Name", label_hidden?: true},
+             %Field{label: "Contact", label_hidden?: false}
+           ] = Schema.presentation_fields(type, "preview")
+
+    assert [%Field{label: "Email", label_hidden?: false}] =
+             Schema.presentation_fields(type, "view")
+
+    assert [[%Field{label: "Email", label_hidden?: true}]] = Schema.form_steps(type, "update")
   end
 
   test "malformed JSON surfaces the parser error" do
@@ -82,14 +108,41 @@ defmodule Lex.Items.SchemaTest do
              validate_mapping.(%{"thumbnail" => "thumbnail", "channel" => "description"})
   end
 
+  test "embeds remain separate from resolved form fields" do
+    type = %{
+      "fields" => [
+        %{
+          "key" => "url",
+          "type" => "url",
+          "label" => "URL",
+          "required" => true,
+          "placeholder" => "Paste URL"
+        }
+      ],
+      "update" => [
+        [
+          %{"embed" => %{"source" => "data_fetcher", "from" => "url"}},
+          %{"field" => "url", "readonly" => true}
+        ]
+      ]
+    }
+
+    assert [
+             [
+               {:embed, "url"},
+               %Field{key: "url", required?: true, readonly?: true, placeholder: "Paste URL"}
+             ]
+           ] = Schema.form_steps(type, "update")
+  end
+
   test "a Video form resolves its explicit fields before any lookup" do
     video = Presets.fetch("video")
     [_url_step, details] = Schema.form_steps(video, "create")
 
-    assert %{"type" => "text"} = Enum.find(details, &(&1["key"] == "channel"))
+    assert %Field{type: "text"} = Enum.find(details, &match?(%Field{key: "channel"}, &1))
 
-    assert %{"type" => "image", "readonly" => true} =
-             Enum.find(details, &(&1["key"] == "thumbnail"))
+    assert %Field{type: "image", readonly?: true} =
+             Enum.find(details, &match?(%Field{key: "thumbnail"}, &1))
   end
 
   test "a create layout must let the user provide the title" do
