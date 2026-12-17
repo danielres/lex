@@ -168,7 +168,7 @@ defmodule LexWeb.ItemsLive do
             "-mt-1",
             if(@items.taggings.expanded?, do: "mb-3", else: "-mb-8")
           ]}>
-            <Taggings.button_add :if={@items.taggings.expanded?} data={@items.taggings} />
+            <Taggings.button_add :if={@items.taggings.expanded?} />
             <Taggings.button_toggle data={@items.taggings} />
           </div>
         </div>

@@ -228,8 +228,6 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
     """
   end
 
-  attr :data, :map, required: true
-
   def button_add(assigns) do
     ~H"""
     <Layouts.action_button
