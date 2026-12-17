@@ -65,7 +65,10 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   def handle_info(%Notification{resource: Topic, data: %{space_id: space_id}}, socket) do
-    if socket.assigns.record && socket.assigns.scope.space.id == space_id do
+    item = socket.assigns.record
+    current_space_id = socket.assigns.scope.space.id
+
+    if item && current_space_id == space_id do
       {:noreply, reload(socket)}
     else
       {:noreply, socket}
@@ -113,15 +116,14 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp handle_expanded_event(socket, "save", %{"tagging" => params}) when is_map(params) do
-    if form = socket.assigns.taggings.form do
+    form = socket.assigns.taggings.form
+    item = socket.assigns.record
+    scope = socket.assigns.scope
+
+    if form do
       {topic_id, relevancy} = This.Form.values(form, params)
 
-      case Tagging.Item.set(
-             socket.assigns.record,
-             topic_id,
-             relevancy,
-             socket.assigns.scope
-           ) do
+      case Tagging.Item.set(item, topic_id, relevancy, scope) do
         {:ok, _tagging} ->
           socket
           |> hide_controls()
@@ -140,9 +142,13 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp handle_expanded_event(socket, "remove", _params) do
-    case socket.assigns.taggings.form do
+    form = socket.assigns.taggings.form
+    item = socket.assigns.record
+    scope = socket.assigns.scope
+
+    case form do
       %{tagging: %Tagging{} = tagging} ->
-        case Tagging.Item.remove(socket.assigns.record, tagging, socket.assigns.scope) do
+        case Tagging.Item.remove(item, tagging, scope) do
           {:ok, _tagging} -> socket |> hide_controls() |> reload()
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
@@ -161,7 +167,10 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp reload(socket) do
-    case Tagging.Item.list(socket.assigns.record, socket.assigns.scope) do
+    item = socket.assigns.record
+    scope = socket.assigns.scope
+
+    case Tagging.Item.list(item, scope) do
       {:ok, %{groups: groups, authors: authors}} ->
         socket
         |> delegate_assign(:groups, groups)

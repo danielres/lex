@@ -1,4 +1,4 @@
-defmodule Lex.Items.AutomationTest do
+defmodule LexWeb.ItemsLive.Form.AutomationTest do
   use ExUnit.Case, async: true
 
   alias LexWeb.ItemsLive.Form.Automation

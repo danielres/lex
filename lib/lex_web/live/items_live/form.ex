@@ -220,16 +220,17 @@ defmodule LexWeb.ItemsLive.Form do
 
   defp paste(socket, id, field, url) do
     form = socket.assigns.form
-
-    steps =
-      Items.Schema.form_steps(form.type, item_layout(socket.assigns.mode))
+    scope = socket.assigns.scope
+    layout = item_layout(socket.assigns.mode)
+    steps = Items.Schema.form_steps(form.type, layout)
+    step_fields = Enum.at(steps, form.step)
 
     with %{"id" => ^id} <- form.type,
-         true <- field in editable_field_keys(Enum.at(steps, form.step)),
+         true <- field in editable_field_keys(step_fields),
          raw_url when is_binary(raw_url) <- form.values["fields"][field],
          ^url <- String.trim(raw_url),
          true <- Items.Schema.valid_url?(url) do
-      socket.assigns.scope
+      scope
       |> Items.paste_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
     else
