@@ -3,18 +3,17 @@ defmodule Lex.ItemsTest do
 
   alias Lex.Accounts.Membership
   alias Lex.Items
-  alias Lex.Items.{Item, Type}
   alias Lex.Items.Schema.Presets
 
   test "active members can read, and only shared content authors can write items" do
     owner = create_scope()
     member = join_space(owner)
     attrs = %{title: "Shared contact", preset_key: "contact"}
-    item = Ash.create!(Item, attrs, scope: owner)
+    item = Ash.create!(Items.Item, attrs, scope: owner)
 
-    assert {:ok, [%Item{id: id}]} = Items.list(member)
+    assert {:ok, [%Items.Item{id: id}]} = Items.list(member)
     assert id == item.id
-    assert {:error, %Ash.Error.Forbidden{}} = Ash.create(Item, attrs, scope: member)
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.create(Items.Item, attrs, scope: member)
     assert {:error, %Ash.Error.Forbidden{}} = Ash.update(item, %{title: "Edit"}, scope: member)
     assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(item, scope: member)
 
@@ -22,7 +21,7 @@ defmodule Lex.ItemsTest do
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
     assert {:ok, edited} = Ash.update(item, %{title: "Edited by a member"}, scope: member)
-    assert {:ok, _new_item} = Ash.create(Item, attrs, scope: member)
+    assert {:ok, _new_item} = Ash.create(Items.Item, attrs, scope: member)
     assert :ok = Ash.destroy(edited, scope: member)
 
     assert {:ok, _membership} = Membership.disable(owner, member.membership)
@@ -38,8 +37,8 @@ defmodule Lex.ItemsTest do
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
     attrs = %{title: "Shared contact", preset_key: "contact"}
-    item = Ash.create!(Item, attrs, scope: owner)
-    other_item = Ash.create!(Item, attrs, scope: other_space)
+    item = Ash.create!(Items.Item, attrs, scope: owner)
+    other_item = Ash.create!(Items.Item, attrs, scope: other_space)
 
     assert other_item.author_id == other_space.membership.id
     assert {:ok, edited} = Ash.update(item, %{title: "Edited contact"}, scope: member)
@@ -47,7 +46,9 @@ defmodule Lex.ItemsTest do
     assert author.id == owner.membership.id
 
     assert {:error, %Ash.Error.Invalid{}} =
-             Ash.create(Item, Map.put(attrs, :author_id, member.membership.id), scope: owner)
+             Ash.create(Items.Item, Map.put(attrs, :author_id, member.membership.id),
+               scope: owner
+             )
 
     assert {:error, %Ash.Error.Invalid{}} =
              Ash.update(edited, %{author_id: member.membership.id}, scope: member)
@@ -62,36 +63,36 @@ defmodule Lex.ItemsTest do
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
     schema = Presets.fetch("contact") |> Map.delete("id")
-    type = Ash.create!(Type, %{schema: schema}, scope: owner)
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: owner)
     attrs = %{title: "Contact", item_type_id: type.id}
-    item = Ash.create!(Item, attrs, scope: member)
+    item = Ash.create!(Items.Item, attrs, scope: member)
 
-    assert {:ok, [%Type{}]} = Items.list_types(member)
+    assert {:ok, [%Items.Type{}]} = Items.list_types(member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
-             Ash.create(Type, %{schema: schema}, scope: member)
+             Ash.create(Items.Type, %{schema: schema}, scope: member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Ash.update(type, %{schema: schema}, scope: member)
 
     assert {:ok, []} = Items.list_types(other_space)
     assert {:ok, []} = Items.list(other_space)
-    assert {:error, _error} = Ash.create(Item, attrs, scope: other_space)
+    assert {:error, _error} = Ash.create(Items.Item, attrs, scope: other_space)
     assert {:error, _error} = Ash.update(item, %{title: "Other space"}, scope: other_space)
     assert {:error, _error} = Ash.destroy(item, scope: other_space)
 
     assert {:error, _error} =
              Ash.update(type, %{schema: Map.put(schema, "name", "Other")}, scope: other_space)
 
-    assert {:ok, %Item{title: "Contact"}} = Ash.get(Item, item.id, scope: owner)
+    assert {:ok, %Items.Item{title: "Contact"}} = Ash.get(Items.Item, item.id, scope: owner)
   end
 
   test "writes validate fields and preserve omitted values after a schema edit" do
     scope = create_scope()
     schema = Presets.fetch("contact") |> Map.delete("id")
-    type = Ash.create!(Type, %{schema: schema}, scope: scope)
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
     attrs = %{item_type_id: type.id, title: "Alice", fields: %{"phone" => "123"}}
-    item = Ash.create!(Item, attrs, scope: scope)
+    item = Ash.create!(Items.Item, attrs, scope: scope)
 
     schema =
       Map.update!(schema, "fields", &Enum.reject(&1, fn field -> field["key"] == "phone" end))
@@ -109,7 +110,8 @@ defmodule Lex.ItemsTest do
     assert {:error, %Ash.Error.Invalid{}} =
              Ash.update(updated, %{fields: %{"email" => ["x"]}}, scope: scope)
 
-    assert {:error, %Ash.Error.Invalid{}} = Ash.create(Item, %{attrs | title: ""}, scope: scope)
+    assert {:error, %Ash.Error.Invalid{}} =
+             Ash.create(Items.Item, %{attrs | title: ""}, scope: scope)
   end
 
   test "changing a media URL preserves ordinary item fields" do
@@ -117,7 +119,7 @@ defmodule Lex.ItemsTest do
 
     item =
       Ash.create!(
-        Item,
+        Items.Item,
         %{
           preset_key: "video",
           title: "Video",
@@ -140,13 +142,22 @@ defmodule Lex.ItemsTest do
     other_scope = create_scope("Other Space", scope.user)
     :ok = Items.subscribe(scope.space.id)
 
-    other_item = Ash.create!(Item, %{preset_key: "contact", title: "Other"}, scope: other_scope)
-    item = Ash.create!(Item, %{preset_key: "contact", title: "Local"}, scope: scope)
+    other_item =
+      Ash.create!(Items.Item, %{preset_key: "contact", title: "Other"}, scope: other_scope)
+
+    item = Ash.create!(Items.Item, %{preset_key: "contact", title: "Local"}, scope: scope)
     other_id = other_item.id
     item_id = item.id
 
-    assert_receive %Ash.Notifier.Notification{resource: Item, data: %Item{id: ^item_id}}
-    refute_received %Ash.Notifier.Notification{resource: Item, data: %Item{id: ^other_id}}
+    assert_receive %Ash.Notifier.Notification{
+      resource: Items.Item,
+      data: %Items.Item{id: ^item_id}
+    }
+
+    refute_received %Ash.Notifier.Notification{
+      resource: Items.Item,
+      data: %Items.Item{id: ^other_id}
+    }
   end
 
   defp join_space(owner) do

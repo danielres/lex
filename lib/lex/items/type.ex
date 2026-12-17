@@ -1,4 +1,4 @@
-defmodule Lex.Items.Type do
+defmodule Lex.Items.ItemType do
   use Ash.Resource,
     otp_app: :lex,
     domain: Lex.Items,
@@ -6,7 +6,8 @@ defmodule Lex.Items.Type do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
-  alias Lex.Accounts.Membership.Checks.{ActiveMember, ActorOwnsSpace}
+  alias Lex.Accounts.Membership.Checks.ActiveMember
+  alias Lex.Accounts.Membership.Checks.ActorOwnsSpace
   alias Lex.Items.Schema
 
   postgres do

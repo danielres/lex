@@ -3,8 +3,8 @@ defmodule LexWeb.ItemTypesLiveTest do
 
   import Phoenix.LiveViewTest
 
-  alias Lex.Items.{Type, Schema}
-  alias Lex.Items.Schema.Presets
+  alias Lex.Items
+  alias Lex.Items.Schema
 
   setup :authenticate
 
@@ -13,8 +13,8 @@ defmodule LexWeb.ItemTypesLiveTest do
     current_user: user
   } do
     scope = create_scope("Test Space", user)
-    schema = Presets.fetch("contact") |> Schema.payload()
-    type = Ash.create!(Type, %{schema: schema}, scope: scope)
+    schema = Schema.Presets.fetch("contact") |> Schema.payload()
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/types/#{type.id}")
     assert has_element?(view, "[data-testid='item-type-detail']")

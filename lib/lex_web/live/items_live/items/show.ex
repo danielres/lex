@@ -9,7 +9,6 @@ defmodule LexWeb.ItemsLive.Items.Show do
   alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.ItemsLive.Types
   alias Lex.Items.Schema
-  alias Lex.Items.Schema.Field
 
   @impl true
   def handle_event("edit", _params, %{assigns: %{mode: :view, items: %{selected: item}}} = socket) do
@@ -41,7 +40,7 @@ defmodule LexWeb.ItemsLive.Items.Show do
           <%= case entry do %>
             <% {:embed, key} -> %>
               <MediaEmbed.render url={Schema.item_value(@item, key)} />
-            <% %Field{} = field -> %>
+            <% %Schema.Field{} = field -> %>
               <% value = Schema.item_value(@item, field.key) %>
               <dl :if={value not in [nil, ""]}>
                 <dt class={if field.label_hidden?, do: "sr-only", else: "small-caps"}>

@@ -2,20 +2,18 @@ defmodule Lex.Items.SchemaTest do
   use ExUnit.Case, async: true
 
   alias Lex.Items.Schema
-  alias Lex.Items.Schema.Field
-  alias Lex.Items.Schema.Presets
 
   test "item detail fields exclude the title while previews can include it" do
-    contact = Presets.fetch("contact")
+    contact = Schema.Presets.fetch("contact")
 
     refute Enum.any?(
              Schema.presentation_fields(contact, "view"),
-             &match?(%Field{key: "title"}, &1)
+             &match?(%Schema.Field{key: "title"}, &1)
            )
 
     custom = Map.put(contact, "view", [%{"field" => "title"}, %{"field" => "email"}])
-    assert [%Field{key: "email"}] = Schema.presentation_fields(custom, "view")
-    assert [%Field{key: "title"}] = Schema.presentation_fields(custom, "preview")
+    assert [%Schema.Field{key: "email"}] = Schema.presentation_fields(custom, "view")
+    assert [%Schema.Field{key: "title"}] = Schema.presentation_fields(custom, "preview")
   end
 
   test "layouts resolve label text and visibility before rendering" do
@@ -29,14 +27,15 @@ defmodule Lex.Items.SchemaTest do
     }
 
     assert [
-             %Field{label: "Name", label_hidden?: true},
-             %Field{label: "Contact", label_hidden?: false}
+             %Schema.Field{label: "Name", label_hidden?: true},
+             %Schema.Field{label: "Contact", label_hidden?: false}
            ] = Schema.presentation_fields(type, "preview")
 
-    assert [%Field{label: "Email", label_hidden?: false}] =
+    assert [%Schema.Field{label: "Email", label_hidden?: false}] =
              Schema.presentation_fields(type, "view")
 
-    assert [[%Field{label: "Email", label_hidden?: true}]] = Schema.form_steps(type, "update")
+    assert [[%Schema.Field{label: "Email", label_hidden?: true}]] =
+             Schema.form_steps(type, "update")
   end
 
   test "malformed JSON surfaces the parser error" do
@@ -47,14 +46,14 @@ defmodule Lex.Items.SchemaTest do
   end
 
   test "presets round-trip through the schema validator" do
-    for preset <- Presets.all() do
+    for preset <- Schema.Presets.all() do
       assert {:ok, ^preset} = preset |> Schema.to_json() |> Schema.parse(preset["id"])
     end
   end
 
   test "schemas reject unknown properties, fields, and automation outputs" do
-    contact = Presets.fetch("contact") |> Schema.payload()
-    video = Presets.fetch("video") |> Schema.payload()
+    contact = Schema.Presets.fetch("contact") |> Schema.payload()
+    video = Schema.Presets.fetch("video") |> Schema.payload()
 
     assert {:error, _message} = Schema.validate(Map.put(contact, "extra", true), nil)
 
@@ -72,7 +71,7 @@ defmodule Lex.Items.SchemaTest do
   end
 
   test "schema errors name duplicate keys and explain the title requirement" do
-    contact = Presets.fetch("contact") |> Schema.payload()
+    contact = Schema.Presets.fetch("contact") |> Schema.payload()
     [title | _fields] = contact["fields"]
 
     assert {:error, ~s(Field key "title" is declared twice.)} =
@@ -83,7 +82,7 @@ defmodule Lex.Items.SchemaTest do
   end
 
   test "Data Fetcher mappings name unknown outputs and destinations and check type compatibility" do
-    video = Presets.fetch("video") |> Schema.payload()
+    video = Schema.Presets.fetch("video") |> Schema.payload()
 
     validate_mapping = fn mapping ->
       [rule] = video["automations"]
@@ -130,23 +129,29 @@ defmodule Lex.Items.SchemaTest do
     assert [
              [
                {:embed, "url"},
-               %Field{key: "url", required?: true, readonly?: true, placeholder: "Paste URL"}
+               %Schema.Field{
+                 key: "url",
+                 required?: true,
+                 readonly?: true,
+                 placeholder: "Paste URL"
+               }
              ]
            ] = Schema.form_steps(type, "update")
   end
 
   test "a Video form resolves its explicit fields before any lookup" do
-    video = Presets.fetch("video")
+    video = Schema.Presets.fetch("video")
     [_url_step, details] = Schema.form_steps(video, "create")
 
-    assert %Field{type: "text"} = Enum.find(details, &match?(%Field{key: "channel"}, &1))
+    assert %Schema.Field{type: "text"} =
+             Enum.find(details, &match?(%Schema.Field{key: "channel"}, &1))
 
-    assert %Field{type: "image", readonly?: true} =
-             Enum.find(details, &match?(%Field{key: "thumbnail"}, &1))
+    assert %Schema.Field{type: "image", readonly?: true} =
+             Enum.find(details, &match?(%Schema.Field{key: "thumbnail"}, &1))
   end
 
   test "a create layout must let the user provide the title" do
-    contact = Presets.fetch("contact") |> Schema.payload()
+    contact = Schema.Presets.fetch("contact") |> Schema.payload()
     create = [[%{"field" => "title", "readonly" => true}]]
 
     assert {:error, message} = Schema.validate(Map.put(contact, "create", create), nil)

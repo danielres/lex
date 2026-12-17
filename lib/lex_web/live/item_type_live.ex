@@ -5,8 +5,6 @@ defmodule LexWeb.ItemTypeLive do
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Items
-  alias Lex.Items.{Type, Schema}
-  alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -29,7 +27,7 @@ defmodule LexWeb.ItemTypeLive do
 
   @impl true
   def handle_info(
-        %Notification{resource: Type, data: %{id: id}},
+        %Notification{resource: Items.Type, data: %{id: id}},
         %{assigns: %{type_schema: %{"id" => id}}} = socket
       ) do
     {:noreply, load_schema(socket, id)}
@@ -42,7 +40,7 @@ defmodule LexWeb.ItemTypeLive do
     schema = socket.assigns.type_schema
 
     if custom_type?(schema) do
-      {:noreply, assign(socket, :form, %{json: Schema.to_json(schema), error: nil})}
+      {:noreply, assign(socket, :form, %{json: Items.Schema.to_json(schema), error: nil})}
     else
       {:noreply, socket}
     end
@@ -56,10 +54,10 @@ defmodule LexWeb.ItemTypeLive do
         %{assigns: %{form: %{}, type_schema: %{"id" => id}, scope: scope}} = socket
       )
       when is_binary(json) do
-    with {:ok, schema} <- Schema.decode(json),
-         {:ok, %Type{} = type} <- Items.get_type(id, scope: scope),
+    with {:ok, schema} <- Items.Schema.decode(json),
+         {:ok, %Items.Type{} = type} <- Items.get_type(id, scope: scope),
          {:ok, updated} <- Ash.update(type, %{schema: schema}, scope: scope) do
-      {:noreply, assign(socket, form: nil, type_schema: Type.to_schema(updated))}
+      {:noreply, assign(socket, form: nil, type_schema: Items.Type.to_schema(updated))}
     else
       {:ok, nil} ->
         {:noreply, assign(socket, :form, %{json: json, error: "Item type no longer exists."})}
@@ -73,7 +71,7 @@ defmodule LexWeb.ItemTypeLive do
   def handle_event(event, _params, socket) when event in ~w(edit-type save-type),
     do: {:noreply, socket}
 
-  defp custom_type?(%{"id" => id}), do: is_nil(Presets.fetch(id))
+  defp custom_type?(%{"id" => id}), do: is_nil(Items.Schema.Presets.fetch(id))
 
   defp load_schema(socket, id) do
     scope = socket.assigns.scope
@@ -114,7 +112,7 @@ defmodule LexWeb.ItemTypeLive do
 
       <section :if={is_nil(@form)} class="max-w-2xl space-y-3" data-testid="item-type-detail">
         <h2 class="text-xl font-semibold">{@type_schema["name"]}</h2>
-        <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Schema.to_json(@type_schema)}</code></pre>
+        <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Items.Schema.to_json(@type_schema)}</code></pre>
       </section>
       <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
     </Layouts.app>

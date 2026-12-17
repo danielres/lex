@@ -4,8 +4,7 @@ defmodule LexWeb.ItemTypesLive do
 
   alias Ash.Notifier.Notification
   alias Lex.Items
-  alias Lex.Items.{Item, Type, Schema}
-  alias Lex.Items.Schema.Presets
+  alias Lex.Items.Schema
   alias Lex.Scope
   alias LexWeb.ItemTypeLive.Editor
   alias LexWeb.Router.Path
@@ -28,10 +27,10 @@ defmodule LexWeb.ItemTypesLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: Type}, socket),
+  def handle_info(%Notification{resource: Items.Type}, socket),
     do: {:noreply, load_types(socket)}
 
-  def handle_info(%Notification{resource: Item}, socket), do: {:noreply, socket}
+  def handle_info(%Notification{resource: Items.Item}, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, :form, nil)}
@@ -58,7 +57,7 @@ defmodule LexWeb.ItemTypesLive do
       )
       when is_binary(json) do
     with {:ok, schema} <- Schema.decode(json),
-         {:ok, _type} <- Ash.create(Type, %{schema: schema}, scope: socket.assigns.scope) do
+         {:ok, _type} <- Ash.create(Items.Type, %{schema: schema}, scope: socket.assigns.scope) do
       {:noreply, socket |> load_types() |> assign(:form, nil)}
     else
       {:error, error} ->
@@ -126,7 +125,7 @@ defmodule LexWeb.ItemTypesLive do
       <ul class="divide-y divide-base-300">
         <li :for={type <- @types} class="flex items-center gap-4 py-2">
           <span class="grow">{type["name"]}</span>
-          <span :if={Presets.fetch(type["id"])} class="text-sm opacity-70">Preset</span>
+          <span :if={Schema.Presets.fetch(type["id"])} class="text-sm opacity-70">Preset</span>
           <.link
             aria-label={"View #{type["name"]}"}
             class="btn btn-ghost btn-sm"
@@ -147,7 +146,7 @@ defmodule LexWeb.ItemTypesLive do
 
       {:error, _error} ->
         socket
-        |> assign_new(:types, &Presets.all/0)
+        |> assign_new(:types, &Schema.Presets.all/0)
         |> put_flash(:error, "Could not load item types.")
     end
   end

@@ -1,15 +1,12 @@
 defmodule Lex.Topics.Tagging do
-  alias __MODULE__, as: This
   alias Lex.Accounts
-  alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Checks.ActiveMember
-  alias Lex.Accounts.Membership.Checks.ActorOwnsSpace
-  alias Lex.Changes.RelateActorMembership
+  alias Lex.Changes
   alias Lex.Items.Item
   alias Lex.Topics.Dimensions
+  alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
-  alias Lex.Validations.RelationshipInSpace
+  alias Lex.Validations
 
   use Ash.Resource,
     otp_app: :lex,
@@ -77,10 +74,10 @@ defmodule Lex.Topics.Tagging do
       primary? true
 
       validate attribute_in(:taggable_type, ["membership"])
-      validate This.Validations.ValidDimensions
-      validate {RelationshipInSpace, relationship: :tagged_by_membership}
-      validate {RelationshipInSpace, relationship: :tagged_membership}
-      validate {RelationshipInSpace, relationship: :topic}
+      validate Tagging.Validations.ValidDimensions
+      validate {Validations.RelationshipInSpace, relationship: :tagged_by_membership}
+      validate {Validations.RelationshipInSpace, relationship: :tagged_membership}
+      validate {Validations.RelationshipInSpace, relationship: :topic}
     end
 
     create :tag_item do
@@ -96,7 +93,7 @@ defmodule Lex.Topics.Tagging do
       upsert_identity :unique_tagging
       upsert_fields [:dimensions]
 
-      change {RelateActorMembership, attribute: :tagged_by_membership_id}
+      change {Changes.RelateActorMembership, attribute: :tagged_by_membership_id}
 
       change fn changeset, _context ->
         item_id = Ash.Changeset.get_attribute(changeset, :tagged_item_id)
@@ -108,8 +105,8 @@ defmodule Lex.Topics.Tagging do
         |> Ash.Changeset.force_change_attribute(:dimensions, %{"relevancy" => relevancy})
       end
 
-      validate {RelationshipInSpace, relationship: :tagged_item}
-      validate {RelationshipInSpace, relationship: :topic}
+      validate {Validations.RelationshipInSpace, relationship: :tagged_item}
+      validate {Validations.RelationshipInSpace, relationship: :topic}
     end
 
     update :update do
@@ -117,33 +114,33 @@ defmodule Lex.Topics.Tagging do
       require_atomic? false
 
       validate attribute_equals(:taggable_type, "membership")
-      validate This.Validations.ValidDimensions
+      validate Tagging.Validations.ValidDimensions
     end
   end
 
   policies do
     policy action_type(:read) do
-      authorize_if ActiveMember
+      authorize_if Membership.Checks.ActiveMember
     end
 
     policy action(:former_profile) do
-      authorize_if ActorOwnsSpace
+      authorize_if Membership.Checks.ActorOwnsSpace
     end
 
-    policy action(:tag_item), authorize_if: ActiveMember
+    policy action(:tag_item), authorize_if: Membership.Checks.ActiveMember
 
     policy action(:create) do
-      forbid_unless ActiveMember
+      forbid_unless Membership.Checks.ActiveMember
       authorize_if relates_to_actor_via([:tagged_by_membership, :user])
     end
 
     policy action(:update) do
-      forbid_unless ActiveMember
+      forbid_unless Membership.Checks.ActiveMember
       authorize_if relates_to_actor_via([:tagged_by_membership, :user])
     end
 
     policy action_type(:destroy) do
-      forbid_unless ActiveMember
+      forbid_unless Membership.Checks.ActiveMember
       authorize_if relates_to_actor_via([:tagged_by_membership, :user])
       authorize_if relates_to_actor_via([:tagged_membership, :user])
     end
@@ -233,8 +230,8 @@ defmodule Lex.Topics.Tagging do
       {:ok,
        %{
          dimensions: Dimensions.all_for("membership"),
-         groups: taggings |> This.Presenter.present(sorting),
-         authors: scope |> MemberProfile.resolve_by_membership_ids(author_ids)
+         groups: taggings |> Tagging.Presenter.present(sorting),
+         authors: scope |> Accounts.MemberProfile.resolve_by_membership_ids(author_ids)
        }}
     end
   end
@@ -267,7 +264,7 @@ defmodule Lex.Topics.Tagging do
 
     with {:ok, taggings} <- Ash.read(query, scope: scope) do
       taggings = Enum.filter(taggings, &match?(%Membership{}, &1.tagged_membership))
-      {:ok, This.Presenter.present(taggings, sorting, :tagged_membership)}
+      {:ok, Tagging.Presenter.present(taggings, sorting, :tagged_membership)}
     end
   end
 

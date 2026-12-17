@@ -5,8 +5,7 @@ defmodule LexWeb.ItemsLive do
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
-  alias Lex.Items, as: Catalog
-  alias Lex.Items.Type
+  alias Lex.Items
   alias Lex.Scope
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -17,7 +16,7 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def mount(params, session, socket) do
-    if connected?(socket), do: Catalog.subscribe(socket.assigns.scope.space.id)
+    if connected?(socket), do: Items.subscribe(socket.assigns.scope.space.id)
 
     socket =
       socket
@@ -42,7 +41,7 @@ defmodule LexWeb.ItemsLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: Type} = notification, socket) do
+  def handle_info(%Notification{resource: Items.Type} = notification, socket) do
     {:noreply, socket} = This.Types.handle_info(notification, socket)
     {:noreply, This.Items.refresh_previews(socket)}
   end

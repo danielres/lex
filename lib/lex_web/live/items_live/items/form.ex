@@ -4,13 +4,12 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
   alias __MODULE__, as: This
   alias Lex.Accounts.Membership.Access
-  alias Lex.Items, as: Catalog
+  alias Lex.Items
   alias Lex.Items.Automations
-  alias LexWeb.ItemsLive.Items
+  alias LexWeb.ItemsLive
   alias LexWeb.ItemsLive.Items.Components.FieldValue
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias Lex.Items.Schema
-  alias Lex.Items.Schema.Field
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
@@ -27,7 +26,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   end
 
   def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> reset() |> Items.open(socket.assigns.items.record.id)}
+    {:noreply, socket |> reset() |> ItemsLive.Items.open(socket.assigns.items.record.id)}
   end
 
   def handle_event(
@@ -35,7 +34,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         %{"item" => %{"type_id" => id}},
         %{assigns: %{mode: :add_item}} = socket
       ) do
-    case Catalog.find_type_schema(socket.assigns.types, id) do
+    case Items.find_type_schema(socket.assigns.types, id) do
       nil -> {:noreply, socket}
       type -> {:noreply, open(socket, type, nil)}
     end
@@ -57,7 +56,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
 
     case submit(socket, form_params(params), original) do
       {:continue, socket} -> {:noreply, socket}
-      {:ok, socket, type, values} -> {:noreply, Items.save(socket, type, values)}
+      {:ok, socket, type, values} -> {:noreply, ItemsLive.Items.save(socket, type, values)}
     end
   end
 
@@ -66,7 +65,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
         %{"id" => id},
         %{assigns: %{mode: :edit_item, items: %{selected: %{"id" => id}}}} = socket
       ) do
-    {:noreply, Items.delete(socket, id)}
+    {:noreply, ItemsLive.Items.delete(socket, id)}
   end
 
   def handle_event(
@@ -117,15 +116,15 @@ defmodule LexWeb.ItemsLive.Items.Form do
         {:embed, _key}, values ->
           values
 
-        %Field{readonly?: true}, values ->
+        %Schema.Field{readonly?: true}, values ->
           values
 
-        %Field{key: "title"}, values ->
+        %Schema.Field{key: "title"}, values ->
           if is_binary(params["title"]),
             do: Map.put(values, "title", params["title"]),
             else: values
 
-        %Field{key: key}, values ->
+        %Schema.Field{key: key}, values ->
           patch = Map.take(fields, [key])
           Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
@@ -194,7 +193,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
          ^url <- String.trim(raw_url),
          true <- Schema.valid_url?(url) do
       socket.assigns.scope
-      |> Catalog.paste_rules(id, field)
+      |> Items.paste_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
     else
       _other -> socket
@@ -264,7 +263,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
           <%= case entry do %>
             <% {:embed, key} -> %>
               <MediaEmbed.render url={Schema.item_value(@form.values, key)} />
-            <% %Field{} = field -> %>
+            <% %Schema.Field{} = field -> %>
               <% value = Schema.item_value(@form.values, field.key) %>
               <% id =
                 if field.key == "title",
@@ -396,7 +395,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
   defp field_input_type(type), do: type
 
   defp editable_field_keys(fields),
-    do: for(%Field{key: key, readonly?: false} <- fields, do: key)
+    do: for(%Schema.Field{key: key, readonly?: false} <- fields, do: key)
 
   defp update_values(original, draft, steps, values, errors) do
     edited_keys = steps |> List.flatten() |> editable_field_keys()

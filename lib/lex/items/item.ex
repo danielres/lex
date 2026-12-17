@@ -6,11 +6,10 @@ defmodule Lex.Items.Item do
     authorizers: [Ash.Policy.Authorizer],
     notifiers: [Ash.Notifier.PubSub]
 
-  alias __MODULE__, as: This
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Checks.{ActiveMember, HasPrivilege}
-  alias Lex.Changes.RelateActorMembership
-  alias Lex.Validations.RelationshipInSpace
+  alias Lex.Changes
+  alias Lex.Items.Item
+  alias Lex.Validations
 
   postgres do
     table "items"
@@ -37,9 +36,9 @@ defmodule Lex.Items.Item do
     create :create do
       primary? true
       accept [:preset_key, :item_type_id, :title, :fields]
-      validate {RelationshipInSpace, relationship: :item_type}
-      change {RelateActorMembership, attribute: :author_id}
-      change This.Changes.SetValues
+      validate {Validations.RelationshipInSpace, relationship: :item_type}
+      change {Changes.RelateActorMembership, attribute: :author_id}
+      change Item.Changes.SetValues
     end
 
     update :update do
@@ -47,7 +46,7 @@ defmodule Lex.Items.Item do
       accept [:title, :fields]
       require_atomic? false
       change optimistic_lock(:version)
-      change This.Changes.SetValues
+      change Item.Changes.SetValues
     end
 
     destroy :destroy do
@@ -56,11 +55,11 @@ defmodule Lex.Items.Item do
   end
 
   policies do
-    policy action_type(:read), authorize_if: ActiveMember
+    policy action_type(:read), authorize_if: Membership.Checks.ActiveMember
 
     policy action_type([:create, :update, :destroy]) do
-      forbid_unless ActiveMember
-      authorize_if {HasPrivilege, privilege: :author_shared_content}
+      forbid_unless Membership.Checks.ActiveMember
+      authorize_if {Membership.Checks.HasPrivilege, privilege: :author_shared_content}
     end
   end
 

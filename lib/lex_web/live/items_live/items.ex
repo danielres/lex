@@ -4,8 +4,7 @@ defmodule LexWeb.ItemsLive.Items do
 
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
-  alias Lex.Items, as: Catalog
-  alias Lex.Items.Item
+  alias Lex.Items
   alias Lex.Items.Schema.Presets
   alias LexWeb.Router.Path
 
@@ -39,7 +38,7 @@ defmodule LexWeb.ItemsLive.Items do
     do: {:noreply, This.Form.finish_lookup(socket, result)}
 
   def refresh_previews(socket) do
-    case Catalog.list(socket.assigns.scope) do
+    case Items.list(socket.assigns.scope) do
       {:ok, records} ->
         socket
         |> delegate_assign(:preview_ids, MapSet.new(records, & &1.id))
@@ -51,7 +50,7 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   @impl true
-  def handle_info(%Notification{resource: Item, data: item, action: action}, socket) do
+  def handle_info(%Notification{resource: Items.Item, data: item, action: action}, socket) do
     {:noreply, sync_item(socket, action.type, item.id)}
   end
 
@@ -66,7 +65,7 @@ defmodule LexWeb.ItemsLive.Items do
       |> delegate_assign(:preview_ids, preview_ids)
       |> stream_delete(:items, %{"id" => id})
 
-    if match?(%Item{id: ^id}, socket.assigns.items.record) do
+    if match?(%Items.Item{id: ^id}, socket.assigns.items.record) do
       push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
     else
       socket
@@ -74,8 +73,8 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   defp sync_item(socket, action, id) when action in [:create, :update] do
-    case Ash.get(Item, id, scope: socket.assigns.scope, not_found_error?: false) do
-      {:ok, %Item{} = item} ->
+    case Ash.get(Items.Item, id, scope: socket.assigns.scope, not_found_error?: false) do
+      {:ok, %Items.Item{} = item} ->
         preview_ids = MapSet.put(socket.assigns.items.preview_ids, id)
 
         socket =
@@ -83,7 +82,8 @@ defmodule LexWeb.ItemsLive.Items do
           |> delegate_assign(:preview_ids, preview_ids)
           |> stream_insert(:items, to_entry(item), at: 0)
 
-        if socket.assigns.mode == :view and match?(%Item{id: ^id}, socket.assigns.items.record) do
+        if socket.assigns.mode == :view and
+             match?(%Items.Item{id: ^id}, socket.assigns.items.record) do
           show_item(socket, item)
         else
           socket
@@ -97,8 +97,8 @@ defmodule LexWeb.ItemsLive.Items do
   def open(socket, id) do
     scope = socket.assigns.scope
 
-    case Ash.get(Item, id, scope: scope, not_found_error?: false) do
-      {:ok, %Item{} = item} ->
+    case Ash.get(Items.Item, id, scope: scope, not_found_error?: false) do
+      {:ok, %Items.Item{} = item} ->
         show_item(socket, item)
 
       _unavailable ->
@@ -117,7 +117,7 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   def delete(socket, id) do
-    %{scope: scope, items: %{record: %Item{id: ^id} = item}} = socket.assigns
+    %{scope: scope, items: %{record: %Items.Item{id: ^id} = item}} = socket.assigns
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
@@ -134,13 +134,13 @@ defmodule LexWeb.ItemsLive.Items do
 
     result =
       case record do
-        %Item{} ->
+        %Items.Item{} ->
           Ash.update(record, attrs, scope: scope)
 
         nil ->
           key = type["id"]
           ref = if Presets.fetch(key), do: "preset_key", else: "item_type_id"
-          Ash.create(Item, Map.put(attrs, ref, key), scope: scope)
+          Ash.create(Items.Item, Map.put(attrs, ref, key), scope: scope)
       end
 
     case result do
@@ -159,7 +159,7 @@ defmodule LexWeb.ItemsLive.Items do
   defp to_entry(item) do
     %{
       "id" => item.id,
-      "type_id" => Item.type_key(item),
+      "type_id" => Items.Item.type_key(item),
       "title" => item.title,
       "fields" => item.fields
     }
