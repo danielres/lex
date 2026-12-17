@@ -1,4 +1,5 @@
 defmodule Lex.Topics.Tagging do
+  alias __MODULE__, as: This
   alias Lex.Accounts
   alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
@@ -7,8 +8,6 @@ defmodule Lex.Topics.Tagging do
   alias Lex.Changes.RelateActorMembership
   alias Lex.Items.Item
   alias Lex.Topics.Dimensions
-  alias Lex.Topics.Tagging.Presenter
-  alias Lex.Topics.Tagging.Validations.ValidDimensions
   alias Lex.Topics.Topic
   alias Lex.Validations.RelationshipInSpace
 
@@ -78,7 +77,7 @@ defmodule Lex.Topics.Tagging do
       primary? true
 
       validate attribute_in(:taggable_type, ["membership"])
-      validate ValidDimensions
+      validate This.Validations.ValidDimensions
       validate {RelationshipInSpace, relationship: :tagged_by_membership}
       validate {RelationshipInSpace, relationship: :tagged_membership}
       validate {RelationshipInSpace, relationship: :topic}
@@ -118,7 +117,7 @@ defmodule Lex.Topics.Tagging do
       require_atomic? false
 
       validate attribute_equals(:taggable_type, "membership")
-      validate ValidDimensions
+      validate This.Validations.ValidDimensions
     end
   end
 
@@ -234,7 +233,7 @@ defmodule Lex.Topics.Tagging do
       {:ok,
        %{
          dimensions: Dimensions.all_for("membership"),
-         groups: taggings |> Presenter.present(sorting),
+         groups: taggings |> This.Presenter.present(sorting),
          authors: scope |> MemberProfile.resolve_by_membership_ids(author_ids)
        }}
     end
@@ -268,7 +267,7 @@ defmodule Lex.Topics.Tagging do
 
     with {:ok, taggings} <- Ash.read(query, scope: scope) do
       taggings = Enum.filter(taggings, &match?(%Membership{}, &1.tagged_membership))
-      {:ok, Presenter.present(taggings, sorting, :tagged_membership)}
+      {:ok, This.Presenter.present(taggings, sorting, :tagged_membership)}
     end
   end
 

@@ -2,18 +2,16 @@ defmodule LexWeb.ItemsLive.Items do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items]
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Items, as: Catalog
   alias Lex.Items.Item
   alias Lex.Items.Schema.Presets
-  alias LexWeb.ItemsLive.Items.Form
-  alias LexWeb.ItemsLive.Items.Show
-  alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.Router.Path
 
-  delegate(:show, Show, info: false, mount: false)
-  delegate(:form, Form, info: false)
-  delegate(:taggings, Taggings, info: false)
+  delegate(:show, This.Show, info: false, mount: false)
+  delegate(:form, This.Form, info: false)
+  delegate(:taggings, This.Taggings, info: false)
 
   def on_mount(params, session, socket) do
     socket
@@ -40,7 +38,7 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   def handle_info(%Notification{} = notification, socket),
-    do: Taggings.handle_info(notification, socket)
+    do: This.Taggings.handle_info(notification, socket)
 
   defp sync_item(socket, :destroy, id) do
     preview_ids = MapSet.delete(socket.assigns.items.preview_ids, id)
@@ -79,7 +77,10 @@ defmodule LexWeb.ItemsLive.Items do
   end
 
   def deselect(socket) do
-    socket |> Taggings.close() |> delegate_assign(:selected, nil) |> delegate_assign(:record, nil)
+    socket
+    |> This.Taggings.close()
+    |> delegate_assign(:selected, nil)
+    |> delegate_assign(:record, nil)
   end
 
   def open(socket, id) do
@@ -101,7 +102,7 @@ defmodule LexWeb.ItemsLive.Items do
     |> delegate_assign(:record, item)
     |> delegate_assign(:selected, to_entry(item))
     |> assign(:mode, :view)
-    |> Taggings.open(item)
+    |> This.Taggings.open(item)
   end
 
   def delete(socket, id) do
@@ -135,7 +136,7 @@ defmodule LexWeb.ItemsLive.Items do
 
     case result do
       {:ok, item} ->
-        socket = Form.close(socket)
+        socket = This.Form.close(socket)
 
         if record do
           show_item(socket, item)

@@ -2,22 +2,17 @@ defmodule LexWeb.ItemsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
   alias Lex.Items.ItemType
   alias Lex.Items.Schema.Presets
   alias Lex.Scope
-  alias LexWeb.ItemsLive.Items
-  alias LexWeb.ItemsLive.Items.Components
-  alias LexWeb.ItemsLive.Items.Form
-  alias LexWeb.ItemsLive.Items.Index
-  alias LexWeb.ItemsLive.Items.Show
-  alias LexWeb.ItemsLive.Items.Taggings
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:items, Items, info: false)
+  delegate(:items, This.Items, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -28,7 +23,7 @@ defmodule LexWeb.ItemsLive do
       socket
       |> delegate_mount(params, session)
       |> load_types()
-      |> Items.refresh_previews()
+      |> This.Items.refresh_previews()
 
     {:ok, socket}
   end
@@ -39,7 +34,7 @@ defmodule LexWeb.ItemsLive do
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, socket |> Form.close() |> Items.open(id)}
+    {:noreply, socket |> This.Items.Form.close() |> This.Items.open(id)}
   end
 
   @impl true
@@ -49,11 +44,11 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def handle_info(%Notification{resource: ItemType}, socket) do
-    {:noreply, socket |> load_types() |> Items.refresh_previews()}
+    {:noreply, socket |> load_types() |> This.Items.refresh_previews()}
   end
 
   def handle_info(%Notification{} = notification, socket),
-    do: Items.handle_info(notification, socket)
+    do: This.Items.handle_info(notification, socket)
 
   defp load_types(socket) do
     case Catalog.list_type_schemas(socket.assigns.scope) do
@@ -67,11 +62,12 @@ defmodule LexWeb.ItemsLive do
     end
   end
 
-  defp show_index(socket), do: socket |> Form.close() |> Items.deselect() |> assign(:mode, :list)
+  defp show_index(socket),
+    do: socket |> This.Items.Form.close() |> This.Items.deselect() |> assign(:mode, :list)
 
   @impl true
   def handle_async(:data_fetcher_lookup, result, socket),
-    do: {:noreply, Form.finish_lookup(socket, result)}
+    do: {:noreply, This.Items.Form.finish_lookup(socket, result)}
 
   @impl true
   def render(assigns) do
@@ -89,7 +85,7 @@ defmodule LexWeb.ItemsLive do
           </:crumb>
           <:title>
             {page_title(@mode, @items.selected)}
-            <Components.type_name
+            <This.Items.Components.type_name
               :if={type = Catalog.find_type_schema(@types, @items.selected["type_id"])}
               name={type["name"]}
               class="ml-2"
@@ -102,11 +98,11 @@ defmodule LexWeb.ItemsLive do
       </:page_head>
 
       <:page_extras :if={@mode == :view}>
-        <Taggings.render data={@items.taggings} scope={@scope} />
+        <This.Items.Taggings.render data={@items.taggings} scope={@scope} />
       </:page_extras>
 
       <div id="items-page" phx-hook="Items">
-        <Index.render
+        <This.Items.Index.render
           class={@mode != :list && "hidden"}
           scope={@scope}
           empty?={MapSet.size(@items.preview_ids) == 0}
@@ -114,13 +110,13 @@ defmodule LexWeb.ItemsLive do
           types={@types}
         />
 
-        <Show.render
+        <This.Items.Show.render
           :if={@mode == :view}
           item={@items.selected}
           types={@types}
         />
 
-        <Form.render
+        <This.Items.Form.render
           :if={@mode in [:add_item, :edit_item]}
           can_author?={@can_author?}
           class="space-y-3"

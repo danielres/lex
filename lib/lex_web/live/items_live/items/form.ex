@@ -2,12 +2,12 @@ defmodule LexWeb.ItemsLive.Items.Form do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :form]
 
+  alias __MODULE__, as: This
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
   alias Lex.Items.Automations
   alias LexWeb.ItemsLive.Items
   alias LexWeb.ItemsLive.Items.Components.FieldValue
-  alias LexWeb.ItemsLive.Items.Form.Automation
   alias LexWeb.ItemsLive.Items.Components.MediaEmbed
   alias Lex.Items.Schema
   alias Lex.Items.Schema.Field
@@ -137,7 +137,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
           socket
       end
 
-    put_form(socket, values: Automation.clear_changed_preview(values))
+    put_form(socket, values: This.Automation.clear_changed_preview(values))
   end
 
   defp previous_step(%{assigns: %{items: %{form: %{step: step}}}} = socket) when step > 0 do
@@ -204,7 +204,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
     case result do
       {:ok, {:ok, outputs}} ->
         values =
-          Automation.prefill(form.values, outputs, lookup.mapping, lookup.field, lookup.url)
+          This.Automation.prefill(form.values, outputs, lookup.mapping, lookup.field, lookup.url)
 
         put_form(socket, values: values, lookup: nil)
 
@@ -362,7 +362,7 @@ defmodule LexWeb.ItemsLive.Items.Form do
     case Automations.run(action, url) do
       {:ok, outputs} ->
         put_form(socket,
-          values: Automation.apply_outputs(form.values, outputs, mapping, form.timezone)
+          values: This.Automation.apply_outputs(form.values, outputs, mapping, form.timezone)
         )
 
       :error ->

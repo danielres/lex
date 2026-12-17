@@ -2,13 +2,10 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   use LexWeb, :live_view
   use LiveDelegate, path: [:items, :taggings]
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Topics.Tagging
-  alias Lex.Topics.Tagging.ItemTaggings
   alias Lex.Topics.Topic
-  alias LexWeb.ItemsLive.Items.Taggings.Compact
-  alias LexWeb.ItemsLive.Items.Taggings.Expanded
-  alias LexWeb.ItemsLive.Items.Taggings.Form
   alias Phoenix.PubSub
 
   require Logger
@@ -93,9 +90,9 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
   defp handle_expanded_event(socket, "add", _params) do
-    case ItemTaggings.available_topics(socket.assigns.items.taggings.groups, socket.assigns.scope) do
+    case Tagging.Item.available_topics(socket.assigns.items.taggings.groups, socket.assigns.scope) do
       {:ok, topics} ->
-        delegate_assign(socket, :form, Form.build(topics))
+        delegate_assign(socket, :form, This.Form.build(topics))
 
       {:error, _error} ->
         Toast.put_toast(socket, :error, "Could not load topics")
@@ -108,7 +105,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
 
     case find_own_tagging(groups, id, membership_id) do
       nil -> socket
-      tagging -> delegate_assign(socket, :form, Form.edit(tagging))
+      tagging -> delegate_assign(socket, :form, This.Form.edit(tagging))
     end
   end
 
@@ -116,15 +113,15 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
 
   defp handle_expanded_event(socket, "change", %{"tagging" => params}) when is_map(params) do
     if form = socket.assigns.items.taggings.form,
-      do: delegate_assign(socket, :form, Form.with_params(form, params)),
+      do: delegate_assign(socket, :form, This.Form.with_params(form, params)),
       else: socket
   end
 
   defp handle_expanded_event(socket, "save", %{"tagging" => params}) when is_map(params) do
     if form = socket.assigns.items.taggings.form do
-      {topic_id, relevancy} = Form.values(form, params)
+      {topic_id, relevancy} = This.Form.values(form, params)
 
-      case ItemTaggings.set(
+      case Tagging.Item.set(
              socket.assigns.items.record,
              topic_id,
              relevancy,
@@ -139,7 +136,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
           Logger.error("Could not save item tagging: #{Exception.format_banner(:error, error)}")
 
           socket
-          |> delegate_assign(:form, Form.with_params(form, params))
+          |> delegate_assign(:form, This.Form.with_params(form, params))
           |> Toast.put_toast(:error, "Could not save your rating")
       end
     else
@@ -150,7 +147,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   defp handle_expanded_event(socket, "remove", _params) do
     case socket.assigns.items.taggings.form do
       %{tagging: %Tagging{} = tagging} ->
-        case ItemTaggings.remove(socket.assigns.items.record, tagging, socket.assigns.scope) do
+        case Tagging.Item.remove(socket.assigns.items.record, tagging, socket.assigns.scope) do
           {:ok, _tagging} -> socket |> hide_controls() |> reload()
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
@@ -169,7 +166,7 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   end
 
   defp reload(socket) do
-    case ItemTaggings.list(socket.assigns.items.record, socket.assigns.scope) do
+    case Tagging.Item.list(socket.assigns.items.record, socket.assigns.scope) do
       {:ok, %{groups: groups, authors: authors}} ->
         socket |> delegate_assign(:groups, groups) |> delegate_assign(:authors, authors)
 
@@ -211,9 +208,9 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
         </div>
 
         <%= if @data.expanded? do %>
-          <Expanded.render data={@data} scope={@scope} />
+          <This.Expanded.render data={@data} scope={@scope} />
         <% else %>
-          <Compact.render groups={@data.groups} scope={@scope} />
+          <This.Compact.render groups={@data.groups} scope={@scope} />
         <% end %>
       </div>
     </div>

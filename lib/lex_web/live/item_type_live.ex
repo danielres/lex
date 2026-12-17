@@ -2,12 +2,12 @@ defmodule LexWeb.ItemTypeLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Items
   alias Lex.Items.{ItemType, Schema}
   alias Lex.Items.Schema.Presets
   alias Lex.Scope
-  alias LexWeb.ItemTypeLive.Editor
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -116,7 +116,7 @@ defmodule LexWeb.ItemTypeLive do
         <h2 class="text-xl font-semibold">{@type_schema["name"]}</h2>
         <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Schema.to_json(@type_schema)}</code></pre>
       </section>
-      <Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
+      <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
     </Layouts.app>
     """
   end

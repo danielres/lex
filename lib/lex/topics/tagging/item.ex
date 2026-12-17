@@ -1,10 +1,10 @@
-defmodule Lex.Topics.Tagging.ItemTaggings do
+defmodule Lex.Topics.Tagging.Item do
   alias Lex.Accounts.MemberProfile
-  alias Lex.Items.Item
+  alias Lex.Items
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
 
-  def list(%Item{} = item, scope) do
+  def list(%Items.Item{} = item, scope) do
     with {:ok, taggings} <- Tagging.for_target(item, scope: scope) do
       groups =
         taggings
@@ -42,12 +42,13 @@ defmodule Lex.Topics.Tagging.ItemTaggings do
     end
   end
 
-  def set(%Item{id: id}, topic_id, relevancy, scope) do
+  def set(%Items.Item{id: id}, topic_id, relevancy, scope) do
     attrs = %{tagged_item_id: id, topic_id: topic_id, relevancy: relevancy}
     Ash.create(Tagging, attrs, action: :tag_item, scope: scope)
   end
 
-  def remove(%Item{} = item, %Tagging{tagged_item_id: id} = tagging, scope) when id == item.id do
+  def remove(%Items.Item{} = item, %Tagging{tagged_item_id: id} = tagging, scope)
+      when id == item.id do
     Tagging.remove(tagging, scope: scope)
   end
 end

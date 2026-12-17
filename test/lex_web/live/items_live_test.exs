@@ -4,6 +4,7 @@ defmodule LexWeb.ItemsLiveTest do
   import Phoenix.LiveViewTest
 
   alias Lex.Items.Item
+  alias Lex.Topics.Tagging
 
   setup :authenticate
 
@@ -30,7 +31,7 @@ defmodule LexWeb.ItemsLiveTest do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
     topic = Ash.create!(Lex.Topics.Topic, %{name: "Cycling"}, scope: scope)
-    assert {:ok, _tagging} = Lex.Topics.Tagging.ItemTaggings.set(item, topic.id, 5, scope)
+    assert {:ok, _tagging} = Tagging.Item.set(item, topic.id, 5, scope)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
     refute has_element?(view, "[data-testid='item-taggings']")

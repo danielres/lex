@@ -1,6 +1,6 @@
 defmodule Lex.Items.Schema do
+  alias __MODULE__, as: This
   alias Lex.Items.Automations
-  alias Lex.Items.Schema.Field
 
   @layouts ~w(create update preview view)
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
@@ -296,7 +296,7 @@ defmodule Lex.Items.Schema do
     presentation = resolve_entries(entries, by_key, layout)
 
     if layout == "view",
-      do: Enum.reject(presentation, &match?(%Field{key: "title"}, &1)),
+      do: Enum.reject(presentation, &match?(%This.Field{key: "title"}, &1)),
       else: presentation
   end
 
@@ -309,7 +309,7 @@ defmodule Lex.Items.Schema do
   defp resolve_entry(%{"embed" => %{"from" => key}}, _fields, _layout), do: {:embed, key}
 
   defp resolve_entry(%{"field" => key} = entry, fields, layout) do
-    Field.resolve(Map.fetch!(fields, key), entry, layout)
+    This.Field.resolve(Map.fetch!(fields, key), entry, layout)
   end
 
   def item_value(item, "title"), do: item["title"]
