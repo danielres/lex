@@ -6,11 +6,14 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
-  def build(topics) do
+  def build(topics, params) do
+    selected = Enum.find(topics, &(&1.id == params["topic_id"]))
+    topic_id = if selected, do: selected.id, else: ""
+    relevancy = params["relevancy"] || "1"
     {options, suggested} = Components.combobox_options(topics)
 
     %{tagging: nil, topics: topics, options: options, suggested: suggested}
-    |> with_params(%{"topic_id" => "", "relevancy" => "1"})
+    |> with_params(%{"topic_id" => topic_id, "relevancy" => relevancy})
   end
 
   def edit(tagging) do

@@ -92,15 +92,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp handle_expanded_event(socket, "add", _params) do
-    case Tagging.Item.available_topics(socket.assigns.taggings.groups, socket.assigns.scope) do
-      {:ok, topics} ->
-        delegate_assign(socket, :form, This.Form.build(topics))
-
-      {:error, _error} ->
-        Toast.put_toast(socket, :error, "Could not load topics")
-    end
-  end
+  defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket, %{})
 
   defp handle_expanded_event(socket, "edit", %{"id" => id}) do
     groups = socket.assigns.taggings.groups
@@ -171,10 +163,44 @@ defmodule LexWeb.ItemsLive.Taggings do
   defp reload(socket) do
     case Tagging.Item.list(socket.assigns.record, socket.assigns.scope) do
       {:ok, %{groups: groups, authors: authors}} ->
-        socket |> delegate_assign(:groups, groups) |> delegate_assign(:authors, authors)
+        socket
+        |> delegate_assign(:groups, groups)
+        |> delegate_assign(:authors, authors)
+        |> refresh_form()
 
       {:error, _error} ->
         Toast.put_toast(socket, :error, "Could not load topic ratings")
+    end
+  end
+
+  defp refresh_form(socket) do
+    %{form: form, groups: groups} = socket.assigns.taggings
+    membership_id = socket.assigns.scope.membership.id
+
+    case form do
+      nil ->
+        socket
+
+      %{tagging: nil} ->
+        load_topic_picker(socket, form.data.params)
+
+      %{tagging: tagging} ->
+        if find_own_tagging(groups, tagging.id, membership_id),
+          do: socket,
+          else: hide_controls(socket)
+    end
+  end
+
+  defp load_topic_picker(socket, params) do
+    groups = socket.assigns.taggings.groups
+    scope = socket.assigns.scope
+
+    case Tagging.Item.available_topics(groups, scope) do
+      {:ok, topics} ->
+        delegate_assign(socket, :form, This.Form.build(topics, params))
+
+      {:error, _error} ->
+        socket |> hide_controls() |> Toast.put_toast(:error, "Could not load topics")
     end
   end
 

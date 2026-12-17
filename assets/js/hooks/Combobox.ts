@@ -369,6 +369,11 @@ export const Combobox = {
   updated(this: ComboboxHook) {
     bindElements(this);
     syncTriggerLabel(this);
+
+    if (!this.searchEvent && this.panel?.matches(":popover-open")) {
+      this.activeIndex = -1;
+      refreshStaticOptions(this);
+    }
   },
 
   destroyed(this: ComboboxHook) {
