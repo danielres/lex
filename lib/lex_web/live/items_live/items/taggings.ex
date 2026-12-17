@@ -141,10 +141,14 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
              socket.assigns.scope
            ) do
         {:ok, _tagging} ->
-          socket |> hide_controls() |> reload()
+          socket
+          |> hide_controls()
+          |> reload()
 
         {:error, error} ->
-          socket |> set_form(form, params) |> Toast.put_toast(:error, Exception.message(error))
+          socket
+          |> set_form(form, params)
+          |> Toast.put_toast(:error, Exception.message(error))
       end
     else
       socket

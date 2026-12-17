@@ -84,7 +84,7 @@ defmodule LexWeb.Live.Tagging.Components do
       <blockquote>
         <Components.text_preview
           :if={@endorsement.text}
-          class="text-sm leading-tight mt-0 opacity-50 ml-2 Xborder-l-4 border-base-content/20 pl-2"
+          class="text-sm leading-tight mt-0 opacity-50 ml-2 border-base-content/20 pl-2"
           text={@endorsement.text}
         />
       </blockquote>
@@ -99,7 +99,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def member_row(assigns) do
     ~H"""
-    <div class="flex gap-3 Xborder-t border-base-content/20 pt-3">
+    <div class="flex gap-3 border-base-content/20 pt-3">
       <%!-- <.link :if={@author} class="clickable" navigate={Path.to(@scope, @author)}> --%>
       <%!--   <Avatar.render class="clickable" for={@author} /> --%>
       <%!-- </.link> --%>
