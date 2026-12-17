@@ -6,7 +6,7 @@ defmodule Lex.Items.Schema do
 
   def blank_json, do: to_json(%{"name" => "", "fields" => [@title_field]})
 
-  @external_resource Path.join(__DIR__, "schema.schema.json")
+  @external_resource Path.join(__DIR__, "schema/schema.json")
   @schema @external_resource |> File.read!() |> Jason.decode!()
 
   def to_json(type), do: Jason.encode!(payload(type), pretty: true)
