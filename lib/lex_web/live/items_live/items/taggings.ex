@@ -11,6 +11,8 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Router.Path
 
+  require Logger
+
   @topic_updates "topics:topics"
 
   def on_mount(_params, _session, socket) do
@@ -146,9 +148,11 @@ defmodule LexWeb.ItemsLive.Items.Taggings do
           |> reload()
 
         {:error, error} ->
+          Logger.error("Could not save item tagging: #{Exception.format_banner(:error, error)}")
+
           socket
           |> set_form(form, params)
-          |> Toast.put_toast(:error, Exception.message(error))
+          |> Toast.put_toast(:error, "Could not save your rating")
       end
     else
       socket
