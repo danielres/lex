@@ -7,12 +7,12 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items, as: Catalog
   alias Lex.Items.ItemType
-  alias Lex.Items.Schema.Presets
   alias Lex.Scope
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:items, This.Items, info: false)
+  delegate(:types, This.Types, events: false, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -22,7 +22,6 @@ defmodule LexWeb.ItemsLive do
     socket =
       socket
       |> delegate_mount(params, session)
-      |> load_types()
       |> This.Items.refresh_previews()
 
     {:ok, socket}
@@ -43,24 +42,13 @@ defmodule LexWeb.ItemsLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: ItemType}, socket) do
-    {:noreply, socket |> load_types() |> This.Items.refresh_previews()}
+  def handle_info(%Notification{resource: ItemType} = notification, socket) do
+    {:noreply, socket} = This.Types.handle_info(notification, socket)
+    {:noreply, This.Items.refresh_previews(socket)}
   end
 
   def handle_info(%Notification{} = notification, socket),
     do: This.Items.handle_info(notification, socket)
-
-  defp load_types(socket) do
-    case Catalog.list_type_schemas(socket.assigns.scope) do
-      {:ok, types} ->
-        assign(socket, :types, types)
-
-      {:error, _error} ->
-        socket
-        |> assign_new(:types, &Presets.all/0)
-        |> put_flash(:error, "Could not load item types.")
-    end
-  end
 
   defp show_index(socket),
     do: socket |> This.Items.Form.close() |> This.Items.deselect() |> assign(:mode, :list)
@@ -71,7 +59,10 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :can_author?, Access.can?(assigns.scope, :author_shared_content))
+    assigns =
+      assigns
+      |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
+      |> assign(:selected_type, This.Types.for_item(assigns.types, assigns.items.selected))
 
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
@@ -86,8 +77,8 @@ defmodule LexWeb.ItemsLive do
           <:title>
             {page_title(@mode, @items.selected)}
             <This.Items.Components.type_name
-              :if={type = Catalog.find_type_schema(@types, @items.selected["type_id"])}
-              name={type["name"]}
+              :if={@selected_type}
+              name={@selected_type["name"]}
               class="ml-2"
             />
           </:title>
@@ -113,7 +104,7 @@ defmodule LexWeb.ItemsLive do
         <This.Items.Show.render
           :if={@mode == :view}
           item={@items.selected}
-          types={@types}
+          type={@selected_type}
         />
 
         <This.Items.Form.render

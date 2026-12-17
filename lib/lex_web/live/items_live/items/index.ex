@@ -1,10 +1,10 @@
 defmodule LexWeb.ItemsLive.Items.Index do
   use LexWeb, :html
 
-  alias Lex.Items, as: Catalog
   alias Lex.Items.Schema
   alias LexWeb.ItemsLive.Items.Components
   alias LexWeb.ItemsLive.Items.Components.FieldValue
+  alias LexWeb.ItemsLive.Types
   alias LexWeb.Router.Path
 
   attr :scope, :map, required: true
@@ -23,7 +23,7 @@ defmodule LexWeb.ItemsLive.Items.Index do
           <.item_row
             scope={@scope}
             item={item}
-            type={Catalog.find_type_schema(@types, item["type_id"])}
+            type={Types.for_item(@types, item)}
           />
         </li>
       </ul>
