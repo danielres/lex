@@ -84,6 +84,22 @@ defmodule LexWeb.ItemsLive.Form do
     |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
+  def refresh_type(%{assigns: %{form: %{type: nil}}} = socket), do: socket
+
+  def refresh_type(socket) do
+    form = socket.assigns.form
+    types = socket.assigns.types
+    type = Items.find_type_schema(types, form.type["id"])
+
+    if type && type != form.type do
+      socket
+      |> open(type, form.values)
+      |> Toast.put_toast(:info, "This item type changed. Review your entries before saving.")
+    else
+      socket
+    end
+  end
+
   def reset(socket) do
     socket
     |> clear_lookup()
