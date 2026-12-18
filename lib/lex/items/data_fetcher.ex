@@ -18,7 +18,7 @@ defmodule Lex.Items.DataFetcher do
   def dependent_outputs, do: ~w(address resolved_url)
 
   def run(url, outputs \\ Map.keys(@output_types)) do
-    uri = URI.parse(url)
+    uri = parse_url(url)
 
     case detect_provider(uri) do
       "youtube" -> YouTube.resolve(uri)
@@ -28,9 +28,11 @@ defmodule Lex.Items.DataFetcher do
   end
 
   def embed(url) when is_binary(url) do
-    case provider(url) do
+    uri = parse_url(url)
+
+    case detect_provider(uri) do
       "google_maps" ->
-        GoogleMaps.embed(URI.parse(url))
+        GoogleMaps.embed(uri)
 
       "youtube" ->
         if src = YouTube.embed_url(url), do: %{provider: :youtube, src: src}
@@ -42,10 +44,17 @@ defmodule Lex.Items.DataFetcher do
 
   def embed(_url), do: nil
 
-  def provider(url), do: detect_provider(URI.parse(url))
+  def provider(url), do: detect_provider(parse_url(url))
+
+  defp parse_url(url), do: url |> URI.parse() |> normalize_host()
+
+  def normalize_host(%URI{host: host} = uri) when is_binary(host),
+    do: %{uri | host: String.downcase(host)}
+
+  def normalize_host(uri), do: uri
 
   defp detect_provider(%URI{host: host} = uri) when is_binary(host) do
-    case String.downcase(host) do
+    case host do
       host when host in ~w(youtube.com www.youtube.com m.youtube.com youtu.be) ->
         "youtube"
 

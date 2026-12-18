@@ -27,6 +27,15 @@ defmodule Lex.Items.DataFetcher.GoogleMapsTest do
     assert query(embed.directions)["destination_place_id"] == "ChIJ123"
   end
 
+  test "mixed-case hosts work throughout detection, resolution and embedding" do
+    url = "https://WWW.Google.COM/maps/place/Berlin"
+    assert DataFetcher.provider(url) == "google_maps"
+    assert DataFetcher.provider("https://Maps.App.Goo.Gl/AbC") == "google_maps"
+    assert {:ok, %{values: %{"title" => "Berlin"}}} = DataFetcher.run(url)
+    assert %{provider: :google_maps, directions: directions} = DataFetcher.embed(url)
+    assert query(directions)["destination"] == "Berlin"
+  end
+
   test "shared links expand once and the saved item retains both URLs" do
     short = "https://maps.app.goo.gl/abc123?g_st=ic"
     full = "https://maps.google.com/?q=48.8584,2.2945"
@@ -34,7 +43,12 @@ defmodule Lex.Items.DataFetcher.GoogleMapsTest do
     http_get = fn url, opts ->
       assert url == "https://maps.app.goo.gl/abc123"
       assert opts[:redirect] == false
-      {:ok, Req.Response.new(status: 302, headers: [{"location", full}])}
+
+      {:ok,
+       Req.Response.new(
+         status: 302,
+         headers: [{"location", "https://Maps.Google.COM/?q=48.8584,2.2945"}]
+       )}
     end
 
     assert {:ok, %{values: %{"resolved_url" => ^full} = outputs, attributions: %{}}} =

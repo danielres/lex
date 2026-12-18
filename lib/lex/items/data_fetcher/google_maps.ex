@@ -1,4 +1,5 @@
 defmodule Lex.Items.DataFetcher.GoogleMaps do
+  alias Lex.Items.DataFetcher
   alias Lex.Items.DataFetcher.GoogleMaps.AddressResolver
 
   @maps "https://www.google.com/maps"
@@ -78,8 +79,9 @@ defmodule Lex.Items.DataFetcher.GoogleMaps do
          url = "https://" <> uri.host <> prefix <> token,
          {:ok, %Req.Response{status: status} = response} when status in 300..399 <-
            http_get.(url, redirect: false, retry: false, receive_timeout: 5_000),
-         [location] <- Req.Response.get_header(response, "location") do
-      URI.new(location)
+         [location] <- Req.Response.get_header(response, "location"),
+         {:ok, expanded} <- URI.new(location) do
+      {:ok, DataFetcher.normalize_host(expanded)}
     else
       _other -> :error
     end
