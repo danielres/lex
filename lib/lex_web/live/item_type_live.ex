@@ -43,7 +43,9 @@ defmodule LexWeb.ItemTypeLive do
     with true <- custom_type?(schema),
          {:ok, %Items.Type{} = type} <- Items.get_type(schema["id"], scope: scope) do
       form = %{type: type, json: Items.Schema.to_json(type.schema), error: nil}
-      {:noreply, assign(socket, :form, form)}
+      socket = socket |> assign(form: form)
+
+      {:noreply, socket}
     else
       false -> {:noreply, socket}
       _unavailable -> {:noreply, Toast.put_toast(socket, :error, "Could not load item type.")}
@@ -60,7 +62,12 @@ defmodule LexWeb.ItemTypeLive do
       when is_binary(json) do
     with {:ok, schema} <- Items.Schema.decode(json),
          {:ok, updated} <- Ash.update(form.type, %{schema: schema}, scope: scope) do
-      {:noreply, assign(socket, form: nil, type_schema: Items.Type.to_schema(updated))}
+      socket =
+        socket
+        |> assign(form: nil)
+        |> assign(type_schema: Items.Type.to_schema(updated))
+
+      {:noreply, socket}
     else
       {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} ->
         message =
@@ -75,7 +82,12 @@ defmodule LexWeb.ItemTypeLive do
 
       {:error, error} ->
         message = if is_binary(error), do: error, else: Exception.message(error)
-        {:noreply, assign(socket, :form, %{form | json: json, error: message})}
+
+        socket =
+          socket
+          |> assign(form: %{form | json: json, error: message})
+
+        {:noreply, socket}
     end
   end
 

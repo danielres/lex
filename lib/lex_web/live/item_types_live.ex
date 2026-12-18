@@ -36,7 +36,11 @@ defmodule LexWeb.ItemTypesLive do
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, :form, nil)}
 
   def handle_event("add-type", _params, %{assigns: %{form: nil}} = socket) do
-    {:noreply, assign(socket, :form, %{source: "", json: Schema.blank_json(), error: nil})}
+    socket =
+      socket
+      |> assign(form: %{source: "", json: Schema.blank_json(), error: nil})
+
+    {:noreply, socket}
   end
 
   def handle_event(
@@ -45,8 +49,15 @@ defmodule LexWeb.ItemTypesLive do
         %{assigns: %{form: %{} = form}} = socket
       ) do
     case type_source_json(socket.assigns.types, source) do
-      nil -> {:noreply, socket}
-      json -> {:noreply, assign(socket, :form, %{form | source: source, json: json, error: nil})}
+      nil ->
+        {:noreply, socket}
+
+      json ->
+        socket =
+          socket
+          |> assign(form: %{form | source: source, json: json, error: nil})
+
+        {:noreply, socket}
     end
   end
 
@@ -62,7 +73,12 @@ defmodule LexWeb.ItemTypesLive do
     else
       {:error, error} ->
         message = if is_binary(error), do: error, else: Exception.message(error)
-        {:noreply, assign(socket, :form, %{form | json: json, error: message})}
+
+        socket =
+          socket
+          |> assign(form: %{form | json: json, error: message})
+
+        {:noreply, socket}
     end
   end
 

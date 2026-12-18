@@ -6,7 +6,7 @@ defmodule LexWeb.ItemsLive.Components.MediaEmbed do
   attr :url, :any, required: true
 
   def render(assigns) do
-    assigns = assign(assigns, :embed, DataFetcher.embed(assigns.url))
+    assigns = assigns |> assign(embed: DataFetcher.embed(assigns.url))
 
     ~H"""
     <.embed :if={@embed} embed={@embed} url={@url} />
