@@ -1,61 +1,20 @@
-defmodule Lex.Items.DataFetcher.GoogleMaps.Nominatim do
-  use GenServer
-
-  alias Lex.Items.DataFetcher.GoogleMaps.Nominatim
+defmodule Lex.Items.DataFetcher.GoogleMaps.AddressResolver do
+  alias Lex.RateLimiter
 
   @endpoint "https://nominatim.openstreetmap.org/search"
-  @cache_size 256
-  @interval 1_000
+  @interval_ms 1_000
 
   def attribution do
     %{label: "© OpenStreetMap contributors", url: "https://www.openstreetmap.org/copyright"}
   end
 
-  def start_link(opts) do
-    GenServer.start_link(Nominatim, opts, name: Keyword.get(opts, :name, Nominatim))
-  end
-
-  def address(name, coordinates, server \\ Nominatim) do
-    GenServer.call(server, {name, coordinates})
-  catch
-    :exit, _reason -> nil
-  end
-
-  @impl true
-  def init(opts) do
-    {:ok, %{cache: %{}, last_request: nil, http_get: Keyword.get(opts, :http_get, &Req.get/2)}}
-  end
-
-  @impl true
-  def handle_call({name, coordinates} = key, _from, state) do
-    now = System.monotonic_time(:millisecond)
-
-    cond do
-      Map.has_key?(state.cache, key) ->
-        {:reply, state.cache[key], state}
-
-      state.last_request && now - state.last_request < @interval ->
-        {:reply, nil, state}
-
-      true ->
-        result = search(name, coordinates, state.http_get)
-        state = %{state | last_request: System.monotonic_time(:millisecond)}
-
-        case result do
-          {:ok, address} ->
-            cache = if map_size(state.cache) >= @cache_size, do: %{}, else: state.cache
-            {:reply, address, %{state | cache: Map.put(cache, key, address)}}
-
-          :error ->
-            {:reply, nil, state}
-        end
-    end
-  end
-
-  defp search(name, coordinates, http_get) do
+  def resolve(name, coordinates, opts \\ []) do
     endpoint = System.get_env("NOMINATIM_SEARCH_URL", @endpoint)
+    http_get = Keyword.get(opts, :http_get, &Req.get/2)
+    wait = Keyword.get(opts, :wait, &RateLimiter.wait/2)
 
     with {:ok, bounds} <- viewbox(coordinates),
+         :ok <- wait.(:nominatim, @interval_ms),
          {:ok, %Req.Response{status: 200, body: results}} when is_list(results) <-
            http_get.(endpoint,
              params: [
@@ -72,9 +31,9 @@ defmodule Lex.Items.DataFetcher.GoogleMaps.Nominatim do
              redirect: false,
              retry: false
            ) do
-      {:ok, matching_address(results, name)}
+      matching_address(results, name)
     else
-      _other -> :error
+      _other -> nil
     end
   end
 
@@ -87,7 +46,7 @@ defmodule Lex.Items.DataFetcher.GoogleMaps.Nominatim do
       dx = dy / :math.cos(lat * :math.pi() / 180)
       {:ok, Enum.join([lon - dx, lat + dy, lon + dx, lat - dy], ",")}
     else
-      _other -> :error
+      _other -> nil
     end
   end
 

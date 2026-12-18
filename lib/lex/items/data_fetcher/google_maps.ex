@@ -1,5 +1,5 @@
 defmodule Lex.Items.DataFetcher.GoogleMaps do
-  alias Lex.Items.DataFetcher.GoogleMaps.Nominatim
+  alias Lex.Items.DataFetcher.GoogleMaps.AddressResolver
 
   @maps "https://www.google.com/maps"
   @short_links %{"maps.app.goo.gl" => "/", "goo.gl" => "/maps/"}
@@ -46,12 +46,12 @@ defmodule Lex.Items.DataFetcher.GoogleMaps do
     do: {address, %{}}
 
   defp resolve_address(place, uri, opts) do
-    lookup = Keyword.get(opts, :address_lookup, &Nominatim.address/2)
+    lookup = Keyword.get(opts, :address_lookup, &AddressResolver.resolve/2)
 
     with true <- Keyword.get(opts, :lookup_address?, true),
          true <- named_listing?(uri, place.title),
          address when is_binary(address) <- lookup.(place.title, place.destination) do
-      {address, %{"address" => Nominatim.attribution()}}
+      {address, %{"address" => AddressResolver.attribution()}}
     else
       _other -> {nil, %{}}
     end
