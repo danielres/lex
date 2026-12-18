@@ -52,6 +52,9 @@ defmodule LexWeb.ItemsLive.Show do
               </dl>
           <% end %>
         <% end %>
+        <Components.OtherFields.render fields={Schema.other_fields(@type, @item["fields"])}>
+          <:title><span class="small-caps">Other</span></:title>
+        </Components.OtherFields.render>
       </div>
     </section>
     """

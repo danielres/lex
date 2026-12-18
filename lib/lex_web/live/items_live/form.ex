@@ -28,14 +28,30 @@ defmodule LexWeb.ItemsLive.Form do
     {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.item.id)}
   end
 
+  def handle_event("change-type", _params, %{assigns: %{mode: :edit_item}} = socket) do
+    {:noreply, put_form(socket, choosing_type?: true)}
+  end
+
+  def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
+    form = socket.assigns.form
+
+    if Map.has_key?(other_fields(form), key) do
+      {:noreply, put_form(socket, removals: [key | form.removals])}
+    else
+      {:noreply, socket}
+    end
+  end
+
   def handle_event(
         "choose-type",
         %{"item" => %{"type_id" => id}},
-        %{assigns: %{mode: :add_item}} = socket
-      ) do
+        %{assigns: %{mode: mode}} = socket
+      )
+      when mode in [:add_item, :edit_item] do
     case Items.find_type_schema(socket.assigns.types, id) do
       nil -> {:noreply, socket}
-      type -> {:noreply, open(socket, type, nil)}
+      type when mode == :add_item -> {:noreply, open(socket, type, nil)}
+      type -> {:noreply, switch_type(socket, type)}
     end
   end
 
@@ -84,6 +100,23 @@ defmodule LexWeb.ItemsLive.Form do
     |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
+  defp other_fields(form) do
+    form.type
+    |> Items.Schema.other_fields(form.values["fields"] || %{})
+    |> Map.drop(form.removals)
+  end
+
+  defp switch_type(socket, type) do
+    form = socket.assigns.form
+    values = Map.delete(form.values, "automation_state")
+    other = Items.Schema.other_fields(type, values["fields"] || %{})
+    removals = Enum.filter(form.removals, &Map.has_key?(other, &1))
+
+    socket
+    |> open(type, values)
+    |> put_form(removals: removals)
+  end
+
   def refresh_type(%{assigns: %{form: %{type: nil}}} = socket), do: socket
 
   def refresh_type(socket) do
@@ -93,7 +126,7 @@ defmodule LexWeb.ItemsLive.Form do
 
     if type && type != form.type do
       socket
-      |> open(type, form.values)
+      |> switch_type(type)
       |> Toast.put_toast(:info, "This item type changed. Review your entries before saving.")
     else
       socket
@@ -107,7 +140,16 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp initial_state(timezone) do
-    %{timezone: timezone, lookup: nil, type: nil, values: %{}, errors: %{}, step: 0}
+    %{
+      timezone: timezone,
+      choosing_type?: false,
+      removals: [],
+      lookup: nil,
+      type: nil,
+      values: %{},
+      errors: %{},
+      step: 0
+    }
   end
 
   defp delete(socket, id) do
@@ -130,6 +172,7 @@ defmodule LexWeb.ItemsLive.Form do
     result =
       case item do
         %Items.Item{} ->
+          attrs = update_attributes(socket.assigns.form, item, attrs)
           Ash.update(item, attrs, scope: scope)
 
         nil ->
@@ -148,6 +191,13 @@ defmodule LexWeb.ItemsLive.Form do
     end
   end
 
+  defp update_attributes(form, item, attrs) do
+    removals = Enum.filter(form.removals, &Map.has_key?(item.fields, &1))
+    attrs = Map.put(attrs, "remove_fields", removals)
+
+    if converting?(form), do: Map.put(attrs, "type_key", form.type["id"]), else: attrs
+  end
+
   defp form_params(%{"item" => params}) when is_map(params), do: params
   defp form_params(_params), do: %{}
 
@@ -163,7 +213,7 @@ defmodule LexWeb.ItemsLive.Form do
 
     values =
       type
-      |> Items.Schema.form_steps(item_layout(socket.assigns.mode))
+      |> Items.Schema.form_steps(item_layout(socket.assigns.form))
       |> Enum.at(step)
       |> Enum.reduce(previous, fn
         {:embed, _key}, values ->
@@ -216,7 +266,7 @@ defmodule LexWeb.ItemsLive.Form do
     socket = change(socket, params)
     %{type: type, step: step, values: draft} = socket.assigns.form
     {values, errors} = Items.Schema.validate_item(type, draft)
-    steps = Items.Schema.form_steps(type, item_layout(socket.assigns.mode))
+    steps = Items.Schema.form_steps(type, item_layout(socket.assigns.form))
 
     if step + 1 < length(steps) do
       errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
@@ -226,7 +276,7 @@ defmodule LexWeb.ItemsLive.Form do
         else: {:continue, put_form(socket, errors: errors)}
     else
       {values, errors} =
-        if original,
+        if original && not converting?(socket.assigns.form),
           do: update_values(original, draft, steps, values, errors),
           else: {values, errors}
 
@@ -239,7 +289,7 @@ defmodule LexWeb.ItemsLive.Form do
   defp paste(socket, id, field, url) do
     form = socket.assigns.form
     scope = socket.assigns.scope
-    layout = item_layout(socket.assigns.mode)
+    layout = item_layout(form)
     steps = Items.Schema.form_steps(form.type, layout)
     step_fields = Enum.at(steps, form.step)
 
@@ -297,7 +347,13 @@ defmodule LexWeb.ItemsLive.Form do
     <section class={@class} data-testid="item-editor">
       <h2 :if={@mode == :edit_item} class="text-xl font-semibold">Edit item</h2>
 
-      <.form :if={@mode == :add_item} for={%{}} as={:item} phx-change={delegate_event("choose-type")}>
+      <.form
+        :if={@mode == :add_item or @form.choosing_type?}
+        data-testid="item-type-selector"
+        for={%{}}
+        as={:item}
+        phx-change={delegate_event("choose-type")}
+      >
         <.input
           id="item-type"
           label="Type"
@@ -308,7 +364,7 @@ defmodule LexWeb.ItemsLive.Form do
         />
       </.form>
 
-      <% steps = Items.Schema.form_steps(@form.type, item_layout(@mode)) %>
+      <% steps = Items.Schema.form_steps(@form.type, item_layout(@form)) %>
       <% step_fields = Enum.at(steps, @form.step) %>
       <% next? = @form.step + 1 < length(steps) %>
       <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
@@ -317,6 +373,7 @@ defmodule LexWeb.ItemsLive.Form do
         for={%{}}
         as={:item}
         data-type-id={@form.type["id"]}
+        data-testid="item-form"
         phx-change={delegate_event("change")}
         phx-submit={delegate_event("save")}
         class="space-y-4"
@@ -345,6 +402,7 @@ defmodule LexWeb.ItemsLive.Form do
               >
                 <label :if={field.label_hidden?} for={id} class="sr-only">{field.label}</label>
                 <.input
+                  readonly={field.readonly?}
                   inert={field.readonly?}
                   data-paste-field={
                     if !field.readonly? and MapSet.member?(paste_fields, field.key),
@@ -373,6 +431,17 @@ defmodule LexWeb.ItemsLive.Form do
           <% end %>
         <% end %>
 
+        <Components.OtherFields.render
+          :if={@mode == :edit_item}
+          fields={other_fields(@form)}
+          remove_event={delegate_event("remove-field")}
+        >
+          <:title>
+            <span class="label">Other</span>
+            <span class="text-xs opacity-60">(leftover from type conversion)</span>
+          </:title>
+        </Components.OtherFields.render>
+
         <p
           :for={{_key, message} <- Map.drop(@form.errors, editable_field_keys(step_fields))}
           class="text-sm text-error"
@@ -385,7 +454,7 @@ defmodule LexWeb.ItemsLive.Form do
           Fetching details…
         </p>
 
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <button
             :if={@form.step > 0}
             class="btn btn-ghost btn-sm"
@@ -394,16 +463,10 @@ defmodule LexWeb.ItemsLive.Form do
           >
             Back
           </button>
-          <button
-            class="btn btn-sm"
-            disabled={not is_nil(@form.lookup)}
-            type="submit"
-          >
-            {if next?, do: "Next", else: "Save item"}
-          </button>
+
           <button
             :if={@mode == :edit_item and not next? and @can_author?}
-            class="btn btn-soft btn-error btn-sm"
+            class="btn btn-error btn-sm"
             data-confirm="Delete this item?"
             phx-click={delegate_event("delete")}
             phx-value-id={@form.values["id"]}
@@ -411,6 +474,25 @@ defmodule LexWeb.ItemsLive.Form do
           >
             Delete item
           </button>
+
+          <div class="ml-auto flex gap-2">
+            <button
+              :if={@mode == :edit_item and not @form.choosing_type?}
+              class="btn btn-ghost btn-sm hover:btn-secondary"
+              type="button"
+              phx-click={delegate_event("change-type")}
+              data-testid="item-change-type"
+            >
+              Change type
+            </button>
+            <button
+              class="btn btn-sm btn-info"
+              disabled={not is_nil(@form.lookup)}
+              type="submit"
+            >
+              {if next?, do: "Next", else: "Save"}
+            </button>
+          </div>
         </div>
       </.form>
     </section>
@@ -467,8 +549,14 @@ defmodule LexWeb.ItemsLive.Form do
     delegate_assign(socket, Enum.into(updates, socket.assigns.form))
   end
 
-  defp item_layout(:add_item), do: "create"
-  defp item_layout(:edit_item), do: "update"
+  defp converting?(form) do
+    original_type = form.values["type_id"]
+    not is_nil(original_type) and original_type != form.type["id"]
+  end
+
+  defp item_layout(form) do
+    if is_nil(form.values["id"]) or converting?(form), do: "create", else: "update"
+  end
 
   defp field_input_type("multiline_text"), do: "textarea"
   defp field_input_type("image"), do: "url"
