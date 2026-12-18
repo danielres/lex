@@ -50,7 +50,7 @@ defmodule LexWeb.ItemsLive.Form.Automation do
         generated && generated.prefilled? && Schema.item_value(draft, field) == generated.value
 
       draft =
-        if output in dependent || unchanged_prefill?,
+        if field != rule["on_paste"] and (output in dependent || unchanged_prefill?),
           do: put_value(draft, field, ""),
           else: draft
 

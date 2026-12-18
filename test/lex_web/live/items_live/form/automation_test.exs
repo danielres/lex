@@ -110,6 +110,15 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
            ]["creator"] == "My creator"
   end
 
+  test "a dependent output mapped to the paste field preserves the new URL" do
+    type = type_with_mapping(%{"resolved_url" => "url", "address" => "location"})
+    previous = %{"fields" => %{"url" => "https://example.com/old", "location" => "Old address"}}
+    changed = put_in(previous, ["fields", "url"], "https://example.com/new")
+
+    draft = Automation.clear_changed_outputs(changed, previous, type)
+    assert draft["fields"] == %{"url" => "https://example.com/new", "location" => ""}
+  end
+
   defp type_with_mapping(mapping) do
     %{
       "automations" => [
