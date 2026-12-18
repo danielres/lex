@@ -8,20 +8,22 @@ defmodule Lex.RateLimiter do
   def start_link(_opts), do: GenServer.start_link(RateLimiter, %{}, name: RateLimiter)
 
   @doc """
-  Reserves a slot for a shared service key on this node and waits in the caller.
-  Returns :timeout without reserving if the next slot is over five seconds away.
+  Waits up to five seconds for permission to dispatch a request on this node.
+  Returns :ok or :timeout. Only the calling process sleeps.
   """
   def wait(key, interval_ms) when is_integer(interval_ms) and interval_ms > 0 do
     deadline = System.monotonic_time(:millisecond) + @max_wait_ms
+    acquire(key, interval_ms, deadline)
+  end
 
+  defp acquire(key, interval_ms, deadline) do
     case GenServer.call(RateLimiter, {key, interval_ms, deadline}) do
-      {:ok, slot} ->
-        delay = slot - System.monotonic_time(:millisecond)
-        if delay > 0, do: Process.sleep(delay)
-        :ok
+      {:wait, delay} ->
+        Process.sleep(delay)
+        acquire(key, interval_ms, deadline)
 
-      :timeout ->
-        :timeout
+      result ->
+        result
     end
   end
 
@@ -29,14 +31,19 @@ defmodule Lex.RateLimiter do
   def init(state), do: {:ok, state}
 
   @impl true
-  def handle_call({key, interval_ms, deadline}, _from, next_slots) do
+  def handle_call({key, interval_ms, deadline}, _from, next_allowed) do
     now = System.monotonic_time(:millisecond)
-    slot = max(now, Map.get(next_slots, key, now))
+    available_at = Map.get(next_allowed, key, now)
 
-    if slot <= deadline do
-      {:reply, {:ok, slot}, Map.put(next_slots, key, slot + interval_ms)}
-    else
-      {:reply, :timeout, next_slots}
+    cond do
+      now > deadline or available_at > deadline ->
+        {:reply, :timeout, next_allowed}
+
+      now < available_at ->
+        {:reply, {:wait, available_at - now}, next_allowed}
+
+      true ->
+        {:reply, :ok, Map.put(next_allowed, key, now + interval_ms)}
     end
   end
 end

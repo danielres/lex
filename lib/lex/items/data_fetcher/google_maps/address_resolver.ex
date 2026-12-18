@@ -9,32 +9,37 @@ defmodule Lex.Items.DataFetcher.GoogleMaps.AddressResolver do
   end
 
   def resolve(name, coordinates, opts \\ []) do
-    endpoint = System.get_env("NOMINATIM_SEARCH_URL", @endpoint)
-    http_get = Keyword.get(opts, :http_get, &Req.get/2)
-    wait = Keyword.get(opts, :wait, &RateLimiter.wait/2)
-
     with {:ok, bounds} <- viewbox(coordinates),
-         :ok <- wait.(:nominatim, @interval_ms),
          {:ok, %Req.Response{status: 200, body: results}} when is_list(results) <-
-           http_get.(endpoint,
-             params: [
-               q: name,
-               viewbox: bounds,
-               bounded: 1,
-               format: "jsonv2",
-               addressdetails: 1,
-               limit: 3
-             ],
-             headers: [{"user-agent", "Lex/1.0 (Place item lookup)"}],
-             connect_options: [timeout: 1_500],
-             receive_timeout: 2_000,
-             redirect: false,
-             retry: false
-           ) do
+           search(name, bounds, opts) do
       matching_address(results, name)
     else
       _other -> nil
     end
+  end
+
+  defp search(name, bounds, opts) do
+    endpoint = System.get_env("NOMINATIM_SEARCH_URL", @endpoint)
+    http_get = Keyword.get(opts, :http_get, &Req.get/2)
+    wait = Keyword.get(opts, :wait, &RateLimiter.wait/2)
+
+    request = [
+      params: [
+        q: name,
+        viewbox: bounds,
+        bounded: 1,
+        format: "jsonv2",
+        addressdetails: 1,
+        limit: 3
+      ],
+      headers: [{"user-agent", "Lex/1.0 (Place item lookup)"}],
+      connect_options: [timeout: 1_500],
+      receive_timeout: 2_000,
+      redirect: false,
+      retry: false
+    ]
+
+    with :ok <- wait.(:nominatim, @interval_ms), do: http_get.(endpoint, request)
   end
 
   # Roughly 150 metres on either side of the pin.
