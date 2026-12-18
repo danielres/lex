@@ -98,8 +98,9 @@ defmodule LexWeb.ItemsLive.Index do
           <%= if field.key == "title" do %>
             <.view_link path={Path.item(@scope, @item["id"])} class="clickable text-left">{value}</.view_link>
           <% else %>
-            <div class="opacity-60 text-xs">
-              <Components.FieldValue.render type={field.type} value={value} />
+            <% {type, value} = preview_value(field.type, value) %>
+            <div class="opacity-60 text-xs max-w-50 truncate">
+              <Components.FieldValue.render type={type} value={value} />
             </div>
           <% end %>
         </div>
@@ -130,6 +131,13 @@ defmodule LexWeb.ItemsLive.Index do
     </.view_link>
     """
   end
+
+  defp preview_value("multiline_text", value) do
+    first_line = value |> String.split(["\n", "\r"], parts: 2) |> hd()
+    {"text", first_line}
+  end
+
+  defp preview_value(type, value), do: {type, value}
 
   attr :aria_label, :string, default: nil
   attr :class, :string, required: true

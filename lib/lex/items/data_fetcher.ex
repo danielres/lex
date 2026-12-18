@@ -1,5 +1,6 @@
 defmodule Lex.Items.DataFetcher do
-  alias Lex.Items.YouTube
+  alias Lex.Items.DataFetcher.GoogleMaps
+  alias Lex.Items.DataFetcher.YouTube
 
   @output_types %{
     "title" => "text",
@@ -7,41 +8,61 @@ defmodule Lex.Items.DataFetcher do
     "channel" => "text",
     "duration" => "text",
     "thumbnail" => "image",
+    "resolved_url" => "url",
     "address" => "multiline_text",
     "artist" => "text"
   }
 
   def output_types, do: @output_types
 
-  def run(url) do
-    uri = URI.parse(url)
+  def dependent_outputs, do: ~w(address resolved_url)
+
+  def run(url, outputs \\ Map.keys(@output_types)) do
+    uri = parse_url(url)
 
     case detect_provider(uri) do
       "youtube" -> YouTube.resolve(uri)
-      provider -> {:ok, mock_values(provider)}
+      "google_maps" -> GoogleMaps.resolve(uri, lookup_address?: "address" in outputs)
+      provider -> {:ok, %{values: mock_values(provider), attributions: %{}}}
     end
   end
 
-  defdelegate embed_url(url), to: YouTube
+  def embed(url) when is_binary(url) do
+    uri = parse_url(url)
 
-  def provider(url), do: detect_provider(URI.parse(url))
+    case detect_provider(uri) do
+      "google_maps" ->
+        GoogleMaps.embed(uri)
 
-  defp detect_provider(%URI{host: host, path: path}) when is_binary(host) do
-    case String.downcase(host) do
+      "youtube" ->
+        if src = YouTube.embed_url(url), do: %{provider: :youtube, src: src}
+
+      _other ->
+        nil
+    end
+  end
+
+  def embed(_url), do: nil
+
+  def provider(url), do: detect_provider(parse_url(url))
+
+  defp parse_url(url), do: url |> URI.parse() |> normalize_host()
+
+  def normalize_host(%URI{host: host} = uri) when is_binary(host),
+    do: %{uri | host: String.downcase(host)}
+
+  def normalize_host(uri), do: uri
+
+  defp detect_provider(%URI{host: host} = uri) when is_binary(host) do
+    case host do
       host when host in ~w(youtube.com www.youtube.com m.youtube.com youtu.be) ->
         "youtube"
 
       host when host in ~w(open.spotify.com spotify.link) ->
         "spotify"
 
-      host when host in ~w(maps.google.com maps.app.goo.gl) ->
-        "google_maps"
-
-      host when host in ~w(google.com www.google.com goo.gl) ->
-        if path == "/maps" or String.starts_with?(path || "", "/maps/"), do: "google_maps"
-
       _other ->
-        nil
+        if GoogleMaps.matches?(uri), do: "google_maps"
     end
   end
 
@@ -49,9 +70,6 @@ defmodule Lex.Items.DataFetcher do
 
   defp mock_values("spotify"),
     do: %{"title" => "Sample Spotify track", "artist" => "Example Artist"}
-
-  defp mock_values("google_maps"),
-    do: %{"title" => "Sample Google Maps place", "address" => "10 Example Street"}
 
   defp mock_values(_provider), do: %{}
 end

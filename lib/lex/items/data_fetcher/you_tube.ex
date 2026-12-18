@@ -1,4 +1,4 @@
-defmodule Lex.Items.YouTube do
+defmodule Lex.Items.DataFetcher.YouTube do
   @endpoint "https://www.googleapis.com/youtube/v3/videos"
   @thumbnail_sizes ~w(maxres standard high medium default)
   @video_id ~r/\A[A-Za-z0-9_-]{11}\z/
@@ -76,8 +76,10 @@ defmodule Lex.Items.YouTube do
       "duration" => format_duration(get_in(item, ["contentDetails", "duration"]))
     }
 
-    {:ok,
-     Map.filter(values, fn {_field, value} -> is_binary(value) and String.trim(value) != "" end)}
+    values =
+      Map.filter(values, fn {_field, value} -> is_binary(value) and String.trim(value) != "" end)
+
+    {:ok, %{values: values, attributions: %{}}}
   end
 
   defp metadata(%{"items" => []}), do: {:error, :video_unavailable}

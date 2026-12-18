@@ -56,6 +56,18 @@ defmodule Lex.Items.SchemaTest do
     assert Schema.decode(json) == {:error, Exception.message(error)}
   end
 
+  test "schema JSON orders the sections and omits absent ones" do
+    video = Schema.Presets.fetch("video")
+    json = Schema.to_json(video)
+    entries = Jason.decode!(json, objects: :ordered_objects)
+
+    assert Enum.map(entries, &elem(&1, 0)) ==
+             ~w(name fields automations create update preview view)
+
+    blank = Jason.decode!(Schema.blank_json(), objects: :ordered_objects)
+    assert Enum.map(blank, &elem(&1, 0)) == ~w(name fields)
+  end
+
   test "presets round-trip through the schema validator" do
     for preset <- Schema.Presets.all() do
       assert {:ok, ^preset} = preset |> Schema.to_json() |> Schema.parse(preset["id"])
@@ -104,7 +116,7 @@ defmodule Lex.Items.SchemaTest do
     assert message =~ ~s(Output "channnel" not recognized by data_fetcher.)
 
     assert message =~
-             "Recognized keys: address, artist, channel, description, duration, thumbnail, title."
+             "Recognized keys: address, artist, channel, description, duration, resolved_url, thumbnail, title."
 
     assert {:error, ~s(data_fetcher maps "channel" to unknown field "creator".)} =
              validate_mapping.(%{"channel" => "creator"})

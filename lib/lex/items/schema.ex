@@ -3,6 +3,7 @@ defmodule Lex.Items.Schema do
   alias Lex.Items.Schema
 
   @layouts ~w(create update preview view)
+  @schema_keys ~w(name fields automations) ++ @layouts
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
 
   def blank_json, do: to_json(%{"name" => "", "fields" => [@title_field]})
@@ -10,12 +11,17 @@ defmodule Lex.Items.Schema do
   @external_resource Path.join(__DIR__, "schema/schema.json")
   @schema @external_resource |> File.read!() |> Jason.decode!()
 
-  def to_json(type), do: Jason.encode!(payload(type), pretty: true)
-
-  def payload(type) do
+  def to_json(type) do
     type
-    |> Map.take(~w(name fields automations) ++ @layouts)
-    |> Map.reject(fn {_key, value} -> is_nil(value) end)
+    |> schema_entries()
+    |> Jason.OrderedObject.new()
+    |> Jason.encode!(pretty: true)
+  end
+
+  def payload(type), do: Map.new(schema_entries(type))
+
+  defp schema_entries(type) do
+    for key <- @schema_keys, not is_nil(type[key]), do: {key, type[key]}
   end
 
   def decode(json) when is_binary(json) and byte_size(json) <= 65_536 do
@@ -175,11 +181,17 @@ defmodule Lex.Items.Schema do
       (output_type in ~w(text multiline_text) and field_type in ~w(text multiline_text))
   end
 
-  def data_fetcher_source(type) do
-    Enum.find_value(type["automations"], fn
-      %{"action" => "data_fetcher", "on_paste" => key} -> key
-      _rule -> nil
-    end)
+  def data_fetcher(type), do: Enum.find(type["automations"], &(&1["action"] == "data_fetcher"))
+
+  def data_fetcher_source(type), do: data_fetcher(type)["on_paste"]
+
+  def embed_url(type, item, key) do
+    resolved_key = data_fetcher(type)["map_outputs"]["resolved_url"]
+
+    case item_value(item, resolved_key) do
+      url when is_binary(url) and url != "" -> url
+      _other -> item_value(item, key)
+    end
   end
 
   defp validate_automation_targets(rules) do
