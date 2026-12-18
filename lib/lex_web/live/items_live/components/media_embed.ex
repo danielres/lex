@@ -9,13 +9,13 @@ defmodule LexWeb.ItemsLive.Components.MediaEmbed do
     assigns = assign(assigns, :embed, DataFetcher.embed(assigns.url))
 
     ~H"""
-    <.embed :if={@embed} embed={@embed} />
+    <.embed :if={@embed} embed={@embed} url={@url} />
     """
   end
 
   defp embed(%{embed: %{provider: :google_maps}} = assigns) do
     ~H"""
-    <div class="space-y-2">
+    <div class="space-y-1">
       <iframe
         :if={@embed.src}
         allowfullscreen
@@ -25,9 +25,16 @@ defmodule LexWeb.ItemsLive.Components.MediaEmbed do
         src={@embed.src}
         title="Google Maps"
       ></iframe>
-      <a class="btn btn-sm" href={@embed.directions} target="_blank" rel="noopener">
-        <.icon name="hero-arrow-turn-down-right-micro" /> Directions
-      </a>
+
+      <div class="flex gap-4 justify-end items-center">
+        <a class="text-sm clickable" href={@url} target="_blank" rel="noopener">
+          Open <.icon name="hero-arrow-up-right-mini" />
+        </a>
+        <span class="border-r border-base-content/40 h-4">&nbsp;</span>
+        <a class="text-sm clickable" href={@embed.directions} target="_blank" rel="noopener">
+          Directions <.icon name="hero-arrow-up-right-mini" />
+        </a>
+      </div>
     </div>
     """
   end

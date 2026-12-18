@@ -152,7 +152,7 @@ defmodule Lex.Items.Schema.Presets do
       {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste a Google Maps link"},
       {"key": "resolved_url", "label": "Expanded URL", "type": "url", "readonly": true},
       {"key": "address", "label": "Address", "type": "multiline_text"},
-      {"key": "description", "label": "Description", "type": "multiline_text"}
+      {"key": "notes", "label": "Notes", "type": "multiline_text"}
     ],
     "create": [
       [
@@ -164,7 +164,7 @@ defmodule Lex.Items.Schema.Presets do
         {"field": "title"},
         {"embed": {"source": "data_fetcher", "from": "url"}},
         {"field": "address"},
-        {"field": "description"}
+        {"field": "notes"}
       ]
     ],
     "update": [
@@ -173,7 +173,7 @@ defmodule Lex.Items.Schema.Presets do
         {"embed": {"source": "data_fetcher", "from": "url"}},
         {"field": "title"},
         {"field": "address"},
-        {"field": "description"}
+        {"field": "notes"}
       ]
     ],
     "preview": [
@@ -181,9 +181,9 @@ defmodule Lex.Items.Schema.Presets do
       {"field": "address"}
     ],
     "view": [
-      {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "address"},
-      {"field": "description"}
+      {"field": "notes"},
+      {"embed": {"source": "data_fetcher", "from": "url"}}
     ]
   }
   """
