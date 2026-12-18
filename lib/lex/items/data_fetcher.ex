@@ -1,4 +1,5 @@
 defmodule Lex.Items.DataFetcher do
+  alias Lex.Items.GoogleMaps
   alias Lex.Items.YouTube
 
   @output_types %{
@@ -7,6 +8,7 @@ defmodule Lex.Items.DataFetcher do
     "channel" => "text",
     "duration" => "text",
     "thumbnail" => "image",
+    "resolved_url" => "url",
     "address" => "multiline_text",
     "artist" => "text"
   }
@@ -18,15 +20,29 @@ defmodule Lex.Items.DataFetcher do
 
     case detect_provider(uri) do
       "youtube" -> YouTube.resolve(uri)
+      "google_maps" -> GoogleMaps.resolve(uri)
       provider -> {:ok, mock_values(provider)}
     end
   end
 
-  defdelegate embed_url(url), to: YouTube
+  def embed(url) when is_binary(url) do
+    case provider(url) do
+      "google_maps" ->
+        GoogleMaps.embed(URI.parse(url))
+
+      "youtube" ->
+        if src = YouTube.embed_url(url), do: %{provider: :youtube, src: src}
+
+      _other ->
+        nil
+    end
+  end
+
+  def embed(_url), do: nil
 
   def provider(url), do: detect_provider(URI.parse(url))
 
-  defp detect_provider(%URI{host: host, path: path}) when is_binary(host) do
+  defp detect_provider(%URI{host: host} = uri) when is_binary(host) do
     case String.downcase(host) do
       host when host in ~w(youtube.com www.youtube.com m.youtube.com youtu.be) ->
         "youtube"
@@ -34,14 +50,8 @@ defmodule Lex.Items.DataFetcher do
       host when host in ~w(open.spotify.com spotify.link) ->
         "spotify"
 
-      host when host in ~w(maps.google.com maps.app.goo.gl) ->
-        "google_maps"
-
-      host when host in ~w(google.com www.google.com goo.gl) ->
-        if path == "/maps" or String.starts_with?(path || "", "/maps/"), do: "google_maps"
-
       _other ->
-        nil
+        if GoogleMaps.matches?(uri), do: "google_maps"
     end
   end
 
@@ -49,9 +59,6 @@ defmodule Lex.Items.DataFetcher do
 
   defp mock_values("spotify"),
     do: %{"title" => "Sample Spotify track", "artist" => "Example Artist"}
-
-  defp mock_values("google_maps"),
-    do: %{"title" => "Sample Google Maps place", "address" => "10 Example Street"}
 
   defp mock_values(_provider), do: %{}
 end

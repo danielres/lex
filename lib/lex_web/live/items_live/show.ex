@@ -39,7 +39,7 @@ defmodule LexWeb.ItemsLive.Show do
         <%= for entry <- Schema.presentation_fields(@type, "view") do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
-              <Components.MediaEmbed.render url={Schema.item_value(@item, key)} />
+              <Components.MediaEmbed.render url={Schema.embed_url(@type, @item, key)} />
             <% %Schema.Field{} = field -> %>
               <% value = Schema.item_value(@item, field.key) %>
               <dl :if={value not in [nil, ""]}>

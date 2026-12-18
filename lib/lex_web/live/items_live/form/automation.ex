@@ -32,6 +32,26 @@ defmodule LexWeb.ItemsLive.Form.Automation do
 
   def clear_changed_preview(draft), do: draft
 
+  def clear_changed_location(draft, previous, type) do
+    case Schema.data_fetcher(type) do
+      %{"on_paste" => field, "map_outputs" => mapping} ->
+        url = String.trim(Schema.item_value(draft, field) || "")
+        previous_url = String.trim(Schema.item_value(previous, field) || "")
+
+        if url != previous_url do
+          mapping
+          |> Map.take(["address", "resolved_url"])
+          |> Map.values()
+          |> Enum.reduce(draft, &put_value(&2, &1, ""))
+        else
+          draft
+        end
+
+      nil ->
+        draft
+    end
+  end
+
   def apply_outputs(draft, outputs, mapping, timezone) do
     Enum.reduce(mapping, draft, fn {output, field}, draft ->
       case format_automation_value(outputs[output], timezone) do

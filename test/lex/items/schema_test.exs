@@ -104,7 +104,7 @@ defmodule Lex.Items.SchemaTest do
     assert message =~ ~s(Output "channnel" not recognized by data_fetcher.)
 
     assert message =~
-             "Recognized keys: address, artist, channel, description, duration, thumbnail, title."
+             "Recognized keys: address, artist, channel, description, duration, resolved_url, thumbnail, title."
 
     assert {:error, ~s(data_fetcher maps "channel" to unknown field "creator".)} =
              validate_mapping.(%{"channel" => "creator"})

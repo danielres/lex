@@ -133,6 +133,58 @@ defmodule Lex.Items.Schema.Presets do
   }
   """
 
+  @place ~S"""
+  {
+    "name": "Place",
+    "automations": [
+      {
+        "on_paste": "url",
+        "action": "data_fetcher",
+        "map_outputs": {
+          "title": "title",
+          "address": "address",
+          "resolved_url": "resolved_url"
+        }
+      }
+    ],
+    "fields": [
+      {"key": "title", "label": "Title", "type": "text", "required": true},
+      {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste a Google Maps link"},
+      {"key": "resolved_url", "label": "Expanded URL", "type": "url", "readonly": true},
+      {"key": "address", "label": "Address", "type": "multiline_text"},
+      {"key": "description", "label": "Description", "type": "multiline_text"}
+    ],
+    "create": [
+      [
+        {"field": "url"},
+        {"field": "title", "readonly": true},
+        {"embed": {"source": "data_fetcher", "from": "url"}}
+      ],
+      [
+        {"field": "title"},
+        {"embed": {"source": "data_fetcher", "from": "url"}},
+        {"field": "address"},
+        {"field": "description"}
+      ]
+    ],
+    "update": [
+      [
+        {"field": "url"},
+        {"embed": {"source": "data_fetcher", "from": "url"}},
+        {"field": "title"},
+        {"field": "address"},
+        {"field": "description"}
+      ]
+    ],
+    "view": [
+      {"embed": {"source": "data_fetcher", "from": "url"}},
+      {"field": "address"},
+      {"field": "description"},
+      {"field": "url", "label": false}
+    ]
+  }
+  """
+
   @contact ~S"""
   {
     "name": "Contact",
@@ -145,7 +197,12 @@ defmodule Lex.Items.Schema.Presets do
   }
   """
 
-  @presets (for {id, json} <- [{"media", @media}, {"video", @video}, {"contact", @contact}] do
+  @presets (for {id, json} <- [
+                  {"media", @media},
+                  {"video", @video},
+                  {"contact", @contact},
+                  {"place", @place}
+                ] do
               {:ok, type} = Schema.parse(json, id)
               type
             end)

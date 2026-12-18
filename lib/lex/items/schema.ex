@@ -175,11 +175,17 @@ defmodule Lex.Items.Schema do
       (output_type in ~w(text multiline_text) and field_type in ~w(text multiline_text))
   end
 
-  def data_fetcher_source(type) do
-    Enum.find_value(type["automations"], fn
-      %{"action" => "data_fetcher", "on_paste" => key} -> key
-      _rule -> nil
-    end)
+  def data_fetcher(type), do: Enum.find(type["automations"], &(&1["action"] == "data_fetcher"))
+
+  def data_fetcher_source(type), do: data_fetcher(type)["on_paste"]
+
+  def embed_url(type, item, key) do
+    resolved_key = data_fetcher(type)["map_outputs"]["resolved_url"]
+
+    case item_value(item, resolved_key) do
+      url when is_binary(url) and url != "" -> url
+      _other -> item_value(item, key)
+    end
   end
 
   defp validate_automation_targets(rules) do

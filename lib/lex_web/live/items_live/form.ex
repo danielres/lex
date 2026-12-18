@@ -159,13 +159,13 @@ defmodule LexWeb.ItemsLive.Form do
         do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
         else: %{}
 
-    %{type: type, step: step, values: values, lookup: lookup} = socket.assigns.form
+    %{type: type, step: step, values: previous, lookup: lookup} = socket.assigns.form
 
     values =
       type
       |> Items.Schema.form_steps(item_layout(socket.assigns.mode))
       |> Enum.at(step)
-      |> Enum.reduce(values, fn
+      |> Enum.reduce(previous, fn
         {:embed, _key}, values ->
           values
 
@@ -193,7 +193,12 @@ defmodule LexWeb.ItemsLive.Form do
           socket
       end
 
-    put_form(socket, values: This.Automation.clear_changed_preview(values))
+    values =
+      values
+      |> This.Automation.clear_changed_preview()
+      |> This.Automation.clear_changed_location(previous, type)
+
+    put_form(socket, values: values)
   end
 
   defp previous_step(%{assigns: %{form: %{step: step}}} = socket) when step > 0 do
@@ -316,7 +321,9 @@ defmodule LexWeb.ItemsLive.Form do
         <%= for entry <- step_fields do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
-              <Components.MediaEmbed.render url={Items.Schema.item_value(@form.values, key)} />
+              <Components.MediaEmbed.render url={
+                Items.Schema.embed_url(@form.type, @form.values, key)
+              } />
             <% %Items.Schema.Field{} = field -> %>
               <% value = Items.Schema.item_value(@form.values, field.key) %>
               <% id =
