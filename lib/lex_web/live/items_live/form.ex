@@ -193,10 +193,7 @@ defmodule LexWeb.ItemsLive.Form do
           socket
       end
 
-    values =
-      values
-      |> This.Automation.clear_changed_preview()
-      |> This.Automation.clear_changed_location(previous, type)
+    values = This.Automation.clear_changed_outputs(values, previous, type)
 
     put_form(socket, values: values)
   end
@@ -264,9 +261,15 @@ defmodule LexWeb.ItemsLive.Form do
         result
       ) do
     case result do
-      {:ok, {:ok, outputs}} ->
+      {:ok, {:ok, result}} ->
         values =
-          This.Automation.prefill(form.values, outputs, lookup.mapping, lookup.field, lookup.url)
+          This.Automation.apply_outputs(
+            form.values,
+            result,
+            lookup.mapping,
+            form.timezone,
+            :prefill
+          )
 
         put_form(socket, values: values, lookup: nil)
 
@@ -360,6 +363,7 @@ defmodule LexWeb.ItemsLive.Form do
                   type={field_input_type(field.type)}
                   value={value}
                 />
+                <.attribution credit={This.Automation.attribution(@form.values, field.key)} />
                 <Components.FieldValue.render
                   :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
                   type="image"
@@ -413,21 +417,36 @@ defmodule LexWeb.ItemsLive.Form do
     """
   end
 
+  attr :credit, :map, required: true
+
+  defp attribution(assigns) do
+    ~H"""
+    <p :if={@credit} class="text-xs">
+      <a class="clickable" href={@credit.url} target="_blank" rel="noopener">
+        {@credit.label}
+      </a>
+    </p>
+    """
+  end
+
   defp run_paste_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
     socket
     |> clear_lookup()
     |> put_form(lookup: %{field: field, url: url, mapping: mapping})
-    |> start_async(:data_fetcher_lookup, fn -> Items.Automations.run("data_fetcher", url) end)
+    |> start_async(:data_fetcher_lookup, fn ->
+      Items.Automations.run("data_fetcher", url, mapping)
+    end)
   end
 
   defp run_paste_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
     form = socket.assigns.form
 
     case Items.Automations.run(action, url) do
-      {:ok, outputs} ->
-        put_form(socket,
-          values: This.Automation.apply_outputs(form.values, outputs, mapping, form.timezone)
-        )
+      {:ok, result} ->
+        values =
+          This.Automation.apply_outputs(form.values, result, mapping, form.timezone, :overwrite)
+
+        put_form(socket, values: values)
 
       :error ->
         socket

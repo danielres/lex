@@ -176,11 +176,14 @@ defmodule Lex.Items.Schema.Presets do
         {"field": "description"}
       ]
     ],
+    "preview": [
+      {"field": "title"},
+      {"field": "address"}
+    ],
     "view": [
       {"embed": {"source": "data_fetcher", "from": "url"}},
       {"field": "address"},
-      {"field": "description"},
-      {"field": "url", "label": false}
+      {"field": "description"}
     ]
   }
   """

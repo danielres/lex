@@ -1,63 +1,62 @@
 defmodule LexWeb.ItemsLive.Form.Automation do
+  alias Lex.Items.Automations
   alias Lex.Items.Schema
 
-  def prefill(draft, outputs, mapping, field, url) do
-    applied =
-      for {output, destination} <- mapping,
-          value = outputs[output],
-          is_binary(value) and value != "",
-          Schema.item_value(draft, destination) in [nil, ""],
-          into: %{},
-          do: {destination, value}
-
-    previous = get_in(draft, ["media_preview", :values]) || %{}
-    preview = %{field: field, url: url, values: Map.merge(previous, applied)}
-
-    applied
-    |> Enum.reduce(draft, fn {key, value}, draft -> put_value(draft, key, value) end)
-    |> Map.put("media_preview", preview)
-  end
-
-  def clear_changed_preview(%{"media_preview" => preview} = draft) do
-    if String.trim(Schema.item_value(draft, preview.field) || "") == preview.url do
-      draft
-    else
-      preview.values
-      |> Enum.reduce(draft, fn {key, value}, draft ->
-        if Schema.item_value(draft, key) == value, do: put_value(draft, key, ""), else: draft
-      end)
-      |> Map.delete("media_preview")
-    end
-  end
-
-  def clear_changed_preview(draft), do: draft
-
-  def clear_changed_location(draft, previous, type) do
-    case Schema.data_fetcher(type) do
-      %{"on_paste" => field, "map_outputs" => mapping} ->
-        url = String.trim(Schema.item_value(draft, field) || "")
-        previous_url = String.trim(Schema.item_value(previous, field) || "")
-
-        if url != previous_url do
-          mapping
-          |> Map.take(["address", "resolved_url"])
-          |> Map.values()
-          |> Enum.reduce(draft, &put_value(&2, &1, ""))
-        else
-          draft
-        end
-
-      nil ->
-        draft
-    end
-  end
-
-  def apply_outputs(draft, outputs, mapping, timezone) do
+  def apply_outputs(draft, result, mapping, timezone, mode) do
     Enum.reduce(mapping, draft, fn {output, field}, draft ->
-      case format_automation_value(outputs[output], timezone) do
-        nil -> draft
-        value -> put_value(draft, field, value)
+      value = format_automation_value(result.values[output], timezone)
+      current = Schema.item_value(draft, field)
+
+      cond do
+        value in [nil, ""] ->
+          draft
+
+        mode == :prefill and current not in [nil, ""] ->
+          draft
+
+        true ->
+          generated = %{
+            value: value,
+            attribution: result.attributions[output],
+            prefilled?: mode == :prefill
+          }
+
+          draft
+          |> put_value(field, value)
+          |> Map.update("automation_state", %{field => generated}, &Map.put(&1, field, generated))
       end
+    end)
+  end
+
+  def attribution(draft, field), do: get_in(draft, ["automation_state", field, :attribution])
+
+  def clear_changed_outputs(draft, previous, type) do
+    Enum.reduce(type["automations"], draft, fn rule, draft ->
+      source = rule["on_paste"]
+      url = String.trim(Schema.item_value(draft, source) || "")
+      previous_url = String.trim(Schema.item_value(previous, source) || "")
+
+      if url == previous_url, do: draft, else: clear_outputs(draft, rule)
+    end)
+  end
+
+  defp clear_outputs(draft, rule) do
+    dependent = Automations.dependent_outputs(rule["action"])
+
+    Enum.reduce(rule["map_outputs"], draft, fn {output, field}, draft ->
+      generated = get_in(draft, ["automation_state", field])
+
+      unchanged_prefill? =
+        generated && generated.prefilled? && Schema.item_value(draft, field) == generated.value
+
+      draft =
+        if output in dependent || unchanged_prefill?,
+          do: put_value(draft, field, ""),
+          else: draft
+
+      if generated,
+        do: Map.update!(draft, "automation_state", &Map.delete(&1, field)),
+        else: draft
     end)
   end
 

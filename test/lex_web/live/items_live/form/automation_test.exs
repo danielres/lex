@@ -4,6 +4,39 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   alias Lex.Items.Schema
   alias LexWeb.ItemsLive.Form.Automation
 
+  test "attributions follow the applied output to its mapped field" do
+    credit = %{label: "Source", url: "https://example.org"}
+    result = %{values: %{"name" => "Alice"}, attributions: %{"name" => credit}}
+    mapping = %{"name" => "creator"}
+    draft = %{"fields" => %{"url" => "https://example.com"}}
+    filled = Automation.apply_outputs(draft, result, mapping, "Etc/UTC", :prefill)
+    assert Automation.attribution(filled, "creator") == credit
+    refute Automation.attribution(filled, "name")
+
+    manual = put_in(draft, ["fields", "creator"], "Bob")
+    preserved = Automation.apply_outputs(manual, result, mapping, "Etc/UTC", :prefill)
+    refute Automation.attribution(preserved, "creator")
+    assert preserved["fields"]["creator"] == "Bob"
+
+    changed = put_in(filled, ["fields", "url"], "https://example.org")
+    cleared = Automation.clear_changed_outputs(changed, filled, type_with_mapping(mapping))
+    refute Automation.attribution(cleared, "creator")
+  end
+
+  test "local automations can replace values and format timestamps" do
+    for {action, output} <- [{"current_datetime", "timestamp"}, {"random_string", "value"}] do
+      {:ok, result} = Lex.Items.Automations.run(action, "https://example.org")
+      assert result.attributions == %{}
+      draft = %{"title" => "Previous"}
+
+      updated =
+        Automation.apply_outputs(draft, result, %{output => "title"}, "Etc/UTC", :overwrite)
+
+      assert is_binary(updated["title"])
+      refute updated["title"] == "Previous"
+    end
+  end
+
   test "moving a place clears the old location and preserves the title and description" do
     type = Schema.Presets.fetch("place")
 
@@ -17,16 +50,25 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
       }
     }
 
-    assert Automation.clear_changed_location(original, original, type) == original
+    assert Automation.clear_changed_outputs(original, original, type) == original
     url = "https://maps.google.com/?q=Berlin"
     changed = put_in(original, ["fields", "url"], url)
-    draft = Automation.clear_changed_location(changed, original, type)
+    draft = Automation.clear_changed_outputs(changed, original, type)
     assert draft["fields"]["address"] == ""
     assert Schema.embed_url(type, draft, "url") == url
 
     outputs = %{"title" => "Berlin", "address" => "New address"}
     mapping = Schema.data_fetcher(type)["map_outputs"]
-    updated = Automation.prefill(draft, outputs, mapping, "url", url)
+
+    updated =
+      Automation.apply_outputs(
+        draft,
+        %{values: outputs, attributions: %{}},
+        mapping,
+        "Etc/UTC",
+        :prefill
+      )
+
     assert updated["title"] == "Home"
     assert updated["fields"]["description"] == "My notes"
     assert updated["fields"]["address"] == "New address"
@@ -40,7 +82,15 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
 
     outputs = %{"title" => "Fetched title", "channel" => "Example channel", "duration" => "1:23"}
     mapping = %{"title" => "title", "channel" => "creator", "description" => "description"}
-    prefilled = Automation.prefill(draft, outputs, mapping, "url", draft["fields"]["url"])
+
+    prefilled =
+      Automation.apply_outputs(
+        draft,
+        %{values: outputs, attributions: %{}},
+        mapping,
+        "Etc/UTC",
+        :prefill
+      )
 
     assert prefilled["title"] == "My title"
     assert prefilled["fields"]["description"] == "My notes"
@@ -48,9 +98,23 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
     refute Map.has_key?(prefilled["fields"], "duration")
 
     changed = put_in(prefilled, ["fields", "url"], "https://example.com/second")
-    assert Automation.clear_changed_preview(changed)["fields"]["creator"] == ""
+
+    assert Automation.clear_changed_outputs(changed, prefilled, type_with_mapping(mapping))[
+             "fields"
+           ]["creator"] == ""
 
     edited = put_in(changed, ["fields", "creator"], "My creator")
-    assert Automation.clear_changed_preview(edited)["fields"]["creator"] == "My creator"
+
+    assert Automation.clear_changed_outputs(edited, prefilled, type_with_mapping(mapping))[
+             "fields"
+           ]["creator"] == "My creator"
+  end
+
+  defp type_with_mapping(mapping) do
+    %{
+      "automations" => [
+        %{"action" => "data_fetcher", "on_paste" => "url", "map_outputs" => mapping}
+      ]
+    }
   end
 end

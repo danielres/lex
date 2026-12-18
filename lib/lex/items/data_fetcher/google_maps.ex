@@ -1,4 +1,6 @@
-defmodule Lex.Items.GoogleMaps do
+defmodule Lex.Items.DataFetcher.GoogleMaps do
+  alias Lex.Items.DataFetcher.GoogleMaps.Nominatim
+
   @maps "https://www.google.com/maps"
   @short_links %{"maps.app.goo.gl" => "/", "goo.gl" => "/maps/"}
   @coordinates ~r/\A(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\z/
@@ -25,18 +27,45 @@ defmodule Lex.Items.GoogleMaps do
   def resolve(uri, opts \\ []) do
     with {:ok, expanded} <- expand(uri, opts),
          %{destination: _} = place <- parse(expanded) do
-      fields = %{"title" => place.title, "address" => place.address}
+      {address, attributions} = resolve_address(place, expanded, opts)
 
-      fields =
-        if expanded == uri,
-          do: fields,
-          else: Map.put(fields, "resolved_url", URI.to_string(expanded))
+      values = %{
+        "title" => place.title,
+        "address" => address,
+        "resolved_url" => if(expanded != uri, do: URI.to_string(expanded))
+      }
 
-      {:ok, Map.reject(fields, fn {_key, value} -> is_nil(value) end)}
+      values = Map.reject(values, fn {_key, value} -> is_nil(value) end)
+      {:ok, %{values: values, attributions: attributions}}
     else
       _other -> {:error, :invalid_maps_url}
     end
   end
+
+  defp resolve_address(%{address: address}, _uri, _opts) when is_binary(address),
+    do: {address, %{}}
+
+  defp resolve_address(place, uri, opts) do
+    lookup = Keyword.get(opts, :address_lookup, &Nominatim.address/2)
+
+    with true <- Keyword.get(opts, :lookup_address?, true),
+         true <- named_listing?(uri, place.title),
+         address when is_binary(address) <- lookup.(place.title, place.destination) do
+      {address, %{"address" => Nominatim.attribution()}}
+    else
+      _other -> {nil, %{}}
+    end
+  end
+
+  # Only look up named Google listings, never a search query or a dropped pin.
+  defp named_listing?(%URI{path: "/maps/place/" <> _ = path}, title) when is_binary(title) do
+    byte_size(title) <= 256 and not String.contains?(title, "@") and
+      path_label(path) == title and not is_nil(pin(path)) and
+      Regex.match?(~r/!1s0x[0-9a-f]+:0x[0-9a-f]+!/i, path) and
+      Regex.match?(~r/!16s%2F[gm]%2F/i, path)
+  end
+
+  defp named_listing?(_uri, _title), do: false
 
   # Request only a share token on a known Google host. Never fetch the redirect target.
   defp expand(%URI{host: host, path: path} = uri, opts) when is_map_key(@short_links, host) do

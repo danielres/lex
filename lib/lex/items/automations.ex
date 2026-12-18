@@ -9,14 +9,21 @@ defmodule Lex.Items.Automations do
   def output_types("random_string"), do: %{"value" => "text"}
   def output_types("data_fetcher"), do: DataFetcher.output_types()
 
-  def run("current_datetime", _url), do: {:ok, %{"timestamp" => DateTime.utc_now()}}
+  def dependent_outputs("data_fetcher"), do: DataFetcher.dependent_outputs()
+  def dependent_outputs(_action), do: []
 
-  def run("random_string", _url) do
+  def run(action, url, mapping \\ %{})
+
+  def run("current_datetime", _url, _mapping),
+    do: {:ok, %{values: %{"timestamp" => DateTime.utc_now()}, attributions: %{}}}
+
+  def run("random_string", _url, _mapping) do
     phrase = [Enum.random(@adjectives), Enum.random(@colors), Enum.random(@animals)]
-    {:ok, %{"value" => Enum.join(phrase, " ")}}
+    {:ok, %{values: %{"value" => Enum.join(phrase, " ")}, attributions: %{}}}
   end
 
-  def run("data_fetcher", url), do: DataFetcher.run(url)
+  def run("data_fetcher", url, mapping),
+    do: DataFetcher.run(url, Map.keys(mapping))
 
-  def run(_action, _url), do: :error
+  def run(_action, _url, _mapping), do: :error
 end

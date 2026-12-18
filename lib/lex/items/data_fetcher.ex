@@ -1,6 +1,6 @@
 defmodule Lex.Items.DataFetcher do
-  alias Lex.Items.GoogleMaps
-  alias Lex.Items.YouTube
+  alias Lex.Items.DataFetcher.GoogleMaps
+  alias Lex.Items.DataFetcher.YouTube
 
   @output_types %{
     "title" => "text",
@@ -15,13 +15,15 @@ defmodule Lex.Items.DataFetcher do
 
   def output_types, do: @output_types
 
-  def run(url) do
+  def dependent_outputs, do: ~w(address resolved_url)
+
+  def run(url, outputs \\ Map.keys(@output_types)) do
     uri = URI.parse(url)
 
     case detect_provider(uri) do
       "youtube" -> YouTube.resolve(uri)
-      "google_maps" -> GoogleMaps.resolve(uri)
-      provider -> {:ok, mock_values(provider)}
+      "google_maps" -> GoogleMaps.resolve(uri, lookup_address?: "address" in outputs)
+      provider -> {:ok, %{values: mock_values(provider), attributions: %{}}}
     end
   end
 
