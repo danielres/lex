@@ -256,7 +256,7 @@ defmodule LexWeb.ItemsLive.Taggings do
             <div
               id="item-taggings-form"
               class={[
-                "py-4 px-6 bg-base-300 mb-4 rounded border border-info/25"
+                "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
               ]}
             >
               <This.Form.render form={@data.form} />
