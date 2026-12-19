@@ -10,7 +10,7 @@ defmodule LexWeb.ItemsLive.Taggings.Compact do
 
   def render(assigns) do
     ~H"""
-    <div class="flex flex-wrap gap-x-4 sm:gap-x-8 gap-y-1.5 mr-10">
+    <div id="item-taggings-compact" class="flex flex-wrap gap-x-4 sm:gap-x-8 gap-y-1.5 mr-10">
       <.link
         :for={group <- @groups}
         class="clickable w-22 sm:w-28 max-w-full pb-1 flex flex-col text-[12px]"

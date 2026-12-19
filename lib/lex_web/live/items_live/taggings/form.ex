@@ -59,12 +59,12 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         <button
           :if={@form.tagging}
           type="button"
-          class="btn btn-sm btn-soft hover:btn-error"
+          class="btn btn-sm btn-error btn-ghost"
           phx-click={Taggings.event("remove")}
           data-testid="item-tagging-remove"
           data-confirm="Remove your rating?"
         >
-          Remove rating
+          Remove
         </button>
 
         <button

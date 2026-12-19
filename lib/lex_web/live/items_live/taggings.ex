@@ -240,7 +240,7 @@ defmodule LexWeb.ItemsLive.Taggings do
       "py-2",
       "border-b border-base-content/10",
       !@data.expanded? && @data.groups == [] && "h-0 !py-0",
-      @data.expanded? && "bg-base-300"
+      @data.expanded? && "bg-base-300/50"
     ]}>
       <div
         phx-hook="AutoAnimate"
@@ -253,11 +253,16 @@ defmodule LexWeb.ItemsLive.Taggings do
       >
         <%= if @data.expanded? do %>
           <%= if @data.form do %>
-            <div class="p-4 mb-4">
+            <div
+              id="item-taggings-form"
+              class={[
+                "py-4 px-6 bg-base-300 mb-4 rounded border border-info/25"
+              ]}
+            >
               <This.Form.render form={@data.form} />
             </div>
           <% else %>
-            <div class="flex justify-end -mt-1 mb-2">
+            <div id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
               <.button_add />
             </div>
           <% end %>

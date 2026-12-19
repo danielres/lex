@@ -11,7 +11,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
 
   def render(assigns) do
     ~H"""
-    <section  data-testid="item-taggings">
+    <section id="item-taggings-expanded" data-testid="item-taggings">
 
       <Components.cards>
         <Components.card :for={group <- @data.groups} id={"item-topic-#{group.topic.id}"}>
