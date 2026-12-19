@@ -124,12 +124,17 @@ defmodule LexWeb.ItemsLive.Form do
     types = socket.assigns.types
     type = Items.find_type_schema(types, form.type["id"])
 
-    if type && type != form.type do
-      socket
-      |> switch_type(type)
-      |> Toast.put_toast(:info, "This item type changed. Review your entries before saving.")
-    else
-      socket
+    cond do
+      is_nil(type) or type == form.type ->
+        socket
+
+      Map.delete(type, "name") == Map.delete(form.type, "name") ->
+        put_form(socket, type: type)
+
+      true ->
+        socket
+        |> switch_type(type)
+        |> Toast.put_toast(:info, "This item type changed. Review your entries before saving.")
     end
   end
 

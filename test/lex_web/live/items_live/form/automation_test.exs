@@ -2,7 +2,26 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   use ExUnit.Case, async: true
 
   alias Lex.Items.Schema
+  alias LexWeb.ItemsLive.Form
   alias LexWeb.ItemsLive.Form.Automation
+
+  test "renaming a type preserves the draft and tracks generated values across URL changes" do
+    type = Schema.Presets.fetch("video")
+    renamed = Map.put(type, "name", "Film")
+    draft = %{"fields" => %{"url" => "https://example.org"}}
+    result = %{values: %{"title" => "Generated"}, attributions: %{}}
+    mapping = Schema.data_fetcher(type)["map_outputs"]
+    values = Automation.apply_outputs(draft, result, mapping, "Etc/UTC", :prefill)
+    form = %{type: type, values: values, step: 1, lookup: nil}
+    socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, form: form, types: [renamed]}}
+
+    refreshed = Form.refresh_type(socket).assigns.form
+    assert refreshed == %{form | type: renamed}
+
+    changed = put_in(refreshed.values, ["fields", "url"], "https://example.com")
+    cleared = Automation.clear_changed_outputs(changed, refreshed.values, refreshed.type)
+    assert cleared["title"] == ""
+  end
 
   test "attributions follow the applied output to its mapped field" do
     credit = %{label: "Source", url: "https://example.org"}
