@@ -10,14 +10,14 @@ defmodule Lex.Topics.Tagging.Item do
         taggings
         |> Enum.group_by(& &1.topic)
         |> Enum.map(fn {topic, taggings} ->
-          taggings = Enum.sort_by(taggings, & &1.id)
+          taggings = Enum.sort_by(taggings, &{-&1.dimensions["relevancy"], &1.id})
 
           average_relevancy =
             Enum.sum_by(taggings, & &1.dimensions["relevancy"]) / length(taggings)
 
           %{topic: topic, taggings: taggings, average_relevancy: average_relevancy}
         end)
-        |> Enum.sort_by(&{String.downcase(&1.topic.name), &1.topic.id})
+        |> Enum.sort_by(&{-&1.average_relevancy, String.downcase(&1.topic.name), &1.topic.id})
 
       authors =
         scope
