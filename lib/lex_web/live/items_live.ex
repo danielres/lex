@@ -191,22 +191,18 @@ defmodule LexWeb.ItemsLive do
 
   defp action_buttons(%{mode: :list} = assigns) do
     ~H"""
-    <.link
+    <Layouts.action_button
       :if={Scope.space_owner?(@scope)}
-      class="btn btn-ghost btn-sm"
+      icon="hero-cog-6-tooth"
       navigate={Path.item_types(@scope)}
-    >
-      Types
-    </.link>
-
-    <button
+      title="Types"
+    />
+    <Layouts.action_button
       :if={@can_author?}
-      class="btn btn-sm"
+      icon="hero-plus-micro"
       phx-click="form:add"
-      type="button"
-    >
-      Add item
-    </button>
+      title="Add item"
+    />
     """
   end
 
