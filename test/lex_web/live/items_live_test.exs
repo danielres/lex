@@ -68,6 +68,26 @@ defmodule LexWeb.ItemsLiveTest do
     end
   end
 
+  test "an empty topic panel opens the add form directly and collapses on cancel", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
+    toggle = element(view, "[data-testid='item-taggings-toggle']")
+
+    render_click(toggle)
+    assert has_element?(view, "[data-testid='item-tagging-form']")
+    view |> element("[data-testid='item-tagging-cancel']") |> render_click()
+    refute has_element?(view, "[data-testid='item-tagging-form']")
+
+    render_click(toggle)
+    assert has_element?(view, "[data-testid='item-tagging-form']")
+    render_click(toggle)
+    refute has_element?(view, "[data-testid='item-tagging-form']")
+  end
+
   test "removing a tagging is revealed only when editing it", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)

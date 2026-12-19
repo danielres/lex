@@ -146,13 +146,14 @@ defmodule LexWeb.ItemsLive do
               class="ml-2"
             />
           </:title>
-          <:actions :if={@mode in [:list, :view]}>
+          <:actions >
+            <This.Taggings.button_toggle :if={@mode == :view} expanded?={@taggings.expanded?} />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
-      <:page_extras :if={@mode == :view}>
+      <:page_extras :if={@mode== :view}>
         <This.Taggings.render data={@taggings} scope={@scope} />
       </:page_extras>
 

@@ -345,8 +345,6 @@ defmodule LexWeb.ItemsLive.Form do
   def render(assigns) do
     ~H"""
     <section class={@class} data-testid="item-editor">
-      <h2 :if={@mode == :edit_item} class="text-xl font-semibold">Edit item</h2>
-
       <.form
         :if={@mode == :add_item or @form.choosing_type?}
         data-testid="item-type-selector"

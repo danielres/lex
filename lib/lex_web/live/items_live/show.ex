@@ -15,7 +15,7 @@ defmodule LexWeb.ItemsLive.Show do
       do:
         {:noreply,
          socket
-         |> ItemsLive.Taggings.hide_controls()
+         |> ItemsLive.Taggings.collapse()
          |> assign(:mode, :edit_item)
          |> ItemsLive.Form.open(type, item)},
       else: {:noreply, socket}
