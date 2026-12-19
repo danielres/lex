@@ -6,14 +6,15 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Router.Path
 
-  attr :data, :map, required: true
+  attr :groups, :list, required: true
+  attr :authors, :map, required: true
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
     ~H"""
     <section id="item-taggings-expanded" data-testid="item-taggings">
       <Components.cards>
-        <Components.card :for={group <- @data.groups} id={"item-topic-#{group.topic.id}"}>
+        <Components.card :for={group <- @groups} id={"item-topic-#{group.topic.id}"}>
           <:title>
             <.link class="clickable" navigate={Path.to(@scope, group.topic)}>{group.topic.name}</.link>
           </:title>
@@ -22,7 +23,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
             <Components.member_row
               :for={tagging <- group.taggings}
               scope={@scope}
-              author={@data.authors[tagging.tagged_by_membership_id]}
+              author={@authors[tagging.tagged_by_membership_id]}
             >
               <:action_buttons :if={tagging.tagged_by_membership_id == @scope.membership.id}>
                 <Layouts.action_button

@@ -250,21 +250,28 @@ defmodule LexWeb.ItemsLive.Taggings do
         ]}
       >
         <%= if @data.expanded? do %>
-          <%= if @data.form do %>
-            <div
-              id="item-taggings-form"
-              class={[
-                "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
-              ]}
-            >
-              <This.Form.render form={@data.form} />
-            </div>
-          <% else %>
-            <div id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
-              <.button_add />
-            </div>
-          <% end %>
-          <This.Expanded.render :if={@data.groups != []} data={@data} scope={@scope} />
+          <div id="item-taggings-controls" class="relative" phx-hook="AutoAnimate">
+            <%= if @data.form do %>
+              <div
+                id="item-taggings-form"
+                class={[
+                  "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
+                ]}
+              >
+                <This.Form.render form={@data.form} />
+              </div>
+            <% else %>
+              <div id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
+                <.button_add />
+              </div>
+            <% end %>
+          </div>
+          <This.Expanded.render
+            :if={@data.groups != []}
+            groups={@data.groups}
+            authors={@data.authors}
+            scope={@scope}
+          />
         <% else %>
           <This.Compact.render groups={@data.groups} scope={@scope} />
         <% end %>
