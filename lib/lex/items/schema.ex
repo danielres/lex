@@ -324,6 +324,19 @@ defmodule Lex.Items.Schema do
     Schema.Field.resolve(Map.fetch!(fields, key), entry, layout)
   end
 
+  def other_fields(schema, fields) do
+    declared_keys = Enum.map(schema["fields"], & &1["key"])
+    Map.drop(fields, declared_keys)
+  end
+
+  def conversion_schema(destination, nil, _edits), do: destination
+
+  def conversion_schema(destination, source, edits) do
+    other = other_fields(destination, edits)
+    retained = Enum.filter(source["fields"], &Map.has_key?(other, &1["key"]))
+    Map.update!(destination, "fields", &(&1 ++ retained))
+  end
+
   def item_value(item, "title"), do: item["title"]
   def item_value(item, key), do: item["fields"][key]
 

@@ -118,10 +118,15 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def render(assigns) do
+    selected_type =
+      if assigns.mode == :edit_item,
+        do: assigns.form.type,
+        else: This.Types.for_item(assigns.types, assigns.selected)
+
     assigns =
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
-      |> assign(:selected_type, This.Types.for_item(assigns.types, assigns.selected))
+      |> assign(:selected_type, selected_type)
 
     ~H"""
     <Layouts.app active="items" flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
@@ -141,13 +146,14 @@ defmodule LexWeb.ItemsLive do
               class="ml-2"
             />
           </:title>
-          <:actions :if={@mode in [:list, :view]}>
+          <:actions >
+            <This.Taggings.button_toggle :if={@mode == :view} expanded?={@taggings.expanded?} />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
-      <:page_extras :if={@mode == :view}>
+      <:page_extras :if={@mode== :view}>
         <This.Taggings.render data={@taggings} scope={@scope} />
       </:page_extras>
 

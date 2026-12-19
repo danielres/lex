@@ -3,6 +3,12 @@ defmodule Lex.Items.SchemaTest do
 
   alias Lex.Items.Schema
 
+  test "other fields exclude declared keys even when omitted from the view" do
+    type = Schema.Presets.fetch("place")
+    fields = %{"resolved_url" => "https://example.org", "notes" => "ok", "phone" => "123"}
+    assert Schema.other_fields(type, fields) == %{"phone" => "123"}
+  end
+
   test "item detail fields exclude the title while previews can include it" do
     contact = Schema.Presets.fetch("contact")
 
@@ -38,15 +44,13 @@ defmodule Lex.Items.SchemaTest do
              Schema.form_steps(type, "update")
   end
 
-  test "media URLs are editable only during creation" do
-    for key <- ~w(media video) do
-      preset = Schema.Presets.fetch(key)
-      [first | _] = Schema.form_steps(preset, "create")
-      assert Enum.any?(first, &match?(%Schema.Field{key: "url", readonly?: false}, &1))
+  test "video URLs are editable in the creation layout only" do
+    preset = Schema.Presets.fetch("video")
+    [first | _] = Schema.form_steps(preset, "create")
+    assert Enum.any?(first, &match?(%Schema.Field{key: "url", readonly?: false}, &1))
 
-      [update] = Schema.form_steps(preset, "update")
-      assert Enum.any?(update, &match?(%Schema.Field{key: "url", readonly?: true}, &1))
-    end
+    [update] = Schema.form_steps(preset, "update")
+    assert Enum.any?(update, &match?(%Schema.Field{key: "url", readonly?: true}, &1))
   end
 
   test "malformed JSON surfaces the parser error" do

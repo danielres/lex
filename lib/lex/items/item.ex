@@ -43,6 +43,8 @@ defmodule Lex.Items.Item do
 
     update :update do
       primary? true
+      argument :type_key, :string
+      argument :remove_fields, {:array, :string}, default: [], allow_nil?: false
       accept [:title, :fields]
       require_atomic? false
       change optimistic_lock(:version)

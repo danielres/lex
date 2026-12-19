@@ -77,12 +77,25 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   def handle_info(%Notification{}, socket), do: {:noreply, socket}
 
-  def hide_controls(socket), do: delegate_assign(socket, :form, nil)
+  def collapse(socket) do
+    socket |> delegate_assign(:expanded?, false) |> hide_controls()
+  end
+
+  defp expand(socket) do
+    socket = delegate_assign(socket, :expanded?, true)
+    if socket.assigns.taggings.groups == [], do: load_topic_picker(socket, %{}), else: socket
+  end
+
+  defp close_form(socket) do
+    if socket.assigns.taggings.groups == [], do: collapse(socket), else: hide_controls(socket)
+  end
+
+  defp hide_controls(socket), do: delegate_assign(socket, :form, nil)
 
   @impl true
   def handle_event("toggle", _params, %{assigns: %{mode: :view}} = socket) do
-    expanded? = not socket.assigns.taggings.expanded?
-    {:noreply, socket |> delegate_assign(:expanded?, expanded?) |> hide_controls()}
+    socket = if socket.assigns.taggings.expanded?, do: collapse(socket), else: expand(socket)
+    {:noreply, socket}
   end
 
   def handle_event(
@@ -107,7 +120,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     end
   end
 
-  defp handle_expanded_event(socket, "cancel", _params), do: hide_controls(socket)
+  defp handle_expanded_event(socket, "cancel", _params), do: close_form(socket)
 
   defp handle_expanded_event(socket, "change", %{"tagging" => params}) when is_map(params) do
     if form = socket.assigns.taggings.form,
@@ -187,6 +200,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     membership_id = socket.assigns.scope.membership.id
 
     case form do
+      nil when groups == [] ->
+        collapse(socket)
+
       nil ->
         socket
 
@@ -196,7 +212,7 @@ defmodule LexWeb.ItemsLive.Taggings do
       %{tagging: tagging} ->
         if find_own_tagging(groups, tagging.id, membership_id),
           do: socket,
-          else: hide_controls(socket)
+          else: close_form(socket)
     end
   end
 
@@ -209,7 +225,7 @@ defmodule LexWeb.ItemsLive.Taggings do
         delegate_assign(socket, :form, This.Form.build(topics, params))
 
       {:error, _error} ->
-        socket |> hide_controls() |> Toast.put_toast(:error, "Could not load topics")
+        socket |> close_form() |> Toast.put_toast(:error, "Could not load topics")
     end
   end
 
@@ -223,6 +239,7 @@ defmodule LexWeb.ItemsLive.Taggings do
       "transition",
       "py-2",
       "border-b border-base-content/10",
+      !@data.expanded? && @data.groups == [] && "h-0 !py-0",
       @data.expanded? && "bg-base-300"
     ]}>
       <div
@@ -234,19 +251,17 @@ defmodule LexWeb.ItemsLive.Taggings do
           "py-3"
         ]}
       >
-        <div class="flex justify-end">
-          <div class={[
-            "flex gap-2",
-            "-mt-1",
-            if(@data.expanded?, do: "mb-3", else: "-mb-8")
-          ]}>
-            <.button_add :if={@data.expanded?} />
-            <.button_toggle expanded?={@data.expanded?} />
-          </div>
-        </div>
-
         <%= if @data.expanded? do %>
-          <This.Expanded.render data={@data} scope={@scope} />
+          <%= if @data.form do %>
+            <div class="p-4 mb-4">
+              <This.Form.render form={@data.form} />
+            </div>
+          <% else %>
+            <div class="flex justify-end -mt-1 mb-2">
+              <.button_add />
+            </div>
+          <% end %>
+          <This.Expanded.render :if={@data.groups != []} data={@data} scope={@scope} />
         <% else %>
           <This.Compact.render groups={@data.groups} scope={@scope} />
         <% end %>
@@ -257,13 +272,13 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   attr(:expanded?, :boolean, required: true)
 
-  defp button_toggle(assigns) do
+  def button_toggle(assigns) do
     ~H"""
     <Layouts.action_button
       active?={@expanded?}
       class="ml-auto"
       data-testid="item-taggings-toggle"
-      icon={if @expanded?, do: "hero-x-mark-micro", else: "hero-tag-micro"}
+      icon="hero-tag-micro"
       phx-click={delegate_event("toggle")}
       title={if @expanded?, do: "Collapse topic ratings", else: "Expand topic ratings"}
       aria-expanded={to_string(@expanded?)}

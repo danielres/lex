@@ -19,7 +19,7 @@ defmodule Lex.Items.Schema.Presets do
     ],
     "fields": [
       {"key": "title", "label": "Title", "type": "text", "required": true},
-      { "key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste a video URL (YouTube)" },
+      {"key": "url", "label": "URL", "type": "url", "required": true, "placeholder": "Paste a video URL (YouTube)"},
       {"key": "description", "label": "Description", "type": "multiline_text"},
       {"key": "channel", "label": "Channel", "type": "text"},
       {"key": "duration", "label": "Duration", "type": "text"},
