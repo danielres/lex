@@ -163,6 +163,23 @@ defmodule Lex.ItemsTest do
     assert {:error, _} = Ash.update(cleaned, %{remove_fields: ["url"]}, scope: scope)
   end
 
+  test "conversion validates source-only edits and honors removals" do
+    scope = create_scope()
+    fields = %{"url" => "https://example.org", "channel" => "Old"}
+    attrs = %{title: "Video", preset_key: "video", fields: fields}
+    item = Ash.create!(Items.Item, attrs, scope: scope)
+
+    for patch <- [%{"url" => "invalid"}, %{"unknown" => "extra"}] do
+      assert {:error, _} = Ash.update(item, %{type_key: "contact", fields: patch}, scope: scope)
+    end
+
+    patch = %{"channel" => "New", "url" => "https://example.com"}
+    changes = %{type_key: "contact", fields: patch, remove_fields: ["url"]}
+    converted = Ash.update!(item, changes, scope: scope)
+    assert converted.fields["channel"] == "New"
+    refute Map.has_key?(converted.fields, "url")
+  end
+
   test "conversion checks the destination, permissions and original item version" do
     scope = create_scope()
     member = join_space(scope)

@@ -12,9 +12,11 @@ defmodule Lex.Items.Item.Changes.SetValues do
       preset_key = Ash.Changeset.get_attribute(changeset, :preset_key)
       item_type_id = Ash.Changeset.get_attribute(changeset, :item_type_id)
 
+      opts = [actor: actor, tenant: changeset.tenant]
+
       with {:ok, type_ref} <- type_reference(preset_key, item_type_id),
-           {:ok, %{} = type} <- Items.schema(type_ref, actor: actor, tenant: changeset.tenant) do
-        set_values(changeset, type)
+           {:ok, %{} = type} <- Items.schema(type_ref, opts) do
+        set_values(changeset, type, opts)
       else
         _unavailable ->
           Ash.Changeset.add_error(changeset,
@@ -39,7 +41,7 @@ defmodule Lex.Items.Item.Changes.SetValues do
     end
   end
 
-  defp set_values(changeset, type) do
+  defp set_values(changeset, type, opts) do
     previous = changeset.data.fields || %{}
     removals = Ash.Changeset.get_argument(changeset, :remove_fields) || []
     other_fields = Schema.other_fields(type, previous)
@@ -48,17 +50,30 @@ defmodule Lex.Items.Item.Changes.SetValues do
       title = Ash.Changeset.get_attribute(changeset, :title)
       retained = Map.drop(previous, removals)
 
-      validate_all? =
-        changeset.action_type == :create or type["id"] != Items.Item.type_key(changeset.data)
+      patch = Map.drop(field_patch(changeset), removals)
+
+      converting? =
+        changeset.action_type == :update and type["id"] != Items.Item.type_key(changeset.data)
+
+      validate_all? = changeset.action_type == :create or converting?
+
+      type = if converting?, do: conversion_schema(type, changeset.data, patch, opts), else: type
 
       type
-      |> prepare_values(title, field_patch(changeset), retained, validate_all?)
+      |> prepare_values(title, patch, retained, validate_all?)
       |> apply_values(changeset)
     else
       Ash.Changeset.add_error(changeset,
         field: :remove_fields,
         message: "only other fields can be removed"
       )
+    end
+  end
+
+  defp conversion_schema(destination, item, patch, opts) do
+    case Items.schema(Items.Item.type_key(item), opts) do
+      {:ok, %{} = source} -> Schema.conversion_schema(destination, source, patch)
+      _unavailable -> destination
     end
   end
 

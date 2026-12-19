@@ -68,6 +68,37 @@ defmodule LexWeb.ItemsLiveTest do
     end
   end
 
+  test "conversion saves edits made before switching types", %{conn: conn, current_user: user} do
+    scope = create_scope("Test Space", user)
+
+    attrs = %{
+      preset_key: "video",
+      title: "Video",
+      fields: %{"url" => "https://example.org", "channel" => "Old"}
+    }
+
+    item = Ash.create!(Item, attrs, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
+
+    view |> element("[data-testid='item-edit']") |> render_click()
+
+    view
+    |> form("[data-testid='item-form']", item: %{fields: %{channel: "New"}})
+    |> render_change()
+
+    view |> element("[data-testid='item-change-type']") |> render_click()
+
+    view
+    |> form("[data-testid='item-type-selector']", item: %{type_id: "contact"})
+    |> render_change()
+
+    view |> form("[data-testid='item-form']") |> render_submit()
+
+    saved = Ash.get!(Item, item.id, scope: scope)
+    assert saved.preset_key == "contact"
+    assert saved.fields["channel"] == "New"
+  end
+
   test "an empty topic panel opens the add form directly and collapses on cancel", %{
     conn: conn,
     current_user: user

@@ -265,7 +265,8 @@ defmodule LexWeb.ItemsLive.Form do
   defp submit(socket, params, original) do
     socket = change(socket, params)
     %{type: type, step: step, values: draft} = socket.assigns.form
-    {values, errors} = Items.Schema.validate_item(type, draft)
+    schema = validation_schema(socket.assigns.form, original, socket.assigns.types)
+    {values, errors} = Items.Schema.validate_item(schema, draft)
     steps = Items.Schema.form_steps(type, item_layout(socket.assigns.form))
 
     if step + 1 < length(steps) do
@@ -283,6 +284,21 @@ defmodule LexWeb.ItemsLive.Form do
       if errors == %{},
         do: {:ok, socket, type, values},
         else: {:continue, put_form(socket, errors: errors)}
+    end
+  end
+
+  defp validation_schema(form, original, types) do
+    if converting?(form) do
+      source = ItemsLive.Types.for_item(types, original)
+
+      edits =
+        form.values["fields"]
+        |> Map.drop(form.removals)
+        |> Map.reject(fn {key, value} -> original["fields"][key] == value end)
+
+      Items.Schema.conversion_schema(form.type, source, edits)
+    else
+      form.type
     end
   end
 
