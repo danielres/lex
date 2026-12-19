@@ -131,7 +131,10 @@ defmodule LexWeb.ItemsLive.Index do
     """
   end
 
-  defp preview_value("url", value), do: {"text", value}
+  defp preview_value("url", value) do
+    host = URI.parse(value).host || value
+    {"text", String.replace_prefix(host, "www.", "")}
+  end
 
   defp preview_value("multiline_text", value) do
     first_line = value |> String.split(["\n", "\r"], parts: 2) |> hd()
