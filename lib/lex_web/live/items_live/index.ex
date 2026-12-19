@@ -66,8 +66,16 @@ defmodule LexWeb.ItemsLive.Index do
     <section class={@class}>
       <p :if={@empty?} class="text-sm opacity-70">No items yet.</p>
 
-      <ul id="items" phx-update="stream" class="divide-y divide-base-content/20">
-        <li :for={{dom_id, item} <- @item_stream} id={dom_id}>
+      <ul
+        id="items"
+        phx-update="stream"
+        class={[
+          "grid grid-cols-[1fr_auto]",
+          "gap-x-4",
+          "items-baseline"
+        ]}
+      >
+        <li :for={{dom_id, item} <- @item_stream} id={dom_id} class="contents">
           <.item_row
             scope={@scope}
             item={item}
@@ -83,54 +91,47 @@ defmodule LexWeb.ItemsLive.Index do
   attr :item, :map, required: true
   attr :type, :map, required: true
 
-  defp item_row(%{type: %{"preview" => preview}} = assigns) when is_list(preview) do
-    fields = Items.Schema.presentation_fields(assigns.type, "preview")
-    assigns = assigns |> assign(fields: fields)
-
-    ~H"""
-    <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2 text-sm">
-      <%= for field <- @fields do %>
-        <% value = Items.Schema.item_value(@item, field.key) %>
-        <div :if={value not in [nil, ""]} class="min-w-0 break-words">
-          <span class={if field.label_hidden?, do: "sr-only", else: "text-sm opacity-70"}>
-            {field.label}
-          </span>
-          <%= if field.key == "title" do %>
-            <.view_link path={Path.item(@scope, @item["id"])} class="clickable text-left">{value}</.view_link>
-          <% else %>
-            <% {type, value} = preview_value(field.type, value) %>
-            <div class="opacity-60 text-xs max-w-50 truncate">
-              <Components.FieldValue.render type={type} value={value} />
-            </div>
-          <% end %>
-        </div>
-      <% end %>
-
-      <Components.type_name name={@type["name"]} class="ml-auto" />
-
-      <.view_link
-        :if={!Enum.any?(@fields, &(&1.key == "title"))}
-        aria_label={"View #{@item["title"]}"}
-        class="btn btn-ghost btn-sm"
-        path={Path.item(@scope, @item["id"])}
-      >
-        View
-      </.view_link>
-    </div>
-    """
-  end
-
   defp item_row(assigns) do
+    fields = Items.Schema.presentation_fields(assigns.type, "preview")
+
+    previews =
+      for field <- fields,
+          field.key != "title",
+          value = Items.Schema.item_value(assigns.item, field.key),
+          value != "" do
+        preview_value(field.type, value)
+      end
+
+    assigns = assign(assigns, :previews, previews)
+
     ~H"""
-    <.view_link
-      class="flex w-full items-baseline justify-between gap-4 py-2 text-left text-sm"
-      path={Path.item(@scope, @item["id"])}
+    <.link
+      patch={Path.item(@scope, @item["id"])}
+      class={[
+        "[&>*]:opacity-80",
+        "[&>*]:transition",
+        "hover:[&>*]:opacity-100",
+        "col-span-full grid grid-cols-subgrid",
+        "items-baseline",
+        "py-2 border-b border-base-content/20",
+        "text-sm"
+      ]}
     >
-      <span class="clickable wrap-break-word">{@item["title"]}</span>
-      <Components.type_name name={@type["name"]} class="shrink-0" />
-    </.view_link>
+      <div class="flex flex-wrap min-w-0 items-baseline gap-x-2">
+        <span class="truncate max-w-64">{@item["title"]}</span>
+        <span
+          :for={{type, value} <- @previews}
+          class="shrink-[13] max-w-42 truncate text-xs opacity-60"
+        >
+          <Components.FieldValue.render type={type} value={value} />
+        </span>
+      </div>
+      <Components.type_name name={@type["name"]} class="justify-self-end" />
+    </.link>
     """
   end
+
+  defp preview_value("url", value), do: {"text", value}
 
   defp preview_value("multiline_text", value) do
     first_line = value |> String.split(["\n", "\r"], parts: 2) |> hd()
@@ -138,21 +139,4 @@ defmodule LexWeb.ItemsLive.Index do
   end
 
   defp preview_value(type, value), do: {type, value}
-
-  attr :aria_label, :string, default: nil
-  attr :class, :string, required: true
-  attr :path, :string, required: true
-  slot :inner_block, required: true
-
-  defp view_link(assigns) do
-    ~H"""
-    <.link
-      aria-label={@aria_label}
-      class={@class}
-      patch={@path}
-    >
-      {render_slot(@inner_block)}
-    </.link>
-    """
-  end
 end
