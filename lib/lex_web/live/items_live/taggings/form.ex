@@ -6,30 +6,32 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
-  def build(topics, params) do
+  def build(topics, tagging, params) do
+    params = params || initial_params(tagging)
     selected = Enum.find(topics, &(&1.id == params["topic_id"]))
     topic_id = if selected, do: selected.id, else: ""
     relevancy = params["relevancy"] || "1"
     {options, suggested} = Components.combobox_options(topics)
 
-    %{tagging: nil, topics: topics, options: options, suggested: suggested}
+    %{tagging: tagging, topics: topics, options: options, suggested: suggested}
     |> with_params(%{"topic_id" => topic_id, "relevancy" => relevancy})
   end
 
-  def edit(tagging) do
-    with_params(%{tagging: tagging}, %{"relevancy" => tagging.dimensions["relevancy"]})
+  defp initial_params(nil), do: %{}
+
+  defp initial_params(tagging) do
+    %{"topic_id" => tagging.topic_id, "relevancy" => tagging.dimensions["relevancy"]}
   end
 
   def with_params(form, params), do: Map.put(form, :data, to_form(params, as: :tagging))
 
-  def values(form, params) do
-    topic_id = if form.tagging, do: form.tagging.topic_id, else: params["topic_id"]
-    {topic_id, params["relevancy"]}
-  end
-
   attr :form, :map, required: true
 
   def render(assigns) do
+    form = assigns.form
+    selected = Enum.find(form.topics, &(&1.id == form.data[:topic_id].value))
+    assigns = assign(assigns, selected: selected, needs_topic?: is_nil(selected))
+
     ~H"""
     <.form
       for={@form.data}
@@ -39,10 +41,9 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
       phx-change={Taggings.event("change")}
       phx-submit={Taggings.event("save")}
     >
-      <div :if={is_nil(@form.tagging)} class="max-w-64">
-        <% selected = Enum.find(@form.topics, &(&1.id == @form.data[:topic_id].value)) %>
+      <div class="max-w-64">
         <Combobox.field
-          display_value={selected && selected.name}
+          display_value={@selected && @selected.name}
           empty_message="No matching topic"
           field={@form.data[:topic_id]}
           id="item-tagging-topic"
@@ -79,7 +80,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         <button
           type="submit"
           class="btn btn-sm btn-info"
-          disabled={is_nil(@form.tagging) and @form.data[:topic_id].value in [nil, ""]}
+          disabled={@needs_topic?}
         >
           Save
         </button>

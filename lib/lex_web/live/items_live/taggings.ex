@@ -83,7 +83,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp expand(socket) do
     socket = delegate_assign(socket, :expanded?, true)
-    if socket.assigns.taggings.groups == [], do: load_topic_picker(socket, %{}), else: socket
+    if socket.assigns.taggings.groups == [], do: load_topic_picker(socket), else: socket
   end
 
   defp close_form(socket) do
@@ -108,7 +108,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket, %{})
+  defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket)
 
   defp handle_expanded_event(socket, "edit", %{"id" => id}) do
     groups = socket.assigns.taggings.groups
@@ -116,7 +116,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     case find_own_tagging(groups, id, membership_id) do
       nil -> socket
-      tagging -> delegate_assign(socket, :form, This.Form.edit(tagging))
+      tagging -> load_topic_picker(socket, tagging)
     end
   end
 
@@ -134,9 +134,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     scope = socket.assigns.scope
 
     if form do
-      {topic_id, relevancy} = This.Form.values(form, params)
-
-      case Tagging.Item.set(item, topic_id, relevancy, scope) do
+      case Tagging.Item.set(form.tagging || item, params["topic_id"], params["relevancy"], scope) do
         {:ok, _tagging} ->
           socket
           |> hide_controls()
@@ -207,22 +205,23 @@ defmodule LexWeb.ItemsLive.Taggings do
         socket
 
       %{tagging: nil} ->
-        load_topic_picker(socket, form.data.params)
+        load_topic_picker(socket, nil, form.data.params)
 
       %{tagging: tagging} ->
-        if find_own_tagging(groups, tagging.id, membership_id),
-          do: socket,
-          else: close_form(socket)
+        case find_own_tagging(groups, tagging.id, membership_id) do
+          nil -> close_form(socket)
+          current -> load_topic_picker(socket, current, form.data.params)
+        end
     end
   end
 
-  defp load_topic_picker(socket, params) do
+  defp load_topic_picker(socket, tagging \\ nil, params \\ nil) do
     groups = socket.assigns.taggings.groups
     scope = socket.assigns.scope
 
-    case Tagging.Item.available_topics(groups, scope) do
+    case Tagging.Item.available_topics(groups, scope, tagging) do
       {:ok, topics} ->
-        delegate_assign(socket, :form, This.Form.build(topics, params))
+        delegate_assign(socket, :form, This.Form.build(topics, tagging, params))
 
       {:error, _error} ->
         socket |> close_form() |> Toast.put_toast(:error, "Could not load topics")

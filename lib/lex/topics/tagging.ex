@@ -109,6 +109,24 @@ defmodule Lex.Topics.Tagging do
       validate {Validations.RelationshipInSpace, relationship: :topic}
     end
 
+    update :update_item do
+      accept [:topic_id]
+      require_atomic? false
+
+      argument :relevancy, :integer do
+        allow_nil? false
+        constraints min: 1, max: 10
+      end
+
+      validate attribute_equals(:taggable_type, "item")
+      validate {Validations.RelationshipInSpace, relationship: :topic}
+
+      change fn changeset, _context ->
+        relevancy = Ash.Changeset.get_argument(changeset, :relevancy)
+        Ash.Changeset.force_change_attribute(changeset, :dimensions, %{"relevancy" => relevancy})
+      end
+    end
+
     update :update do
       accept [:dimensions, :text]
       require_atomic? false
@@ -134,7 +152,7 @@ defmodule Lex.Topics.Tagging do
       authorize_if relates_to_actor_via([:tagged_by_membership, :user])
     end
 
-    policy action(:update) do
+    policy action_type(:update) do
       forbid_unless Membership.Checks.ActiveMember
       authorize_if relates_to_actor_via([:tagged_by_membership, :user])
     end
@@ -152,12 +170,16 @@ defmodule Lex.Topics.Tagging do
     prefix "topics"
 
     publish :tag_item, ["taggings", :taggable_type, :taggable_id]
+    publish :update_item, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", "topic", :topic_id]
     publish :destroy, ["taggings", :taggable_type, :taggable_id]
     publish :destroy, ["taggings", "topic", :topic_id]
     publish :update, ["taggings", :taggable_type, :taggable_id]
     publish :update, ["taggings", "topic", :topic_id]
+
+    publish :update_item, ["taggings", "space", :space_id],
+      transform: &__MODULE__.topic_counts_changed/1
 
     publish :tag_item, ["taggings", "space", :space_id],
       transform: &__MODULE__.topic_counts_changed/1

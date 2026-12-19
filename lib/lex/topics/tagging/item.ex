@@ -30,9 +30,10 @@ defmodule Lex.Topics.Tagging.Item do
     end
   end
 
-  def available_topics(groups, scope) do
+  def available_topics(groups, scope, editing \\ nil) do
     tagged_topic_ids =
       for group <- groups,
+          is_nil(editing) or group.topic.id != editing.topic_id,
           Enum.any?(group.taggings, &(&1.tagged_by_membership_id == scope.membership.id)),
           into: MapSet.new(),
           do: group.topic.id
@@ -45,6 +46,11 @@ defmodule Lex.Topics.Tagging.Item do
   def set(%Items.Item{id: id}, topic_id, relevancy, scope) do
     attrs = %{tagged_item_id: id, topic_id: topic_id, relevancy: relevancy}
     Ash.create(Tagging, attrs, action: :tag_item, scope: scope)
+  end
+
+  def set(%Tagging{} = tagging, topic_id, relevancy, scope) do
+    attrs = %{topic_id: topic_id, relevancy: relevancy}
+    Ash.update(tagging, attrs, action: :update_item, scope: scope)
   end
 
   def remove(%Items.Item{} = item, %Tagging{tagged_item_id: id} = tagging, scope)
