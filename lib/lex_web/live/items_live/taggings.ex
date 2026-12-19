@@ -237,10 +237,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     ~H"""
     <div class={[
       "transition",
-      "py-2",
       "border-b border-base-content/10",
-      !@data.expanded? && @data.groups == [] && "h-0 !py-0",
-      @data.expanded? && "bg-base-300/50"
+      !@data.expanded? && @data.groups == [] && "h-0",
+      @data.expanded? && "bg-base-300/50 pb-4 pt-2"
     ]}>
       <div
         phx-hook="AutoAnimate"
