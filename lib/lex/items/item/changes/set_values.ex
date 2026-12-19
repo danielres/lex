@@ -6,18 +6,17 @@ defmodule Lex.Items.Item.Changes.SetValues do
 
   @impl true
   def change(changeset, _options, %{actor: actor}) do
-    Ash.Changeset.before_action(changeset, fn changeset ->
+    changeset
+    |> select_type()
+    |> Ash.Changeset.before_action(fn changeset ->
       preset_key = Ash.Changeset.get_attribute(changeset, :preset_key)
       item_type_id = Ash.Changeset.get_attribute(changeset, :item_type_id)
 
-      with {:ok, type_ref} <- type_reference(preset_key, item_type_id),
-           {:ok, %{} = type} <- Items.schema(type_ref, actor: actor, tenant: changeset.tenant) do
-        title = Ash.Changeset.get_attribute(changeset, :title)
-        previous_fields = if changeset.action_type == :update, do: changeset.data.fields
+      opts = [actor: actor, tenant: changeset.tenant]
 
-        type
-        |> prepare_values(title, field_patch(changeset), previous_fields)
-        |> apply_values(changeset)
+      with {:ok, type_ref} <- type_reference(preset_key, item_type_id),
+           {:ok, %{} = type} <- Items.schema(type_ref, opts) do
+        set_values(changeset, type, opts)
       else
         _unavailable ->
           Ash.Changeset.add_error(changeset,
@@ -26,6 +25,56 @@ defmodule Lex.Items.Item.Changes.SetValues do
           )
       end
     end)
+  end
+
+  defp select_type(changeset) do
+    case Ash.Changeset.get_argument(changeset, :type_key) do
+      nil ->
+        changeset
+
+      key ->
+        preset? = not is_nil(Schema.Presets.fetch(key))
+
+        changeset
+        |> Ash.Changeset.change_attribute(:preset_key, if(preset?, do: key))
+        |> Ash.Changeset.change_attribute(:item_type_id, unless(preset?, do: key))
+    end
+  end
+
+  defp set_values(changeset, type, opts) do
+    previous = changeset.data.fields || %{}
+    removals = Ash.Changeset.get_argument(changeset, :remove_fields) || []
+    other_fields = Schema.other_fields(type, previous)
+
+    if Enum.all?(removals, &Map.has_key?(other_fields, &1)) do
+      title = Ash.Changeset.get_attribute(changeset, :title)
+      retained = Map.drop(previous, removals)
+
+      patch = Map.drop(field_patch(changeset), removals)
+
+      converting? =
+        changeset.action_type == :update and type["id"] != Items.Item.type_key(changeset.data)
+
+      validate_all? = changeset.action_type == :create or converting?
+
+      type = if converting?, do: conversion_schema(type, changeset.data, patch, opts), else: type
+
+      type
+      |> prepare_values(title, patch, retained, validate_all?)
+      |> apply_values(changeset)
+    else
+      Ash.Changeset.add_error(changeset,
+        field: :remove_fields,
+        message: "only other fields can be removed"
+      )
+    end
+  end
+
+  defp conversion_schema(destination, item, patch, opts) do
+    case Items.schema(Items.Item.type_key(item), opts) do
+      {:ok, %{} = source} -> Schema.conversion_schema(destination, source, patch)
+      _unavailable -> destination
+    end
   end
 
   defp type_reference(preset_key, nil) when not is_nil(preset_key),
@@ -43,9 +92,8 @@ defmodule Lex.Items.Item.Changes.SetValues do
     end
   end
 
-  defp prepare_values(type, title, patch, previous_fields) do
+  defp prepare_values(type, title, patch, retained_fields, validate_all?) do
     source = Schema.data_fetcher_source(type)
-    retained_fields = previous_fields || %{}
     fields = Map.merge(retained_fields, patch)
     provider = provider(fields[source])
 
@@ -55,7 +103,7 @@ defmodule Lex.Items.Item.Changes.SetValues do
         "fields" => fields
       })
 
-    keys = if is_nil(previous_fields), do: Map.keys(values["fields"]), else: Map.keys(patch)
+    keys = if validate_all?, do: Map.keys(values["fields"]), else: Map.keys(patch)
 
     errors =
       errors |> Map.take(["title" | keys]) |> Map.merge(patch_errors(patch, values["fields"]))

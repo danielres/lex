@@ -34,6 +34,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
     <.form
       for={@form.data}
       id="item-tagging-form"
+      data-testid="item-tagging-form"
       class="space-y-2"
       phx-change={Taggings.event("change")}
       phx-submit={Taggings.event("save")}
@@ -69,6 +70,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         <button
           type="button"
           class="btn btn-sm btn-ghost ml-auto"
+          data-testid="item-tagging-cancel"
           phx-click={Taggings.event("cancel")}
         >Cancel</button>
 

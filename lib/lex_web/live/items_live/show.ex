@@ -15,7 +15,7 @@ defmodule LexWeb.ItemsLive.Show do
       do:
         {:noreply,
          socket
-         |> ItemsLive.Taggings.hide_controls()
+         |> ItemsLive.Taggings.collapse()
          |> assign(:mode, :edit_item)
          |> ItemsLive.Form.open(type, item)},
       else: {:noreply, socket}
@@ -52,6 +52,9 @@ defmodule LexWeb.ItemsLive.Show do
               </dl>
           <% end %>
         <% end %>
+        <Components.OtherFields.render fields={Schema.other_fields(@type, @item["fields"])}>
+          <:title><span class="small-caps">Other</span></:title>
+        </Components.OtherFields.render>
       </div>
     </section>
     """

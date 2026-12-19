@@ -129,6 +129,73 @@ defmodule Lex.ItemsTest do
              Ash.create(Items.Item, %{attrs | title: ""}, scope: scope)
   end
 
+  test "conversion preserves the item and undeclared values across preset and custom types" do
+    scope = create_scope()
+    schema = Presets.fetch("contact") |> Items.Schema.payload()
+    first = Ash.create!(Items.Type, %{schema: Map.put(schema, "name", "Person")}, scope: scope)
+    second = Ash.create!(Items.Type, %{schema: Map.put(schema, "name", "Doctor")}, scope: scope)
+    fields = %{"url" => "https://youtu.be/eQxrcCr6UAc", "channel" => "Channel"}
+
+    video =
+      Ash.create!(Items.Item, %{preset_key: "video", title: "Test", fields: fields}, scope: scope)
+
+    contact = Ash.update!(video, %{type_key: first.id}, scope: scope)
+    assert contact.item_type_id == first.id
+    assert is_nil(contact.preset_key)
+    assert is_nil(contact.provider)
+    assert contact.fields["channel"] == "Channel"
+
+    doctor =
+      Ash.update!(contact, %{type_key: second.id, fields: %{"phone" => "123"}}, scope: scope)
+
+    assert doctor.item_type_id == second.id
+    restored = Ash.update!(doctor, %{type_key: "video"}, scope: scope)
+    assert restored.id == video.id
+    assert restored.author_id == video.author_id
+    assert restored.preset_key == "video"
+    assert is_nil(restored.item_type_id)
+    assert restored.provider == "youtube"
+    assert restored.fields["channel"] == "Channel"
+    assert restored.fields["phone"] == "123"
+
+    cleaned = Ash.update!(restored, %{remove_fields: ["phone"]}, scope: scope)
+    refute Map.has_key?(cleaned.fields, "phone")
+    assert {:error, _} = Ash.update(cleaned, %{remove_fields: ["url"]}, scope: scope)
+  end
+
+  test "conversion validates source-only edits and honors removals" do
+    scope = create_scope()
+    fields = %{"url" => "https://example.org", "channel" => "Old"}
+    attrs = %{title: "Video", preset_key: "video", fields: fields}
+    item = Ash.create!(Items.Item, attrs, scope: scope)
+
+    for patch <- [%{"url" => "invalid"}, %{"unknown" => "extra"}] do
+      assert {:error, _} = Ash.update(item, %{type_key: "contact", fields: patch}, scope: scope)
+    end
+
+    patch = %{"channel" => "New", "url" => "https://example.com"}
+    changes = %{type_key: "contact", fields: patch, remove_fields: ["url"]}
+    converted = Ash.update!(item, changes, scope: scope)
+    assert converted.fields["channel"] == "New"
+    refute Map.has_key?(converted.fields, "url")
+  end
+
+  test "conversion checks the destination, permissions and original item version" do
+    scope = create_scope()
+    member = join_space(scope)
+    other = create_scope("Other Space", scope.user)
+    schema = Presets.fetch("contact") |> Items.Schema.payload()
+    foreign = Ash.create!(Items.Type, %{schema: schema}, scope: other)
+    item = Ash.create!(Items.Item, %{preset_key: "contact", title: "Test"}, scope: scope)
+    assert {:error, _} = Ash.update(item, %{type_key: foreign.id}, scope: scope)
+    assert {:error, _} = Ash.update(item, %{type_key: "video"}, scope: scope)
+
+    attrs = %{type_key: "video", fields: %{"url" => "https://youtu.be/eQxrcCr6UAc"}}
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.update(item, attrs, scope: member)
+    assert {:ok, _} = Ash.update(item, attrs, scope: scope)
+    assert {:error, %Ash.Error.Invalid{}} = Ash.update(item, attrs, scope: scope)
+  end
+
   test "changing a media URL preserves ordinary item fields" do
     scope = create_scope()
 
