@@ -65,7 +65,7 @@
   --color-success-content: oklch(98% 0.014 180.72);
   --color-warning: oklch(var(--l) var(--c) 58.318);
   --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(var(--l) var(--c) 17.585);
+  --color-error: oklch(calc(var(--l)+10) var(--c) 17.585);
   --color-error-content: oklch(96% 0.015 12.422);
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
