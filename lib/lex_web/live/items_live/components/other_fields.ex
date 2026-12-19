@@ -11,7 +11,7 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
     fields =
       assigns.fields |> Enum.reject(fn {_key, value} -> value in [nil, ""] end) |> Enum.sort()
 
-    assigns = assign(assigns, :entries, fields)
+    assigns = assigns |> assign(entries: fields)
 
     ~H"""
     <section :if={@entries != []}>

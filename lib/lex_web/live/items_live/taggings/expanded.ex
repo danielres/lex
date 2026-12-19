@@ -12,7 +12,6 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   def render(assigns) do
     ~H"""
     <section id="item-taggings-expanded" data-testid="item-taggings">
-
       <Components.cards>
         <Components.card :for={group <- @data.groups} id={"item-topic-#{group.topic.id}"}>
           <:title>
@@ -25,9 +24,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
               scope={@scope}
               author={@data.authors[tagging.tagged_by_membership_id]}
             >
-              <:action_buttons :if={
-                 tagging.tagged_by_membership_id == @scope.membership.id
-              }>
+              <:action_buttons :if={tagging.tagged_by_membership_id == @scope.membership.id}>
                 <Layouts.action_button
                   icon="hero-pencil-mini"
                   phx-click={Taggings.event("edit")}
