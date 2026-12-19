@@ -68,7 +68,13 @@ defmodule LexWeb.Layouts do
         <div class={[
           "min-h-0 flex-1 overflow-y-auto overscroll-y-contain"
         ]}>
-          {render_slot(@page_extras)}
+          <div
+            id="layout_app_page_extras"
+            phx-hook="AutoAnimate"
+            class="relative"
+          >
+            {render_slot(@page_extras)}
+          </div>
           <div class={[
             "container",
             "py-4"
