@@ -159,11 +159,13 @@ defmodule Lex.Topics.Tagging do
     publish :update, ["taggings", :taggable_type, :taggable_id]
     publish :update, ["taggings", "topic", :topic_id]
 
+    publish :tag_item, ["taggings", "space", :space_id],
+      transform: &__MODULE__.topic_counts_changed/1
+
     publish :create, ["taggings", "space", :space_id],
       transform: &__MODULE__.topic_counts_changed/1
 
     publish :destroy, ["taggings", "space", :space_id],
-      filter: &match?(%{data: %{taggable_type: "membership"}}, &1),
       transform: &__MODULE__.topic_counts_changed/1
   end
 

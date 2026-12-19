@@ -218,6 +218,25 @@ defmodule LexWeb.PageLiveTest do
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
   end
 
+  test "the topic overview shows live item counts", %{conn: conn, scope: scope} do
+    topic = Ash.create!(Topic, %{name: "Hobbies"}, scope: scope)
+    item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, overview, _html} = live(conn, ~p"/test-space/topics")
+    {:ok, detail, _html} = live(conn, ~p"/test-space/topics/hobbies")
+    counter = "[data-testid='topic-items-count']"
+
+    assert has_element?(overview, counter, "0")
+    refute has_element?(detail, counter)
+    assert {:ok, rating} = Tagging.Item.set(item, topic.id, 5, scope)
+    assert has_element?(overview, counter, "1")
+    assert {:ok, _} = Tagging.Item.remove(item, rating, scope)
+    assert has_element?(overview, counter, "0")
+    assert {:ok, _} = Tagging.Item.set(item, topic.id, 5, scope)
+    assert has_element?(overview, counter, "1")
+    assert :ok = Ash.destroy(item, scope: scope)
+    assert has_element?(overview, counter, "0")
+  end
+
   test "only the topic overview graph shows the live tagged member count", %{
     conn: conn,
     scope: scope

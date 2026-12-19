@@ -5,6 +5,7 @@ defmodule LexWeb.TopicsLive.Graph do
   require Logger
 
   alias Lex.Accounts.Membership
+  alias Lex.Items
   alias Lex.Scope
   alias Lex.Topics.Graph
   alias Lex.Topics.Tagging
@@ -60,6 +61,7 @@ defmodule LexWeb.TopicsLive.Graph do
         %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
       )
       when resource in [Graph, Topic] and action in [:create, :update, :rename, :destroy]
+      when resource == Items.Item and action == :destroy
       when resource == Membership and action in [:accept, :disable] do
     {:noreply, reload_data(socket)}
   end
@@ -234,7 +236,11 @@ defmodule LexWeb.TopicsLive.Graph do
           </span>
 
           <% show_stats? = @mode == :view && !@attaching? %>
-          <.stats :if={show_stats?} member_count={@node.topic.tagged_member_count} />
+          <.stats
+            :if={show_stats?}
+            item_count={@node.topic.tagged_item_count}
+            member_count={@node.topic.tagged_member_count}
+          />
         </.link>
 
         <% show_buttons? = @mode == :edit && !@attaching? %>
@@ -310,6 +316,7 @@ defmodule LexWeb.TopicsLive.Graph do
     """
   end
 
+  attr :item_count, :integer, required: true
   attr :member_count, :integer, required: true
 
   defp stats(assigns) do
@@ -323,13 +330,23 @@ defmodule LexWeb.TopicsLive.Graph do
       "[&_sup]:inline-block",
       "[&_sup]:min-w-6",
       "[&_sup]:text-[10px]",
-      "[&_sup]:-ml-1",
+      "[&_sup]:-ml-0.5",
       "[&_sup]:font-bold",
       "[&_.icon]:size-4",
       "[&_.icon]:transition",
-      "[&_.icon]:opacity-30",
-      "[&_.icon]:group-hover:opacity-50"
+      "[&_.icon]:opacity-40",
+      "[&_.icon]:group-hover:opacity-60"
     ]}>
+      <span>
+        <.icon name="hero-paper-clip-micro" />
+        <sup
+          data-testid="topic-items-count"
+          class={[
+            @item_count == 0 && "opacity-50"
+          ]}
+        >{@item_count}</sup>
+        <span class="sr-only">tagged items</span>
+      </span>
       <span>
         <.icon name="hero-user-mini" />
         <sup
@@ -378,6 +395,8 @@ defmodule LexWeb.TopicsLive.Graph do
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
       Tagging.subscribe_topic_counts(socket.assigns.scope)
+      # Deleting an item cascades to its taggings without individual notifications.
+      Items.subscribe(socket.assigns.scope.space.id)
       Membership.subscribe_profiles(socket.assigns.scope)
     end
 

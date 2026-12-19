@@ -27,6 +27,32 @@ defmodule Lex.Topics.Tagging.ItemTest do
     assert Ash.load!(topic, :tagged_member_count, scope: owner).tagged_member_count == 0
   end
 
+  test "topic counts distinguish items from members and count each item once" do
+    owner = create_scope()
+    member = join_space(owner)
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: owner)
+    first = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: owner)
+    second = Ash.create!(Item, %{preset_key: "contact", title: "Bob"}, scope: owner)
+
+    counts = fn ->
+      [topic] = Topic.list_for_graph!(member)
+      {topic.tagged_item_count, topic.tagged_member_count}
+    end
+
+    assert counts.() == {0, 0}
+    assert {:ok, rating} = Tagging.Item.set(first, topic.id, 4, owner)
+    assert {:ok, other} = Tagging.Item.set(first, topic.id, 7, member)
+    assert counts.() == {1, 0}
+    assert {:ok, _} = Tagging.Item.set(second, topic.id, 5, owner)
+    assert counts.() == {2, 0}
+    assert {:ok, _} = Tagging.Item.remove(first, rating, owner)
+    assert counts.() == {2, 0}
+    assert {:ok, _} = Tagging.Item.remove(first, other, member)
+    assert counts.() == {1, 0}
+    assert :ok = Ash.destroy(second, scope: owner)
+    assert counts.() == {0, 0}
+  end
+
   test "taggings require a valid rating and same-space targets, and cascade with the item" do
     owner = create_scope()
     other = create_scope("Other Space", owner.user)
