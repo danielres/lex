@@ -44,9 +44,9 @@
   color-scheme: "dark";
   --bc: 0.015;
   --bh: 240;
-  --color-base-100: oklch(31% var(--bc) var(--bh));
-  --color-base-200: oklch(22% var(--bc) var(--bh));
-  --color-base-300: oklch(16% var(--bc) var(--bh));
+  --color-base-100: oklch(35% var(--bc) var(--bh));
+  --color-base-200: oklch(22.5% var(--bc) var(--bh));
+  --color-base-300: oklch(10% var(--bc) var(--bh));
   --color-base-content: oklch(97.807% 0.029 256.847);
 
   --l: 50%;
