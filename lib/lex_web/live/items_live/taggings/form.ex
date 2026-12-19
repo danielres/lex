@@ -46,7 +46,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
           empty_message="No matching topic"
           field={@form.data[:topic_id]}
           id="item-tagging-topic"
-          label="Topic"
+          label="Select topic"
           options_json={@form.options}
           placeholder="Search topics"
           suggested_values_json={@form.suggested}
@@ -55,11 +55,11 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
 
       <Components.rating_input dimension={relevancy()} field={@form.data[:relevancy]} minimum={1} />
 
-      <div class="flex gap-2">
+      <div class="flex gap-4">
         <button
           :if={@form.tagging}
           type="button"
-          class="btn btn-sm btn-ghost hover:btn-error"
+          class="btn btn-sm btn-ghost hover:btn-error clickable"
           phx-click={Taggings.event("remove")}
           data-testid="item-tagging-remove"
           data-confirm="Remove your rating?"
@@ -69,7 +69,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
 
         <button
           type="button"
-          class="btn btn-sm btn-ghost ml-auto"
+          class="btn btn-sm btn-ghost clickable ml-auto"
           data-testid="item-tagging-cancel"
           phx-click={Taggings.event("cancel")}
         >

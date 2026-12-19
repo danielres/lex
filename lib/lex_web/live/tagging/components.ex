@@ -162,12 +162,9 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def rating_input(assigns) do
     ~H"""
-    <div>
-      <label
-        for={@field.id}
-        class="flex items-center justify-between gap-4 text-sm"
-      >
-        <span>{@dimension.label}</span>
+    <div class="clickable">
+      <label for={@field.id} class="label">
+        {@dimension.label}
       </label>
 
       <input
