@@ -12,7 +12,13 @@ defmodule LexWeb.SpaceLive.Stats do
     space =
       scope.space
       |> Ash.load!(
-        [:active_memberships_count, :pages_count, :topics_count, owner_membership: :hue],
+        [
+          :active_memberships_count,
+          :pages_count,
+          :topics_count,
+          :items_count,
+          owner_membership: :hue
+        ],
         scope: scope
       )
 
@@ -33,6 +39,11 @@ defmodule LexWeb.SpaceLive.Stats do
     <.cell to={Path.topics(@scope)}>
       <:title>Topics</:title>
       <:count>{@stats.space.topics_count}</:count>
+    </.cell>
+
+    <.cell to={Path.items(@scope)}>
+      <:title>Items</:title>
+      <:count>{@stats.space.items_count}</:count>
     </.cell>
 
     <.cell to={Path.members(@scope)}>

@@ -3,6 +3,7 @@ defmodule Lex.Accounts.Space do
   alias Lex.Accounts.Space.Changes.CreateOwnerMembership
   alias Lex.Accounts.Space.Changes.SetSlug
   alias Lex.Accounts.User
+  alias Lex.Items.Item
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
 
@@ -86,6 +87,10 @@ defmodule Lex.Accounts.Space do
       destination_attribute :space_id
     end
 
+    has_many :items, Item do
+      destination_attribute :space_id
+    end
+
     many_to_many :members, Lex.Accounts.User do
       through Lex.Accounts.Membership
       source_attribute_on_join_resource :space_id
@@ -103,6 +108,7 @@ defmodule Lex.Accounts.Space do
     end
 
     count :topics_count, :topics
+    count :items_count, :items
   end
 
   identities do
