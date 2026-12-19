@@ -25,8 +25,8 @@ defmodule LexWeb.Live.Tagging.Components do
     ~H"""
     <div id={@id} class="p-4 bg-card">
       <div class="flex items-start gap-3 ">
-        <span class="small-caps font-bold leading-none">{render_slot(@title)}</span>
-        <div class="ml-auto -mt-1 -mr-1">{render_slot(@action_buttons)}</div>
+        <span class="small-caps font-bold leading-none grow">{render_slot(@title)}</span>
+        <div class="-mt-1 -mr-1">{render_slot(@action_buttons)}</div>
       </div>
       {render_slot(@inner_block)}
     </div>

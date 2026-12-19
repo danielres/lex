@@ -2,21 +2,40 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
+  alias Lex.Topics.Tagging
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
-  alias LexWeb.Router.Path
 
   attr :groups, :list, required: true
   attr :authors, :map, required: true
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
+    assigns = assign(assigns, :can_rate?, Ash.can?({Tagging, :tag_item}, assigns.scope))
+
     ~H"""
     <section id="item-taggings-expanded" data-testid="item-taggings">
       <Components.cards>
         <Components.card :for={group <- @groups} id={"item-topic-#{group.topic.id}"}>
           <:title>
-            <.link class="clickable" navigate={Path.to(@scope, group.topic)}>{group.topic.name}</.link>
+            <%= if @can_rate? do %>
+              <button
+                type="button"
+                class={[
+                  "clickable group",
+                  "w-full",
+                  "flex gap-2 items-center justify-between"
+                ]}
+                phx-click={Taggings.event("rate")}
+                phx-value-topic_id={group.topic.id}
+                data-testid="item-tagging-rate"
+              >
+                <span>{group.topic.name}</span>
+                <.icon name="hero-pencil-micro" />
+              </button>
+            <% else %>
+              {group.topic.name}
+            <% end %>
           </:title>
 
           <Components.member_rows>
@@ -25,16 +44,6 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
               scope={@scope}
               author={@authors[tagging.tagged_by_membership_id]}
             >
-              <:action_buttons :if={tagging.tagged_by_membership_id == @scope.membership.id}>
-                <Layouts.action_button
-                  icon="hero-pencil-mini"
-                  phx-click={Taggings.event("edit")}
-                  phx-value-id={tagging.id}
-                  data-testid="item-tagging-edit"
-                  title="Edit relevancy"
-                />
-              </:action_buttons>
-
               <Components.dimension
                 class="w-24 h-2 mt-1"
                 dimension={relevancy()}

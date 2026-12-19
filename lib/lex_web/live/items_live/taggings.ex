@@ -110,13 +110,17 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket)
 
-  defp handle_expanded_event(socket, "edit", %{"id" => id}) do
+  defp handle_expanded_event(socket, "rate", %{"topic_id" => topic_id}) do
     groups = socket.assigns.taggings.groups
     membership_id = socket.assigns.scope.membership.id
 
-    case find_own_tagging(groups, id, membership_id) do
-      nil -> socket
-      tagging -> load_topic_picker(socket, tagging)
+    if group = Enum.find(groups, &(&1.topic.id == topic_id)) do
+      case Enum.find(group.taggings, &(&1.tagged_by_membership_id == membership_id)) do
+        nil -> load_topic_picker(socket, nil, %{"topic_id" => topic_id})
+        tagging -> load_topic_picker(socket, tagging)
+      end
+    else
+      socket
     end
   end
 

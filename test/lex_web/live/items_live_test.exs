@@ -119,6 +119,28 @@ defmodule LexWeb.ItemsLiveTest do
     refute has_element?(view, "[data-testid='item-tagging-form']")
   end
 
+  test "selecting another member's rated topic starts my own rating", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    topic = Ash.create!(Lex.Topics.Topic, %{name: "Cycling"}, scope: scope)
+    member = create_user("Member")
+    {:ok, invitation} = Lex.Accounts.Membership.invite(scope, member.id)
+    other = %{scope | user: member, membership: invitation}
+    {:ok, membership} = Lex.Accounts.Membership.accept(other, invitation, member.display_name)
+    assert {:ok, _} = Tagging.Item.set(item, topic.id, 8, %{other | membership: membership})
+
+    {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
+    view |> element("[data-testid='item-taggings-toggle']") |> render_click()
+    view |> element("[data-testid='item-tagging-rate']") |> render_click()
+    refute has_element?(view, "[data-testid='item-tagging-remove']")
+    view |> form("[data-testid='item-tagging-form']") |> render_submit()
+
+    assert {:ok, %{groups: [%{average_relevancy: 4.5}]}} = Tagging.Item.list(item, scope)
+  end
+
   test "removing a tagging is revealed only when editing it", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
@@ -132,7 +154,7 @@ defmodule LexWeb.ItemsLiveTest do
     assert has_element?(view, "[data-testid='item-taggings']")
     refute has_element?(view, "[data-testid='item-tagging-remove']")
 
-    view |> element("[data-testid='item-tagging-edit']") |> render_click()
+    view |> element("[data-testid='item-tagging-rate']") |> render_click()
     assert has_element?(view, "[data-testid='item-tagging-remove']")
   end
 end
