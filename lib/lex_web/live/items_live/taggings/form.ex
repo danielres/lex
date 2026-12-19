@@ -54,7 +54,19 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         />
       </div>
 
-      <Components.rating_input dimension={relevancy()} field={@form.data[:relevancy]} minimum={1} />
+      <div
+        inert={@needs_topic?}
+        class={[
+          "transition",
+          @needs_topic? && "saturate-0 opacity-50"
+        ]}
+      >
+        <Components.rating_input
+          dimension={relevancy()}
+          field={@form.data[:relevancy]}
+          minimum={1}
+        />
+      </div>
 
       <div class="flex gap-4">
         <button

@@ -146,7 +146,7 @@ defmodule LexWeb.Live.Tagging.Components do
         style={"background-color: #{@dimension.color}"}
       />
       <div
-        class="rounded-sm h-full"
+        class="rounded-sm h-full transition-[width] duration-1000 "
         style={"background-color: #{@dimension.color}; width: #{100/@dimension.max*@level}%"}
       />
       <div :if={@show_value?} class="tooltip-content">
@@ -162,7 +162,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def rating_input(assigns) do
     ~H"""
-    <div class="clickable">
+    <div>
       <label for={@field.id} class="label">
         {@dimension.label}
       </label>

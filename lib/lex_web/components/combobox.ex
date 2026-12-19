@@ -104,7 +104,7 @@ defmodule LexWeb.Components.Combobox do
         id={"#{@picker_id}-panel"}
         class={[
           "dropdown z-20 mt-1 min-w-64 max-w-[min(32rem,calc(100vw-2rem))] rounded-field",
-          "bg-base-100 border border-base-content/20 p-2 shadow-lg"
+          "bg-base-300 border border-base-content/20 p-2 shadow-lg"
         ]}
         data-role="panel"
         popover
