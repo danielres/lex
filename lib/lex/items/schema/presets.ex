@@ -56,7 +56,6 @@ defmodule Lex.Items.Schema.Presets do
     ],
     "view": [
       {"embed": {"source": "data_fetcher", "from": "url"}},
-      {"field": "url", "label": false},
       {"field": "duration"},
       {"field": "channel"},
       {"field": "description"}
