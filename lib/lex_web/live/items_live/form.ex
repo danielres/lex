@@ -49,13 +49,18 @@ defmodule LexWeb.ItemsLive.Form do
     {:noreply, delegate_assign(socket, draft)}
   end
 
+  def handle_event("save", _params, %{assigns: %{form: %{lookup: %{}}}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
+    socket = change(socket, form_params(params))
     original = ItemsLive.to_entry(socket.assigns.item)
+    draft = socket.assigns.form
 
-    case submit(socket, form_params(params), original) do
-      {:continue, socket} -> {:noreply, socket}
-      {:ok, socket, type, values} -> {:noreply, save(socket, type, values)}
+    case This.Draft.submit(draft, original, socket.assigns.types) do
+      {:continue, draft} -> {:noreply, delegate_assign(socket, draft)}
+      {:ok, values} -> {:noreply, save(socket, values)}
     end
   end
 
@@ -134,19 +139,19 @@ defmodule LexWeb.ItemsLive.Form do
     end
   end
 
-  defp save(socket, type, values) do
+  defp save(socket, values) do
     scope = socket.assigns.scope
     item = socket.assigns.item
-    attrs = Map.take(values, ["title", "fields"])
+    draft = socket.assigns.form
 
     result =
       case item do
         %Items.Item{} ->
-          attrs = update_attributes(socket.assigns.form, item, attrs)
+          attrs = update_attributes(draft, item, values)
           Ash.update(item, attrs, scope: scope)
 
         nil ->
-          Items.create(type["id"], attrs, scope)
+          Items.create(draft.type["id"], values, scope)
       end
 
     case result do
@@ -187,24 +192,6 @@ defmodule LexWeb.ItemsLive.Form do
       %{field: field, url: url} ->
         current_url = String.trim(draft.values["fields"][field] || "")
         if current_url == url, do: socket, else: clear_lookup(socket)
-    end
-  end
-
-  defp submit(
-         %{assigns: %{form: %{lookup: %{}}}} = socket,
-         _params,
-         _original
-       ) do
-    {:continue, socket}
-  end
-
-  defp submit(socket, params, original) do
-    socket = change(socket, params)
-    form = socket.assigns.form
-
-    case This.Draft.submit(form, original, socket.assigns.types) do
-      {:continue, draft} -> {:continue, delegate_assign(socket, draft)}
-      {:ok, values} -> {:ok, socket, form.type, values}
     end
   end
 

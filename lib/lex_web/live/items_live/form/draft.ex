@@ -96,18 +96,26 @@ defmodule LexWeb.ItemsLive.Form.Draft do
     {values, errors} = Schema.validate_item(schema, form.values)
 
     if next_step?(form) do
-      keys = form |> current_fields() |> editable_field_keys()
-      errors = Map.take(errors, keys)
-      step = if errors == %{}, do: form.step + 1, else: form.step
-      {:continue, %{form | step: step, errors: errors}}
+      validate_step(form, errors)
     else
-      {values, errors} =
-        if original && not converting?(form),
-          do: update_values(original, form.values, steps(form), values, errors),
-          else: {values, errors}
-
-      if errors == %{}, do: {:ok, values}, else: {:continue, %{form | errors: errors}}
+      validate_submission(form, original, values, errors)
     end
+  end
+
+  defp validate_step(form, errors) do
+    keys = form |> current_fields() |> editable_field_keys()
+    errors = Map.take(errors, keys)
+    step = if errors == %{}, do: form.step + 1, else: form.step
+    {:continue, %{form | step: step, errors: errors}}
+  end
+
+  defp validate_submission(form, original, values, errors) do
+    {values, errors} =
+      if original && not converting?(form),
+        do: update_values(original, form.values, steps(form), values, errors),
+        else: {values, errors}
+
+    if errors == %{}, do: {:ok, values}, else: {:continue, %{form | errors: errors}}
   end
 
   defp validation_schema(form, original, types) do
