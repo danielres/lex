@@ -2,7 +2,6 @@ defmodule LexWeb.ItemsLive.Index do
   use LexWeb, :live_view
   use LiveDelegate, path: [:index]
 
-  alias Ash.Notifier.Notification
   alias Lex.Items
   alias LexWeb.ItemsLive
   alias LexWeb.ItemsLive.Components
@@ -27,28 +26,13 @@ defmodule LexWeb.ItemsLive.Index do
     end
   end
 
-  @impl true
-  def handle_info(%Notification{action: %{type: :destroy}, data: %{id: id}}, socket) do
-    {:noreply, socket |> remove(id) |> ItemsLive.deleted(id)}
-  end
-
-  def handle_info(%Notification{data: %{id: id}}, socket) do
-    case ItemsLive.fetch_item(socket, id) do
-      {:ok, %Items.Item{} = item} ->
-        {:noreply, socket |> upsert(item) |> ItemsLive.updated(item)}
-
-      _unavailable ->
-        {:noreply, socket}
-    end
-  end
-
-  defp remove(socket, id) do
+  def remove(socket, id) do
     socket
     |> delegate_assign(:preview_ids, MapSet.delete(socket.assigns.index.preview_ids, id))
     |> stream_delete(:items, %{"id" => id})
   end
 
-  defp upsert(socket, item) do
+  def upsert(socket, item) do
     socket
     |> delegate_assign(:preview_ids, MapSet.put(socket.assigns.index.preview_ids, item.id))
     |> stream_insert(:items, ItemsLive.to_entry(item), at: 0)

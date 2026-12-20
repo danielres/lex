@@ -50,8 +50,22 @@ defmodule LexWeb.ItemsLive do
     {:noreply, socket}
   end
 
-  def handle_info(%Notification{resource: Items.Item} = notification, socket),
-    do: This.Index.handle_info(notification, socket)
+  def handle_info(
+        %Notification{resource: Items.Item, action: %{type: :destroy}, data: %{id: id}},
+        socket
+      ) do
+    {:noreply, socket |> This.Index.remove(id) |> deleted(id)}
+  end
+
+  def handle_info(%Notification{resource: Items.Item, data: %{id: id}}, socket) do
+    case fetch_item(socket, id) do
+      {:ok, %Items.Item{} = item} ->
+        {:noreply, socket |> This.Index.upsert(item) |> updated(item)}
+
+      _unavailable ->
+        {:noreply, socket}
+    end
+  end
 
   def handle_info(%Notification{} = notification, socket),
     do: This.Taggings.handle_info(notification, socket)
@@ -67,7 +81,7 @@ defmodule LexWeb.ItemsLive do
     |> assign(mode: :list, selected: nil, item: nil)
   end
 
-  def fetch_item(socket, id) do
+  defp fetch_item(socket, id) do
     Ash.get(Items.Item, id, scope: socket.assigns.scope, not_found_error?: false)
   end
 
@@ -94,10 +108,10 @@ defmodule LexWeb.ItemsLive do
 
   def deleted(socket, _id), do: socket
 
-  def updated(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
+  defp updated(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
     do: show_item(socket, item)
 
-  def updated(socket, _item), do: socket
+  defp updated(socket, _item), do: socket
 
   def saved(socket, item) do
     if socket.assigns.item do
