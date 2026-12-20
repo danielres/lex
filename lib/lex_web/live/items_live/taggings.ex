@@ -37,7 +37,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp subscribe(socket, subscription) do
     if connected?(socket) do
-      Topic.subscribe()
+      Topic.subscribe(socket.assigns.scope)
       PubSub.subscribe(Lex.PubSub, subscription)
     end
 
@@ -49,7 +49,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     if subscription && connected?(socket) do
       PubSub.unsubscribe(Lex.PubSub, subscription)
-      Topic.unsubscribe()
+      Topic.unsubscribe(socket.assigns.scope)
     end
 
     delegate_assign(socket, initial_state())
@@ -63,15 +63,8 @@ defmodule LexWeb.ItemsLive.Taggings do
     {:noreply, reload(socket)}
   end
 
-  def handle_info(%Notification{resource: Topic, data: %{space_id: space_id}}, socket) do
-    item = socket.assigns.item
-    current_space_id = socket.assigns.scope.space.id
-
-    if item && current_space_id == space_id do
-      {:noreply, reload(socket)}
-    else
-      {:noreply, socket}
-    end
+  def handle_info(%Notification{resource: Topic}, %{assigns: %{item: %{}}} = socket) do
+    {:noreply, reload(socket)}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}

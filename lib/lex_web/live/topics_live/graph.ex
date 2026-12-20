@@ -56,10 +56,7 @@ defmodule LexWeb.TopicsLive.Graph do
     {:noreply, reload_data(socket)}
   end
 
-  def handle_info(
-        %{resource: resource, action: %{name: action}, data: %{space_id: space_id}},
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
-      )
+  def handle_info(%{resource: resource, action: %{name: action}}, socket)
       when resource in [Graph, Topic] and action in [:create, :update, :rename, :destroy]
       when resource == Items.Item and action == :destroy
       when resource == Membership and action in [:accept, :disable] do
@@ -392,7 +389,7 @@ defmodule LexWeb.TopicsLive.Graph do
 
   defp subscribe(socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
+      Topic.subscribe(socket.assigns.scope)
       Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
       Tagging.subscribe_topic_counts(socket.assigns.scope)
       # Deleting an item cascades to its taggings without individual notifications.

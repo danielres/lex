@@ -80,18 +80,18 @@ defmodule Lex.Topics.Topic do
     end
   end
 
-  @updates_topic "topics:topics"
+  def subscribe(scope), do: Phoenix.PubSub.subscribe(Lex.PubSub, updates_topic(scope))
+  def unsubscribe(scope), do: Phoenix.PubSub.unsubscribe(Lex.PubSub, updates_topic(scope))
 
-  def subscribe, do: Phoenix.PubSub.subscribe(Lex.PubSub, @updates_topic)
-  def unsubscribe, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, @updates_topic)
+  defp updates_topic(%Lex.Scope{space: %{id: id}}), do: "topics:topics:#{id}"
 
   pub_sub do
     module Phoenix.PubSub
     name Lex.PubSub
     prefix "topics"
-    publish :create, "topics"
-    publish :rename, "topics"
-    publish :destroy, "topics"
+    publish :create, ["topics", :space_id]
+    publish :rename, ["topics", :space_id]
+    publish :destroy, ["topics", :space_id]
   end
 
   preparations do
