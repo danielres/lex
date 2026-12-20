@@ -74,7 +74,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     end
   end
 
-  def handle_info(%Notification{}, socket), do: {:noreply, socket}
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   def collapse(socket) do
     socket |> delegate_assign(:expanded?, false) |> hide_controls()

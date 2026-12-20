@@ -7,13 +7,12 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items
   alias Lex.Scope
-  alias Lex.Topics
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:index, This.Index, events: false, info: false)
   delegate(:form, This.Form, info: false)
-  delegate(:taggings, This.Taggings, info: false)
+  delegate(:taggings, This.Taggings, info: :all)
   delegate(:types, This.Types, events: false, info: false)
   delegate(:ui, UI)
 
@@ -98,11 +97,6 @@ defmodule LexWeb.ItemsLive do
       _unavailable ->
         {:noreply, socket}
     end
-  end
-
-  def handle_info(%Notification{resource: resource} = notification, socket)
-      when resource in [Topics.Tagging, Topics.Topic] do
-    This.Taggings.handle_info(notification, socket)
   end
 
   @impl true
