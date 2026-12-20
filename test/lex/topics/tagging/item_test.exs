@@ -37,8 +37,8 @@ defmodule Lex.Topics.Tagging.ItemTest do
     assert {:ok, rating} = Tagging.Item.set(item, first.id, 4, scope)
     assert {:ok, _} = Tagging.Item.set(item, taken.id, 6, scope)
     assert {:ok, %{groups: groups}} = Tagging.Item.list(item, scope)
-    assert {:ok, choices} = Tagging.Item.available_topics(groups, scope, rating)
-    assert Enum.map(choices, & &1.id) == [first.id, second.id]
+    assert {:ok, [choice]} = Tagging.Item.available_topics(groups, scope)
+    assert choice.id == second.id
 
     assert {:error, %Ash.Error.Forbidden{}} = Tagging.Item.set(rating, second.id, 8, member)
     assert {:error, _} = Tagging.Item.set(rating, taken.id, 8, scope)
