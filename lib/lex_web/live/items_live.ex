@@ -7,6 +7,7 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items
   alias Lex.Scope
+  alias Lex.Topics
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -100,8 +101,10 @@ defmodule LexWeb.ItemsLive do
     end
   end
 
-  def handle_info(%Notification{} = notification, socket),
-    do: This.Taggings.handle_info(notification, socket)
+  def handle_info(%Notification{resource: resource} = notification, socket)
+      when resource in [Topics.Tagging, Topics.Topic] do
+    This.Taggings.handle_info(notification, socket)
+  end
 
   @impl true
   def handle_async(:data_fetcher_lookup, result, socket),
