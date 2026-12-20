@@ -29,14 +29,21 @@ defmodule LexWeb.ItemsLive.Show do
 
   @impl true
   def render(assigns) do
+    fields = assigns.item["fields"]
+
+    {entries, other_fields} =
+      case assigns.type do
+        nil -> {[], fields}
+        type -> {Schema.presentation_fields(type, "view"), Schema.other_fields(type, fields)}
+      end
+
+    assigns = assign(assigns, entries: entries, other_fields: other_fields)
+
     ~H"""
     <section class={@class} data-testid="item-detail">
-      <%!-- <div class="flex flex-wrap items-start gap-2 mb-2"> --%>
-      <%!--   <Components.type_name name={@type["name"]} class="ml-auto shrink-0 text-right" /> --%>
-      <%!-- </div> --%>
-
       <div class="space-y-6">
-        <%= for entry <- Schema.presentation_fields(@type, "view") do %>
+        <p :if={is_nil(@type)}>This item’s type is unavailable.</p>
+        <%= for entry <- @entries do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
               <Components.MediaEmbed.render url={Schema.embed_url(@type, @item, key)} />
@@ -52,7 +59,7 @@ defmodule LexWeb.ItemsLive.Show do
               </dl>
           <% end %>
         <% end %>
-        <Components.OtherFields.render fields={Schema.other_fields(@type, @item["fields"])}>
+        <Components.OtherFields.render fields={@other_fields}>
           <:title><span class="small-caps">Other</span></:title>
         </Components.OtherFields.render>
       </div>

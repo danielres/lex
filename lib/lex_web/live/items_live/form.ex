@@ -32,16 +32,6 @@ defmodule LexWeb.ItemsLive.Form do
     {:noreply, put_form(socket, choosing_type?: true)}
   end
 
-  def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
-    form = socket.assigns.form
-
-    if Map.has_key?(other_fields(form), key) do
-      {:noreply, put_form(socket, removals: [key | form.removals])}
-    else
-      {:noreply, socket}
-    end
-  end
-
   def handle_event(
         "choose-type",
         %{"item" => %{"type_id" => id}},
@@ -52,6 +42,19 @@ defmodule LexWeb.ItemsLive.Form do
       nil -> {:noreply, socket}
       type when mode == :add_item -> {:noreply, open(socket, type, nil)}
       type -> {:noreply, switch_type(socket, type)}
+    end
+  end
+
+  def handle_event(_event, _params, %{assigns: %{form: %{type: nil}}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
+    form = socket.assigns.form
+
+    if Map.has_key?(other_fields(form), key) do
+      {:noreply, put_form(socket, removals: [key | form.removals])}
+    else
+      {:noreply, socket}
     end
   end
 
@@ -93,6 +96,10 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  def open(socket, nil, original) do
+    put_form(socket, type: nil, values: original, choosing_type?: true)
+  end
 
   def open(socket, type, original) do
     socket
@@ -378,143 +385,152 @@ defmodule LexWeb.ItemsLive.Form do
           label="Type"
           name="item[type_id]"
           options={Enum.map(@types, &{&1["name"], &1["id"]})}
+          prompt={if is_nil(@form.type), do: "Choose a type"}
           type="select"
           value={@form.type["id"]}
         />
       </.form>
 
-      <% steps = Items.Schema.form_steps(@form.type, item_layout(@form)) %>
-      <% step_fields = Enum.at(steps, @form.step) %>
-      <% next? = @form.step + 1 < length(steps) %>
-      <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
-      <.form
-        id={"item-form-#{@form.type["id"]}-#{@form.step}"}
-        for={%{}}
-        as={:item}
-        data-type-id={@form.type["id"]}
-        data-testid="item-form"
-        phx-change={delegate_event("change")}
-        phx-submit={delegate_event("save")}
-        class="space-y-4"
-      >
-        <%= for entry <- step_fields do %>
-          <%= case entry do %>
-            <% {:embed, key} -> %>
-              <Components.MediaEmbed.render url={
-                Items.Schema.embed_url(@form.type, @form.values, key)
-              } />
-            <% %Items.Schema.Field{} = field -> %>
-              <% value = Items.Schema.item_value(@form.values, field.key) %>
-              <% id =
-                if field.key == "title",
-                  do: "item-title",
-                  else: "item-field-#{field.key}" %>
-              <div
-                class={[
-                  "[&_textarea]:field-sizing-content",
-                  "[&_textarea]:min-h-[3lh]",
-                  "[&_textarea]:max-h-96",
-                  "[&_textarea]:overflow-y-auto",
-                  field.readonly? && "opacity-60 [&_*]:border-none"
-                ]}
-                inert={field.readonly?}
-              >
-                <label :if={field.label_hidden?} for={id} class="sr-only">{field.label}</label>
-                <.input
-                  readonly={field.readonly?}
-                  inert={field.readonly?}
-                  data-paste-field={
-                    if !field.readonly? and MapSet.member?(paste_fields, field.key),
-                      do: field.key
-                  }
-                  errors={List.wrap(@form.errors[field.key])}
-                  id={id}
-                  label={if !field.label_hidden?, do: field.label}
-                  name={
-                    if field.key == "title",
-                      do: "item[title]",
-                      else: "item[fields][#{field.key}]"
-                  }
-                  placeholder={field.placeholder}
-                  required={field.required? and !field.readonly?}
-                  type={field_input_type(field.type)}
-                  value={value}
-                />
-                <.attribution credit={This.Automation.attribution(@form.values, field.key)} />
-                <Components.FieldValue.render
-                  :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
-                  type="image"
-                  value={value}
-                />
-              </div>
-          <% end %>
-        <% end %>
-
-        <Components.OtherFields.render
-          :if={@mode == :edit_item}
-          fields={other_fields(@form)}
-          remove_event={delegate_event("remove-field")}
-        >
-          <:title>
-            <span class="label">Other</span>
-            <span class="text-xs opacity-60">(leftover from type conversion)</span>
-          </:title>
-        </Components.OtherFields.render>
-
-        <p
-          :for={{_key, message} <- Map.drop(@form.errors, editable_field_keys(step_fields))}
-          class="text-sm text-error"
-          role="alert"
-        >
-          {message}
-        </p>
-
-        <p :if={not is_nil(@form.lookup)} class="text-sm" role="status">
-          Fetching details…
-        </p>
-
-        <div class="flex flex-wrap gap-2">
-          <button
-            :if={@form.step > 0}
-            class="btn btn-ghost btn-sm"
-            phx-click={delegate_event("back")}
-            type="button"
-          >
-            Back
-          </button>
-
-          <button
-            :if={@mode == :edit_item and not next? and @can_author?}
-            class="btn btn-error btn-sm"
-            data-confirm="Delete this item?"
-            phx-click={delegate_event("delete")}
-            phx-value-id={@form.values["id"]}
-            type="button"
-          >
-            Delete item
-          </button>
-
-          <div class="ml-auto flex gap-2">
-            <button
-              :if={@mode == :edit_item and not @form.choosing_type?}
-              class="btn btn-ghost btn-sm hover:btn-secondary"
-              type="button"
-              phx-click={delegate_event("change-type")}
-              data-testid="item-change-type"
-            >
-              Change type
-            </button>
-            <button
-              class="btn btn-sm btn-info"
-              disabled={not is_nil(@form.lookup)}
-              type="submit"
-            >
-              {if next?, do: "Next", else: "Save"}
-            </button>
-          </div>
-        </div>
-      </.form>
+      <.item_fields :if={@form.type} form={@form} mode={@mode} can_author?={@can_author?} />
     </section>
+    """
+  end
+
+  attr :form, :map, required: true
+  attr :mode, :atom, required: true
+  attr :can_author?, :boolean, required: true
+
+  defp item_fields(assigns) do
+    ~H"""
+    <% steps = Items.Schema.form_steps(@form.type, item_layout(@form)) %>
+    <% step_fields = Enum.at(steps, @form.step) %>
+    <% next? = @form.step + 1 < length(steps) %>
+    <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
+    <.form
+      id={"item-form-#{@form.type["id"]}-#{@form.step}"}
+      for={%{}}
+      as={:item}
+      data-type-id={@form.type["id"]}
+      data-testid="item-form"
+      phx-change={delegate_event("change")}
+      phx-submit={delegate_event("save")}
+      class="space-y-4"
+    >
+      <%= for entry <- step_fields do %>
+        <%= case entry do %>
+          <% {:embed, key} -> %>
+            <Components.MediaEmbed.render url={Items.Schema.embed_url(@form.type, @form.values, key)} />
+          <% %Items.Schema.Field{} = field -> %>
+            <% value = Items.Schema.item_value(@form.values, field.key) %>
+            <% id =
+              if field.key == "title",
+                do: "item-title",
+                else: "item-field-#{field.key}" %>
+            <div
+              class={[
+                "[&_textarea]:field-sizing-content",
+                "[&_textarea]:min-h-[3lh]",
+                "[&_textarea]:max-h-96",
+                "[&_textarea]:overflow-y-auto",
+                field.readonly? && "opacity-60 [&_*]:border-none"
+              ]}
+              inert={field.readonly?}
+            >
+              <label :if={field.label_hidden?} for={id} class="sr-only">{field.label}</label>
+              <.input
+                readonly={field.readonly?}
+                inert={field.readonly?}
+                data-paste-field={
+                  if !field.readonly? and MapSet.member?(paste_fields, field.key),
+                    do: field.key
+                }
+                errors={List.wrap(@form.errors[field.key])}
+                id={id}
+                label={if !field.label_hidden?, do: field.label}
+                name={
+                  if field.key == "title",
+                    do: "item[title]",
+                    else: "item[fields][#{field.key}]"
+                }
+                placeholder={field.placeholder}
+                required={field.required? and !field.readonly?}
+                type={field_input_type(field.type)}
+                value={value}
+              />
+              <.attribution credit={This.Automation.attribution(@form.values, field.key)} />
+              <Components.FieldValue.render
+                :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
+                type="image"
+                value={value}
+              />
+            </div>
+        <% end %>
+      <% end %>
+
+      <Components.OtherFields.render
+        :if={@mode == :edit_item}
+        fields={other_fields(@form)}
+        remove_event={delegate_event("remove-field")}
+      >
+        <:title>
+          <span class="label">Other</span>
+          <span class="text-xs opacity-60">(leftover from type conversion)</span>
+        </:title>
+      </Components.OtherFields.render>
+
+      <p
+        :for={{_key, message} <- Map.drop(@form.errors, editable_field_keys(step_fields))}
+        class="text-sm text-error"
+        role="alert"
+      >
+        {message}
+      </p>
+
+      <p :if={not is_nil(@form.lookup)} class="text-sm" role="status">
+        Fetching details…
+      </p>
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          :if={@form.step > 0}
+          class="btn btn-ghost btn-sm"
+          phx-click={delegate_event("back")}
+          type="button"
+        >
+          Back
+        </button>
+
+        <button
+          :if={@mode == :edit_item and not next? and @can_author?}
+          class="btn btn-error btn-sm"
+          data-confirm="Delete this item?"
+          phx-click={delegate_event("delete")}
+          phx-value-id={@form.values["id"]}
+          type="button"
+        >
+          Delete item
+        </button>
+
+        <div class="ml-auto flex gap-2">
+          <button
+            :if={@mode == :edit_item and not @form.choosing_type?}
+            class="btn btn-ghost btn-sm hover:btn-secondary"
+            type="button"
+            phx-click={delegate_event("change-type")}
+            data-testid="item-change-type"
+          >
+            Change type
+          </button>
+          <button
+            class="btn btn-sm btn-info"
+            disabled={not is_nil(@form.lookup)}
+            type="submit"
+          >
+            {if next?, do: "Next", else: "Save"}
+          </button>
+        </div>
+      </div>
+    </.form>
     """
   end
 

@@ -92,7 +92,8 @@ defmodule LexWeb.ItemsLive.Index do
   attr :type, :map, required: true
 
   defp item_row(assigns) do
-    fields = Items.Schema.presentation_fields(assigns.type, "preview")
+    fields =
+      if assigns.type, do: Items.Schema.presentation_fields(assigns.type, "preview"), else: []
 
     previews =
       for field <- fields,
@@ -126,7 +127,7 @@ defmodule LexWeb.ItemsLive.Index do
           <Components.FieldValue.render type={type} value={value} />
         </span>
       </div>
-      <Components.type_name name={@type["name"]} class="justify-self-end" />
+      <Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
     </.link>
     """
   end
