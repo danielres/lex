@@ -197,6 +197,13 @@ defmodule LexWeb.ItemsLive.Form do
       {:ok, item} ->
         ItemsLive.saved(socket, item)
 
+      {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} ->
+        Toast.put_toast(
+          socket,
+          :error,
+          "This item has changed. Copy your edits, then reopen the editor for the latest version."
+        )
+
       {:error, error} ->
         Logger.error("Could not save item: #{Exception.format_banner(:error, error)}")
         Toast.put_toast(socket, :error, "Could not save the item.")
