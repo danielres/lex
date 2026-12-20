@@ -56,7 +56,7 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
-    original = socket.assigns.selected
+    original = ItemsLive.to_entry(socket.assigns.item)
 
     case submit(socket, form_params(params), original) do
       {:continue, socket} -> {:noreply, socket}
@@ -67,7 +67,7 @@ defmodule LexWeb.ItemsLive.Form do
   def handle_event(
         "delete",
         %{"id" => id},
-        %{assigns: %{mode: :edit_item, selected: %{"id" => id}}} = socket
+        %{assigns: %{mode: :edit_item, item: %{id: id}}} = socket
       ) do
     {:noreply, delete(socket, id)}
   end

@@ -50,7 +50,7 @@ defmodule LexWeb.ItemsLive do
 
   def handle_event("edit", _params, %{assigns: %{mode: :view}} = socket) do
     if Access.can?(socket.assigns.scope, :author_shared_content) do
-      item = socket.assigns.selected
+      item = to_entry(socket.assigns.item)
       type = This.Types.for_item(socket.assigns.types, item)
 
       socket =
@@ -113,7 +113,7 @@ defmodule LexWeb.ItemsLive do
     socket
     |> This.Form.reset()
     |> This.Taggings.reset()
-    |> assign(mode: :list, selected: nil, item: nil)
+    |> assign(mode: :list, item: nil)
   end
 
   defp fetch_item(socket, id) do
@@ -134,7 +134,7 @@ defmodule LexWeb.ItemsLive do
 
   defp show_item(socket, item) do
     socket
-    |> assign(item: item, selected: to_entry(item), mode: :view)
+    |> assign(item: item, mode: :view)
     |> This.Taggings.open(item)
   end
 
@@ -156,6 +156,8 @@ defmodule LexWeb.ItemsLive do
     end
   end
 
+  def to_entry(nil), do: nil
+
   def to_entry(item) do
     %{
       "id" => item.id,
@@ -167,14 +169,17 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def render(assigns) do
+    selected = to_entry(assigns.item)
+
     selected_type =
       if assigns.mode == :edit_item,
         do: assigns.form.type,
-        else: This.Types.for_item(assigns.types, assigns.selected)
+        else: This.Types.for_item(assigns.types, selected)
 
     assigns =
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
+      |> assign(:selected, selected)
       |> assign(:selected_type, selected_type)
 
     ~H"""
