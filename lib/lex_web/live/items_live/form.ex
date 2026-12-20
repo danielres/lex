@@ -301,7 +301,13 @@ defmodule LexWeb.ItemsLive.Form do
               Items.Schema.embed_url(@form.type, @form.values, key)
             } />
           <% %Items.Schema.Field{} = field -> %>
-            <This.Field.render field={field} form={@form} paste_fields={paste_fields} />
+            <This.Field.render
+              credit={This.Automation.attribution(@form.values, field.key)}
+              error={@form.errors[field.key]}
+              field={field}
+              paste?={MapSet.member?(paste_fields, field.key)}
+              value={Items.Schema.item_value(@form.values, field.key)}
+            />
         <% end %>
       <% end %>
 
