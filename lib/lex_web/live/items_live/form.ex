@@ -451,6 +451,7 @@ defmodule LexWeb.ItemsLive.Form do
               <.attribution credit={This.Automation.attribution(@form.values, field.key)} />
               <Components.FieldValue.render
                 :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
+                label={field.label}
                 type="image"
                 value={value}
               />

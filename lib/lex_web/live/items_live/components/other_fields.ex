@@ -35,7 +35,7 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
           <dl class="min-w-0 grow break-words">
             <dt class="small-caps">{key}</dt>
             <dd class="text-sm opacity-80">
-              <Components.FieldValue.render type="multiline_text" value={value} />
+              <Components.FieldValue.render label={key} type="multiline_text" value={value} />
             </dd>
           </dl>
           <button

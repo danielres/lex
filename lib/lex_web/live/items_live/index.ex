@@ -84,7 +84,8 @@ defmodule LexWeb.ItemsLive.Index do
           field.key != "title",
           value = Items.Schema.item_value(assigns.item, field.key),
           value != "" do
-        preview_value(field.type, value)
+        {type, value} = preview_value(field.type, value)
+        {field.label, type, value}
       end
 
     assigns = assign(assigns, :previews, previews)
@@ -105,10 +106,10 @@ defmodule LexWeb.ItemsLive.Index do
       <div class="flex flex-wrap min-w-0 items-baseline gap-x-2">
         <span class="truncate max-w-64">{@item["title"]}</span>
         <span
-          :for={{type, value} <- @previews}
+          :for={{label, type, value} <- @previews}
           class="shrink-[13] max-w-42 truncate text-xs opacity-60"
         >
-          <Components.FieldValue.render type={type} value={value} />
+          <Components.FieldValue.render label={label} type={type} value={value} />
         </span>
       </div>
       <Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />

@@ -34,7 +34,7 @@ defmodule LexWeb.ItemsLive.Show do
                   {field.label}
                 </dt>
                 <dd class="text-sm opacity-80 break-words">
-                  <Components.FieldValue.render type={field.type} value={value} />
+                  <Components.FieldValue.render label={field.label} type={field.type} value={value} />
                 </dd>
               </dl>
           <% end %>
