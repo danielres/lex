@@ -3,6 +3,7 @@ defmodule LexWeb.TopicsLive do
   use LiveDelegate
 
   alias Lex.Accounts.Membership
+  alias Lex.Items
   alias Lex.Topics
   alias LexWeb.Layouts
   alias LexWeb.TopicsLive.Creation
@@ -25,7 +26,7 @@ defmodule LexWeb.TopicsLive do
 
   @impl true
   def handle_info(%{resource: resource} = msg, socket)
-      when resource in [Topics.Graph, Topics.Topic, Membership] do
+      when resource in [Topics.Graph, Topics.Topic, Membership, Items.Item] do
     Graph.handle_info(msg, socket)
   end
 
