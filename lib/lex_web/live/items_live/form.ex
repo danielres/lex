@@ -5,7 +5,6 @@ defmodule LexWeb.ItemsLive.Form do
   alias __MODULE__, as: This
   alias Lex.Items
   alias LexWeb.ItemsLive
-  alias LexWeb.ItemsLive.Components
 
   require Logger
 
@@ -126,7 +125,8 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp delete(socket, id) do
-    %{scope: scope, item: %Items.Item{id: ^id} = item} = socket.assigns
+    scope = socket.assigns.scope
+    item = socket.assigns.item
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
@@ -139,7 +139,8 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp save(socket, type, values) do
-    %{scope: scope, item: item} = socket.assigns
+    scope = socket.assigns.scope
+    item = socket.assigns.item
     attrs = Map.take(values, ["title", "fields"])
 
     result =
@@ -323,13 +324,15 @@ defmodule LexWeb.ItemsLive.Form do
       <%= for entry <- step_fields do %>
         <%= case entry do %>
           <% {:embed, key} -> %>
-            <Components.MediaEmbed.render url={Items.Schema.embed_url(@form.type, @form.values, key)} />
+            <ItemsLive.Components.MediaEmbed.render url={
+              Items.Schema.embed_url(@form.type, @form.values, key)
+            } />
           <% %Items.Schema.Field{} = field -> %>
             <This.Field.render field={field} form={@form} paste_fields={paste_fields} />
         <% end %>
       <% end %>
 
-      <Components.OtherFields.render
+      <ItemsLive.Components.OtherFields.render
         :if={@mode == :edit_item}
         fields={This.Draft.other_fields(@form)}
         remove_event={delegate_event("remove-field")}
@@ -338,7 +341,7 @@ defmodule LexWeb.ItemsLive.Form do
           <span class="label">Other</span>
           <span class="text-xs opacity-60">(leftover from type conversion)</span>
         </:title>
-      </Components.OtherFields.render>
+      </ItemsLive.Components.OtherFields.render>
 
       <p
         :for={{_key, message} <- Map.drop(@form.errors, This.Draft.editable_field_keys(step_fields))}
@@ -431,6 +434,6 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp put_form(socket, updates) do
-    delegate_assign(socket, Map.merge(socket.assigns.form, Map.new(updates)))
+    delegate_assign(socket, struct!(socket.assigns.form, updates))
   end
 end

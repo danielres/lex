@@ -12,7 +12,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
     result = %{values: %{"title" => "Generated"}, attributions: %{}}
     mapping = Schema.data_fetcher(type)["map_outputs"]
     values = Automation.apply_outputs(draft, result, mapping, "Etc/UTC", :prefill)
-    form = %{type: type, values: values, step: 1, lookup: nil}
+    form = %Form.Draft{type: type, values: values, step: 1}
     socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, form: form, types: [renamed]}}
 
     refreshed = Form.refresh_type(socket).assigns.form

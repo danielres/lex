@@ -20,15 +20,12 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
       </h3>
 
       <div
-        class={
-          [
-            "space-y-4",
-            # "border border-secondary",
-            "bg-secondary/20",
-            "rounded p-4",
-            "*:opacity-80"
-          ]
-        }
+        class={[
+          "space-y-4",
+          "bg-secondary/20",
+          "rounded p-4",
+          "*:opacity-80"
+        ]}
         data-testid="item-other-fields"
       >
         <div :for={{key, value} <- @entries} class="flex items-start gap-2">

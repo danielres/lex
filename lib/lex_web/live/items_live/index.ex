@@ -4,7 +4,6 @@ defmodule LexWeb.ItemsLive.Index do
 
   alias Lex.Items
   alias LexWeb.ItemsLive
-  alias LexWeb.ItemsLive.Components
   alias LexWeb.Router.Path
 
   def on_mount(_params, _session, socket) do
@@ -109,10 +108,10 @@ defmodule LexWeb.ItemsLive.Index do
           :for={{label, type, value} <- @previews}
           class="shrink-[13] max-w-42 truncate text-xs opacity-60"
         >
-          <Components.FieldValue.render label={label} type={type} value={value} />
+          <ItemsLive.Components.FieldValue.render label={label} type={type} value={value} />
         </span>
       </div>
-      <Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
+      <ItemsLive.Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
     </.link>
     """
   end
