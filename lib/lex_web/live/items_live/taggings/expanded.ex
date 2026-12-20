@@ -2,18 +2,16 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
-  alias Lex.Topics.Tagging
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
   attr :groups, :list, required: true
   attr :form, :map, required: true
   attr :authors, :map, required: true
+  attr :can_rate?, :boolean, required: true
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
-    assigns = assign(assigns, :can_rate?, Ash.can?({Tagging, :tag_item}, assigns.scope))
-
     ~H"""
     <section id="item-taggings-expanded" data-testid="item-taggings">
       <Components.cards>

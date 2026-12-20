@@ -20,6 +20,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     %{
       subscription: nil,
       expanded?: false,
+      can_rate?: false,
       form: nil,
       groups: [],
       authors: %{}
@@ -179,7 +180,10 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     case Tagging.Item.list(item, scope) do
       {:ok, %{groups: groups, authors: authors}} ->
+        can_rate? = Ash.can?({Tagging, :tag_item}, scope)
+
         socket
+        |> delegate_assign(:can_rate?, can_rate?)
         |> delegate_assign(:groups, groups)
         |> delegate_assign(:authors, authors)
         |> refresh_form()
@@ -290,6 +294,7 @@ defmodule LexWeb.ItemsLive.Taggings do
             :if={@data.groups != []}
             groups={@data.groups}
             authors={@data.authors}
+            can_rate?={@data.can_rate?}
             form={@inline_form}
             scope={@scope}
           />
