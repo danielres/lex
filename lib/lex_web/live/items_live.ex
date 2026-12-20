@@ -203,6 +203,7 @@ defmodule LexWeb.ItemsLive do
           <:actions>
             <This.Taggings.button_toggle
               :if={@mode == :view and (@taggings.can_rate? or @taggings.groups != [])}
+              class="ml-auto"
               expanded?={@taggings.expanded?}
             />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />

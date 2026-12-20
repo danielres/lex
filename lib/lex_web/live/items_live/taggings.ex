@@ -308,13 +308,14 @@ defmodule LexWeb.ItemsLive.Taggings do
     """
   end
 
+  attr(:class, :string, default: "")
   attr(:expanded?, :boolean, required: true)
 
   def button_toggle(assigns) do
     ~H"""
     <Layouts.action_button
       active?={@expanded?}
-      class="ml-auto"
+      class={@class}
       data-testid="item-taggings-toggle"
       icon="hero-tag-micro"
       phx-click={delegate_event("toggle")}
@@ -327,8 +328,6 @@ defmodule LexWeb.ItemsLive.Taggings do
   defp button_add(assigns) do
     ~H"""
     <Layouts.action_button
-      active?={false}
-      class=""
       icon="hero-plus-micro"
       phx-click={delegate_event("add")}
       data-testid="item-tagging-add"
