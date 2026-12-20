@@ -86,13 +86,15 @@ defmodule LexWeb.ItemsLive do
         %Notification{resource: Items.Item, action: %{type: :destroy}, data: %{id: id}},
         socket
       ) do
-    {:noreply, socket |> This.Index.remove(id) |> deleted(id)}
+    socket = socket |> This.Index.remove(id) |> deleted(id)
+    {:noreply, socket}
   end
 
   def handle_info(%Notification{resource: Items.Item, data: %{id: id}}, socket) do
     case fetch_item(socket, id) do
       {:ok, %Items.Item{} = item} ->
-        {:noreply, socket |> This.Index.upsert(item) |> updated(item)}
+        socket = socket |> This.Index.upsert(item) |> refresh_selected(item)
+        {:noreply, socket}
 
       _unavailable ->
         {:noreply, socket}
@@ -137,10 +139,10 @@ defmodule LexWeb.ItemsLive do
 
   def deleted(socket, _id), do: socket
 
-  defp updated(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
-    do: show_item(socket, item)
+  defp refresh_selected(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
+    do: assign(socket, :item, item)
 
-  defp updated(socket, _item), do: socket
+  defp refresh_selected(socket, _item), do: socket
 
   def saved(socket, item) do
     if socket.assigns.item do
