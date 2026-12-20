@@ -201,7 +201,10 @@ defmodule LexWeb.ItemsLive do
             />
           </:title>
           <:actions>
-            <This.Taggings.button_toggle :if={@mode == :view} expanded?={@taggings.expanded?} />
+            <This.Taggings.button_toggle
+              :if={@mode == :view and (@taggings.can_rate? or @taggings.groups != [])}
+              expanded?={@taggings.expanded?}
+            />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>

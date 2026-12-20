@@ -84,7 +84,8 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp expand(socket) do
     socket = delegate_assign(socket, :expanded?, true)
-    if socket.assigns.taggings.groups == [], do: load_topic_picker(socket), else: socket
+    data = socket.assigns.taggings
+    if data.can_rate? and data.groups == [], do: load_topic_picker(socket), else: socket
   end
 
   defp close_form(socket) do
@@ -102,7 +103,7 @@ defmodule LexWeb.ItemsLive.Taggings do
   def handle_event(
         event,
         params,
-        %{assigns: %{mode: :view, taggings: %{expanded?: true}}} = socket
+        %{assigns: %{mode: :view, taggings: %{expanded?: true, can_rate?: true}}} = socket
       ) do
     {:noreply, handle_expanded_event(socket, event, params)}
   end
@@ -192,7 +193,10 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp refresh_form(socket) do
-    %{form: form, groups: groups} = socket.assigns.taggings
+    data = socket.assigns.taggings
+    groups = data.groups
+    form = if data.can_rate?, do: data.form
+    socket = if data.can_rate?, do: socket, else: hide_controls(socket)
 
     case form do
       nil when groups == [] -> collapse(socket)
@@ -283,7 +287,7 @@ defmodule LexWeb.ItemsLive.Taggings do
                 <This.Form.render form={@add_form} />
               </div>
             <% else %>
-              <div id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
+              <div :if={@data.can_rate?} id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
                 <.button_add />
               </div>
             <% end %>
