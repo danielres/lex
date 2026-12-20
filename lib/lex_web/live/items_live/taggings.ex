@@ -111,16 +111,12 @@ defmodule LexWeb.ItemsLive.Taggings do
   defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket)
 
   defp handle_expanded_event(socket, "rate", %{"topic_id" => topic_id}) do
-    groups = socket.assigns.taggings.groups
-    membership_id = socket.assigns.scope.membership.id
+    form = socket.assigns.taggings.form
 
-    if group = Enum.find(groups, &(&1.topic.id == topic_id)) do
-      case Enum.find(group.taggings, &(&1.tagged_by_membership_id == membership_id)) do
-        nil -> load_topic_picker(socket, nil, %{"topic_id" => topic_id})
-        tagging -> load_topic_picker(socket, tagging)
-      end
+    if form && form.origin_topic_id == topic_id do
+      close_form(socket)
     else
-      socket
+      open_inline_form(socket, topic_id)
     end
   end
 
@@ -138,7 +134,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     scope = socket.assigns.scope
 
     if form do
-      case Tagging.Item.set(form.tagging || item, params["topic_id"], params["relevancy"], scope) do
+      topic_id = form.origin_topic_id || params["topic_id"]
+
+      case Tagging.Item.set(form.tagging || item, topic_id, params["relevancy"], scope) do
         {:ok, _tagging} ->
           socket
           |> hide_controls()
@@ -175,12 +173,6 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp handle_expanded_event(socket, _event, _params), do: socket
 
-  defp find_own_tagging(groups, id, membership_id) do
-    Enum.find_value(groups, fn group ->
-      Enum.find(group.taggings, &(&1.id == id and &1.tagged_by_membership_id == membership_id))
-    end)
-  end
-
   defp reload(socket) do
     item = socket.assigns.item
     scope = socket.assigns.scope
@@ -199,33 +191,44 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp refresh_form(socket) do
     %{form: form, groups: groups} = socket.assigns.taggings
-    membership_id = socket.assigns.scope.membership.id
 
     case form do
-      nil when groups == [] ->
-        collapse(socket)
-
-      nil ->
-        socket
-
-      %{tagging: nil} ->
-        load_topic_picker(socket, nil, form.data.params)
-
-      %{tagging: tagging} ->
-        case find_own_tagging(groups, tagging.id, membership_id) do
-          nil -> close_form(socket)
-          current -> load_topic_picker(socket, current, form.data.params)
-        end
+      nil when groups == [] -> collapse(socket)
+      nil -> socket
+      %{origin_topic_id: nil} -> load_topic_picker(socket, form)
+      %{origin_topic_id: id} -> open_inline_form(socket, id, form)
     end
   end
 
-  defp load_topic_picker(socket, tagging \\ nil, params \\ nil) do
+  defp open_inline_form(socket, topic_id, draft \\ nil) do
+    groups = socket.assigns.taggings.groups
+    membership_id = socket.assigns.scope.membership.id
+
+    case Enum.find(groups, &(&1.topic.id == topic_id)) do
+      nil ->
+        close_form(socket)
+
+      group ->
+        tagging = Enum.find(group.taggings, &(&1.tagged_by_membership_id == membership_id))
+        form = draft || This.Form.build(topic_id, tagging)
+
+        if same_tagging?(form.tagging, tagging),
+          do: delegate_assign(socket, :form, %{form | tagging: tagging}),
+          else: close_form(socket)
+    end
+  end
+
+  defp same_tagging?(nil, nil), do: true
+  defp same_tagging?(%{id: id}, %{id: id}), do: true
+  defp same_tagging?(_previous, _current), do: false
+
+  defp load_topic_picker(socket, form \\ This.Form.build()) do
     groups = socket.assigns.taggings.groups
     scope = socket.assigns.scope
 
-    case Tagging.Item.available_topics(groups, scope, tagging) do
+    case Tagging.Item.available_topics(groups, scope) do
       {:ok, topics} ->
-        delegate_assign(socket, :form, This.Form.build(topics, tagging, params))
+        delegate_assign(socket, :form, This.Form.with_topics(form, topics))
 
       {:error, _error} ->
         socket |> close_form() |> Toast.put_toast(:error, "Could not load topics")
@@ -237,6 +240,10 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   @impl true
   def render(assigns) do
+    form = assigns.data.form
+    inline_form = if form && form.origin_topic_id, do: form
+    assigns = assign(assigns, :inline_form, inline_form)
+
     ~H"""
     <div class={[
       "transition",
@@ -255,7 +262,7 @@ defmodule LexWeb.ItemsLive.Taggings do
       >
         <%= if @data.expanded? do %>
           <div id="item-taggings-controls" class="relative" phx-hook="AutoAnimate">
-            <%= if @data.form do %>
+            <%= if @data.form && !@inline_form do %>
               <div
                 id="item-taggings-form"
                 class={[
@@ -274,6 +281,7 @@ defmodule LexWeb.ItemsLive.Taggings do
             :if={@data.groups != []}
             groups={@data.groups}
             authors={@data.authors}
+            form={@inline_form}
             scope={@scope}
           />
         <% else %>
@@ -307,6 +315,7 @@ defmodule LexWeb.ItemsLive.Taggings do
       class=""
       icon="hero-plus-micro"
       phx-click={delegate_event("add")}
+      data-testid="item-tagging-add"
       title="Add topic"
     />
     """

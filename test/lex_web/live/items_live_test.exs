@@ -135,13 +135,19 @@ defmodule LexWeb.ItemsLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
     view |> element("[data-testid='item-taggings-toggle']") |> render_click()
     view |> element("[data-testid='item-tagging-rate']") |> render_click()
+
+    assert has_element?(
+             view,
+             "[data-testid='item-topic-body-#{topic.id}'] [data-testid='item-tagging-form']"
+           )
+
     refute has_element?(view, "[data-testid='item-tagging-remove']")
     view |> form("[data-testid='item-tagging-form']") |> render_submit()
 
     assert {:ok, %{groups: [%{average_relevancy: 4.5}]}} = Tagging.Item.list(item, scope)
   end
 
-  test "removing a tagging is revealed only when editing it", %{conn: conn, current_user: user} do
+  test "only the general add form shows a topic picker", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
     topic = Ash.create!(Lex.Topics.Topic, %{name: "Cycling"}, scope: scope)
@@ -155,6 +161,16 @@ defmodule LexWeb.ItemsLiveTest do
     refute has_element?(view, "[data-testid='item-tagging-remove']")
 
     view |> element("[data-testid='item-tagging-rate']") |> render_click()
-    assert has_element?(view, "[data-testid='item-tagging-remove']")
+
+    assert has_element?(
+             view,
+             "[data-testid='item-topic-body-#{topic.id}'] [data-testid='item-tagging-remove']"
+           )
+
+    refute has_element?(view, "[data-testid='item-tagging-picker']")
+
+    view |> element("[data-testid='item-tagging-cancel']") |> render_click()
+    view |> element("[data-testid='item-tagging-add']") |> render_click()
+    assert has_element?(view, "[data-testid='item-tagging-picker']")
   end
 end

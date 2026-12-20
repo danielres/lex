@@ -6,31 +6,35 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
-  def build(topics, tagging, params) do
-    params = params || initial_params(tagging)
-    selected = Enum.find(topics, &(&1.id == params["topic_id"]))
-    topic_id = if selected, do: selected.id, else: ""
-    relevancy = params["relevancy"] || "1"
-    {options, suggested} = Components.combobox_options(topics)
+  def build(origin_topic_id \\ nil, tagging \\ nil) do
+    relevancy = if tagging, do: tagging.dimensions["relevancy"], else: "1"
 
-    %{tagging: tagging, topics: topics, options: options, suggested: suggested}
-    |> with_params(%{"topic_id" => topic_id, "relevancy" => relevancy})
+    %{origin_topic_id: origin_topic_id, tagging: tagging}
+    |> with_params(%{"topic_id" => origin_topic_id, "relevancy" => relevancy})
   end
 
-  defp initial_params(nil), do: %{}
+  def with_topics(form, topics) do
+    params = form.data.params
+    selected = Enum.find(topics, &(&1.id == params["topic_id"]))
+    topic_id = if selected, do: selected.id, else: ""
+    {options, suggested} = Components.combobox_options(topics)
 
-  defp initial_params(tagging) do
-    %{"topic_id" => tagging.topic_id, "relevancy" => tagging.dimensions["relevancy"]}
+    form
+    |> Map.merge(%{topics: topics, options: options, suggested: suggested})
+    |> with_params(Map.put(params, "topic_id", topic_id))
   end
 
   def with_params(form, params), do: Map.put(form, :data, to_form(params, as: :tagging))
 
   attr :form, :map, required: true
+  attr :show_picker?, :boolean, default: true
 
   def render(assigns) do
     form = assigns.form
-    selected = Enum.find(form.topics, &(&1.id == form.data[:topic_id].value))
-    assigns = assign(assigns, selected: selected, needs_topic?: is_nil(selected))
+    show_picker? = assigns.show_picker?
+    selected = if show_picker?, do: Enum.find(form.topics, &(&1.id == form.data[:topic_id].value))
+    needs_topic? = show_picker? and is_nil(selected)
+    assigns = assign(assigns, selected: selected, needs_topic?: needs_topic?)
 
     ~H"""
     <.form
@@ -41,12 +45,13 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
       phx-change={Taggings.event("change")}
       phx-submit={Taggings.event("save")}
     >
-      <div class="max-w-64">
+      <div :if={@show_picker?} class="max-w-64">
         <Combobox.field
           display_value={@selected && @selected.name}
           empty_message="No matching topic"
           field={@form.data[:topic_id]}
           id="item-tagging-topic"
+          testid="item-tagging-picker"
           label="Select topic"
           options_json={@form.options}
           placeholder="Search topics"

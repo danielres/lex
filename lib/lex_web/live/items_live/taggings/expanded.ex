@@ -7,6 +7,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   alias LexWeb.Live.Tagging.Components
 
   attr :groups, :list, required: true
+  attr :form, :map, required: true
   attr :authors, :map, required: true
   attr :scope, Lex.Scope, required: true
 
@@ -38,20 +39,31 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
             <% end %>
           </:title>
 
-          <Components.member_rows>
-            <Components.member_row
-              :for={tagging <- group.taggings}
-              scope={@scope}
-              author={@authors[tagging.tagged_by_membership_id]}
-            >
-              <Components.dimension
-                class="w-24 h-2 mt-1"
-                dimension={relevancy()}
-                level={tagging.dimensions["relevancy"]}
-                show_value?={false}
-              />
-            </Components.member_row>
-          </Components.member_rows>
+          <div
+            id={"item-topic-body-#{group.topic.id}"}
+            class="relative"
+            phx-hook="AutoAnimate"
+            data-testid={"item-topic-body-#{group.topic.id}"}
+          >
+            <%= if @form && @form.origin_topic_id == group.topic.id do %>
+              <Taggings.Form.render form={@form} show_picker?={false} />
+            <% else %>
+              <Components.member_rows>
+                <Components.member_row
+                  :for={tagging <- group.taggings}
+                  scope={@scope}
+                  author={@authors[tagging.tagged_by_membership_id]}
+                >
+                  <Components.dimension
+                    class="w-24 h-2 mt-1"
+                    dimension={relevancy()}
+                    level={tagging.dimensions["relevancy"]}
+                    show_value?={false}
+                  />
+                </Components.member_row>
+              </Components.member_rows>
+            <% end %>
+          </div>
         </Components.card>
       </Components.cards>
     </section>
