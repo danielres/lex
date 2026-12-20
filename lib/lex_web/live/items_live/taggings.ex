@@ -139,9 +139,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
       case Tagging.Item.set(form.tagging || item, topic_id, relevancy, scope) do
         {:ok, _tagging} ->
-          socket
-          |> hide_controls()
-          |> reload()
+          hide_controls(socket)
 
         {:error, error} ->
           Logger.error("Could not save item tagging: #{Exception.format_banner(:error, error)}")
@@ -163,7 +161,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     case form do
       %{tagging: %Tagging{} = tagging} ->
         case Tagging.Item.remove(item, tagging, scope) do
-          {:ok, _tagging} -> socket |> hide_controls() |> reload()
+          {:ok, _tagging} -> hide_controls(socket)
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
 
