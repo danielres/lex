@@ -1,5 +1,7 @@
 defmodule LexWeb.ItemsLive.Form.Draft do
+  alias Lex.Items
   alias Lex.Items.Schema
+  alias LexWeb.ItemsLive.Form.Automation
 
   defstruct [
     :type,
@@ -33,4 +35,101 @@ defmodule LexWeb.ItemsLive.Form.Draft do
 
   def editable_field_keys(fields),
     do: for(%Schema.Field{key: key, readonly?: false} <- fields, do: key)
+
+  def other_fields(form) do
+    form.type
+    |> Schema.other_fields(form.values["fields"] || %{})
+    |> Map.drop(form.removals)
+  end
+
+  def switch_type(form, type) do
+    values = Map.delete(form.values, "automation_state")
+    other = Schema.other_fields(type, values["fields"] || %{})
+    removals = Enum.filter(form.removals, &Map.has_key?(other, &1))
+    %{form | type: type, values: values, removals: removals, errors: %{}, step: 0}
+  end
+
+  def change(form, params) do
+    fields = params["fields"]
+
+    fields =
+      if is_map(fields),
+        do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
+        else: %{}
+
+    previous = form.values
+
+    values =
+      form
+      |> current_fields()
+      |> Enum.reduce(previous, fn
+        {:embed, _key}, values ->
+          values
+
+        %Schema.Field{readonly?: true}, values ->
+          values
+
+        %Schema.Field{key: "title"}, values ->
+          if is_binary(params["title"]),
+            do: Map.put(values, "title", params["title"]),
+            else: values
+
+        %Schema.Field{key: key}, values ->
+          patch = Map.take(fields, [key])
+          Map.update(values, "fields", patch, &Map.merge(&1, patch))
+      end)
+
+    Automation.clear_changed_outputs(values, previous, form.type)
+  end
+
+  def submit(form, original, types) do
+    schema = validation_schema(form, original, types)
+    {values, errors} = Schema.validate_item(schema, form.values)
+
+    if next_step?(form) do
+      keys = form |> current_fields() |> editable_field_keys()
+      errors = Map.take(errors, keys)
+      step = if errors == %{}, do: form.step + 1, else: form.step
+      {:continue, %{form | step: step, errors: errors}}
+    else
+      {values, errors} =
+        if original && not converting?(form),
+          do: update_values(original, form.values, steps(form), values, errors),
+          else: {values, errors}
+
+      if errors == %{}, do: {:ok, values}, else: {:continue, %{form | errors: errors}}
+    end
+  end
+
+  defp validation_schema(form, original, types) do
+    if converting?(form) do
+      source = Items.find_type_schema(types, original["type_id"])
+
+      edits =
+        form.values["fields"]
+        |> Map.drop(form.removals)
+        |> Map.reject(fn {key, value} -> original["fields"][key] == value end)
+
+      Schema.conversion_schema(form.type, source, edits)
+    else
+      form.type
+    end
+  end
+
+  defp update_values(original, draft, steps, values, errors) do
+    edited_keys = steps |> List.flatten() |> editable_field_keys()
+
+    changed_keys =
+      for {key, value} <- draft["fields"], value != original["fields"][key], do: key
+
+    keys = edited_keys ++ changed_keys
+    keys = if draft["title"] != original["title"], do: ["title" | keys], else: keys
+
+    values =
+      values
+      |> Map.take(["fields" | keys])
+      |> Map.update!("fields", &Map.take(&1, keys))
+
+    {values, Map.take(errors, keys)}
+  end
 end

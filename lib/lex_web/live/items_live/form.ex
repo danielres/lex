@@ -37,7 +37,7 @@ defmodule LexWeb.ItemsLive.Form do
   def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
     form = socket.assigns.form
 
-    if Map.has_key?(other_fields(form), key) do
+    if Map.has_key?(This.Draft.other_fields(form), key) do
       {:noreply, put_form(socket, removals: [key | form.removals])}
     else
       {:noreply, socket}
@@ -93,21 +93,9 @@ defmodule LexWeb.ItemsLive.Form do
     |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
-  defp other_fields(form) do
-    form.type
-    |> Items.Schema.other_fields(form.values["fields"] || %{})
-    |> Map.drop(form.removals)
-  end
-
   defp switch_type(socket, type) do
-    form = socket.assigns.form
-    values = Map.delete(form.values, "automation_state")
-    other = Items.Schema.other_fields(type, values["fields"] || %{})
-    removals = Enum.filter(form.removals, &Map.has_key?(other, &1))
-
-    socket
-    |> open(type, values)
-    |> put_form(removals: removals)
+    socket = clear_lookup(socket)
+    delegate_assign(socket, This.Draft.switch_type(socket.assigns.form, type))
   end
 
   def refresh_type(%{assigns: %{form: %{type: nil}}} = socket), do: socket
@@ -192,37 +180,11 @@ defmodule LexWeb.ItemsLive.Form do
   defp form_params(_params), do: %{}
 
   defp change(socket, params) do
-    fields = params["fields"]
-
-    fields =
-      if is_map(fields),
-        do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
-        else: %{}
-
-    %{type: type, values: previous, lookup: lookup} = socket.assigns.form
-
-    values =
-      socket.assigns.form
-      |> This.Draft.current_fields()
-      |> Enum.reduce(previous, fn
-        {:embed, _key}, values ->
-          values
-
-        %Items.Schema.Field{readonly?: true}, values ->
-          values
-
-        %Items.Schema.Field{key: "title"}, values ->
-          if is_binary(params["title"]),
-            do: Map.put(values, "title", params["title"]),
-            else: values
-
-        %Items.Schema.Field{key: key}, values ->
-          patch = Map.take(fields, [key])
-          Map.update(values, "fields", patch, &Map.merge(&1, patch))
-      end)
+    form = socket.assigns.form
+    values = This.Draft.change(form, params)
 
     socket =
-      case lookup do
+      case form.lookup do
         %{field: field, url: url} ->
           if String.trim(values["fields"][field] || "") == url,
             do: socket,
@@ -231,8 +193,6 @@ defmodule LexWeb.ItemsLive.Form do
         nil ->
           socket
       end
-
-    values = This.Automation.clear_changed_outputs(values, previous, type)
 
     put_form(socket, values: values)
   end
@@ -253,41 +213,11 @@ defmodule LexWeb.ItemsLive.Form do
 
   defp submit(socket, params, original) do
     socket = change(socket, params)
-    %{type: type, step: step, values: draft} = socket.assigns.form
-    schema = validation_schema(socket.assigns.form, original, socket.assigns.types)
-    {values, errors} = Items.Schema.validate_item(schema, draft)
-    steps = This.Draft.steps(socket.assigns.form)
+    form = socket.assigns.form
 
-    if step + 1 < length(steps) do
-      errors = Map.take(errors, steps |> Enum.at(step) |> This.Draft.editable_field_keys())
-
-      if errors == %{},
-        do: {:continue, put_form(socket, step: step + 1, errors: %{})},
-        else: {:continue, put_form(socket, errors: errors)}
-    else
-      {values, errors} =
-        if original && not This.Draft.converting?(socket.assigns.form),
-          do: update_values(original, draft, steps, values, errors),
-          else: {values, errors}
-
-      if errors == %{},
-        do: {:ok, socket, type, values},
-        else: {:continue, put_form(socket, errors: errors)}
-    end
-  end
-
-  defp validation_schema(form, original, types) do
-    if This.Draft.converting?(form) do
-      source = ItemsLive.Types.for_item(types, original)
-
-      edits =
-        form.values["fields"]
-        |> Map.drop(form.removals)
-        |> Map.reject(fn {key, value} -> original["fields"][key] == value end)
-
-      Items.Schema.conversion_schema(form.type, source, edits)
-    else
-      form.type
+    case This.Draft.submit(form, original, socket.assigns.types) do
+      {:continue, draft} -> {:continue, delegate_assign(socket, draft)}
+      {:ok, values} -> {:ok, socket, form.type, values}
     end
   end
 
@@ -401,7 +331,7 @@ defmodule LexWeb.ItemsLive.Form do
 
       <Components.OtherFields.render
         :if={@mode == :edit_item}
-        fields={other_fields(@form)}
+        fields={This.Draft.other_fields(@form)}
         remove_event={delegate_event("remove-field")}
       >
         <:title>
@@ -502,22 +432,5 @@ defmodule LexWeb.ItemsLive.Form do
 
   defp put_form(socket, updates) do
     delegate_assign(socket, Map.merge(socket.assigns.form, Map.new(updates)))
-  end
-
-  defp update_values(original, draft, steps, values, errors) do
-    edited_keys = steps |> List.flatten() |> This.Draft.editable_field_keys()
-
-    changed_keys =
-      for {key, value} <- draft["fields"], value != original["fields"][key], do: key
-
-    keys = edited_keys ++ changed_keys
-    keys = if draft["title"] != original["title"], do: ["title" | keys], else: keys
-
-    values =
-      values
-      |> Map.take(["fields" | keys])
-      |> Map.update!("fields", &Map.take(&1, keys))
-
-    {values, Map.take(errors, keys)}
   end
 end
