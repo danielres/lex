@@ -10,8 +10,6 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   require Logger
 
-  @topic_updates "topics:topics"
-
   def event(name), do: delegate_event(name)
 
   def on_mount(_params, _session, socket), do: delegate_assign(socket, initial_state())
@@ -39,7 +37,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp subscribe(socket, subscription) do
     if connected?(socket) do
-      PubSub.subscribe(Lex.PubSub, @topic_updates)
+      Topic.subscribe()
       PubSub.subscribe(Lex.PubSub, subscription)
     end
 
@@ -51,7 +49,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     if subscription && connected?(socket) do
       PubSub.unsubscribe(Lex.PubSub, subscription)
-      PubSub.unsubscribe(Lex.PubSub, @topic_updates)
+      Topic.unsubscribe()
     end
 
     delegate_assign(socket, initial_state())

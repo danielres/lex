@@ -80,6 +80,11 @@ defmodule Lex.Topics.Topic do
     end
   end
 
+  @updates_topic "topics:topics"
+
+  def subscribe, do: Phoenix.PubSub.subscribe(Lex.PubSub, @updates_topic)
+  def unsubscribe, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, @updates_topic)
+
   pub_sub do
     module Phoenix.PubSub
     name Lex.PubSub
