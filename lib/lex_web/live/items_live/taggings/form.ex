@@ -6,11 +6,11 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
 
-  def build(origin_topic_id \\ nil, tagging \\ nil) do
+  def build(fixed_topic_id \\ nil, tagging \\ nil) do
     relevancy = if tagging, do: tagging.dimensions["relevancy"], else: "1"
 
-    %{origin_topic_id: origin_topic_id, tagging: tagging}
-    |> with_params(%{"topic_id" => origin_topic_id, "relevancy" => relevancy})
+    %{fixed_topic_id: fixed_topic_id, tagging: tagging}
+    |> with_params(%{"relevancy" => relevancy})
   end
 
   def with_topics(form, topics) do
@@ -25,6 +25,11 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
   end
 
   def with_params(form, params), do: Map.put(form, :data, to_form(params, as: :tagging))
+
+  def values(form, params) do
+    topic_id = form.fixed_topic_id || params["topic_id"]
+    {topic_id, params["relevancy"]}
+  end
 
   attr :form, :map, required: true
   attr :show_picker?, :boolean, default: true

@@ -45,7 +45,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
             phx-hook="AutoAnimate"
             data-testid={"item-topic-body-#{group.topic.id}"}
           >
-            <%= if @form && @form.origin_topic_id == group.topic.id do %>
+            <%= if @form && @form.fixed_topic_id == group.topic.id do %>
               <Taggings.Form.render form={@form} show_picker?={false} />
             <% else %>
               <Components.member_rows>

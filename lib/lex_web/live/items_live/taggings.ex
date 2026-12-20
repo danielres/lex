@@ -113,7 +113,7 @@ defmodule LexWeb.ItemsLive.Taggings do
   defp handle_expanded_event(socket, "rate", %{"topic_id" => topic_id}) do
     form = socket.assigns.taggings.form
 
-    if form && form.origin_topic_id == topic_id do
+    if form && form.fixed_topic_id == topic_id do
       close_form(socket)
     else
       open_inline_form(socket, topic_id)
@@ -134,9 +134,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     scope = socket.assigns.scope
 
     if form do
-      topic_id = form.origin_topic_id || params["topic_id"]
+      {topic_id, relevancy} = This.Form.values(form, params)
 
-      case Tagging.Item.set(form.tagging || item, topic_id, params["relevancy"], scope) do
+      case Tagging.Item.set(form.tagging || item, topic_id, relevancy, scope) do
         {:ok, _tagging} ->
           socket
           |> hide_controls()
@@ -195,8 +195,8 @@ defmodule LexWeb.ItemsLive.Taggings do
     case form do
       nil when groups == [] -> collapse(socket)
       nil -> socket
-      %{origin_topic_id: nil} -> load_topic_picker(socket, form)
-      %{origin_topic_id: id} -> open_inline_form(socket, id, form)
+      %{fixed_topic_id: nil} -> load_topic_picker(socket, form)
+      %{fixed_topic_id: id} -> open_inline_form(socket, id, form)
     end
   end
 
@@ -241,7 +241,7 @@ defmodule LexWeb.ItemsLive.Taggings do
   @impl true
   def render(assigns) do
     form = assigns.data.form
-    inline_form = if form && form.origin_topic_id, do: form
+    inline_form = if form && form.fixed_topic_id, do: form
     assigns = assign(assigns, :inline_form, inline_form)
 
     ~H"""
