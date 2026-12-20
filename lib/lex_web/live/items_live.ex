@@ -73,11 +73,10 @@ defmodule LexWeb.ItemsLive do
     do: {:noreply, socket}
 
   @impl true
-  def handle_info(%Notification{resource: Items.Type} = notification, socket) do
-    {:noreply, socket} = This.Types.handle_info(notification, socket)
-
+  def handle_info(%Notification{resource: Items.Type}, socket) do
     socket =
       socket
+      |> This.Types.load()
       |> This.Form.refresh_type()
       |> This.Index.refresh_previews()
 
