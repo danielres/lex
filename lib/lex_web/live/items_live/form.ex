@@ -187,9 +187,7 @@ defmodule LexWeb.ItemsLive.Form do
           Ash.update(item, attrs, scope: scope)
 
         nil ->
-          key = type["id"]
-          ref = if Items.Schema.Presets.fetch(key), do: "preset_key", else: "item_type_id"
-          Ash.create(Items.Item, Map.put(attrs, ref, key), scope: scope)
+          Items.create(type["id"], attrs, scope)
       end
 
     case result do

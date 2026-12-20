@@ -11,6 +11,11 @@ defmodule Lex.Items do
     resource Type
   end
 
+  def create(type_key, attrs, scope) do
+    reference = if Schema.Presets.fetch(type_key), do: "preset_key", else: "item_type_id"
+    Ash.create(Item, Map.put(attrs, reference, type_key), scope: scope)
+  end
+
   def list(scope),
     do: Item |> Ash.Query.sort(inserted_at: :desc, id: :desc) |> Ash.read(scope: scope)
 
