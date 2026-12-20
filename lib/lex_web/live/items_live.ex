@@ -11,7 +11,6 @@ defmodule LexWeb.ItemsLive do
   alias LexWeb.UI
 
   delegate(:index, This.Index, events: false, info: false)
-  delegate(:show, This.Show, mount: false, info: false)
   delegate(:form, This.Form, info: false)
   delegate(:taggings, This.Taggings, info: false)
   delegate(:types, This.Types, events: false, info: false)
@@ -37,6 +36,40 @@ defmodule LexWeb.ItemsLive do
   def handle_event("reset", _params, %{assigns: %{live_action: :index}} = socket) do
     {:noreply, reset(socket)}
   end
+
+  def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
+    if Access.can?(socket.assigns.scope, :author_shared_content) do
+      [type | _] = socket.assigns.types
+      socket = socket |> assign(:mode, :add_item) |> This.Form.open(type, nil)
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("edit", _params, %{assigns: %{mode: :view}} = socket) do
+    if Access.can?(socket.assigns.scope, :author_shared_content) do
+      item = socket.assigns.selected
+      type = This.Types.for_item(socket.assigns.types, item)
+
+      socket =
+        socket
+        |> This.Taggings.collapse()
+        |> assign(:mode, :edit_item)
+        |> This.Form.open(type, item)
+
+      {:noreply, socket}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
+    {:noreply, socket |> This.Form.reset() |> open(socket.assigns.item.id)}
+  end
+
+  def handle_event(event, _params, socket) when event in ~w(add edit cancel reset),
+    do: {:noreply, socket}
 
   @impl true
   def handle_info(%Notification{resource: Items.Type} = notification, socket) do
@@ -85,7 +118,7 @@ defmodule LexWeb.ItemsLive do
     Ash.get(Items.Item, id, scope: socket.assigns.scope, not_found_error?: false)
   end
 
-  def open(socket, id) do
+  defp open(socket, id) do
     case fetch_item(socket, id) do
       {:ok, %Items.Item{} = item} ->
         show_item(socket, item)
@@ -214,7 +247,7 @@ defmodule LexWeb.ItemsLive do
     <Layouts.action_button
       :if={@can_author?}
       icon="hero-plus-micro"
-      phx-click="form:add"
+      phx-click="add"
       title="Add item"
     />
     """
@@ -226,7 +259,7 @@ defmodule LexWeb.ItemsLive do
       :if={@can_author?}
       icon="hero-pencil-mini"
       data-testid="item-edit"
-      phx-click="show:edit"
+      phx-click="edit"
       title="Edit item"
     />
     """
@@ -237,6 +270,6 @@ defmodule LexWeb.ItemsLive do
   defp page_title(_mode, %{"title" => title}), do: title
 
   defp done_event(:add_item), do: "reset"
-  defp done_event(:edit_item), do: "form:cancel"
+  defp done_event(:edit_item), do: "cancel"
   defp done_event(_mode), do: nil
 end

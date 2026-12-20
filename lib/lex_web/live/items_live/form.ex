@@ -3,7 +3,6 @@ defmodule LexWeb.ItemsLive.Form do
   use LiveDelegate, path: [:form]
 
   alias __MODULE__, as: This
-  alias Lex.Accounts.Membership.Access
   alias Lex.Items
   alias LexWeb.ItemsLive
   alias LexWeb.ItemsLive.Components
@@ -16,18 +15,6 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   @impl true
-  def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
-    [type | _] = socket.assigns.types
-
-    if Access.can?(socket.assigns.scope, :author_shared_content),
-      do: {:noreply, socket |> assign(:mode, :add_item) |> open(type, nil)},
-      else: {:noreply, socket}
-  end
-
-  def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.item.id)}
-  end
-
   def handle_event("change-type", _params, %{assigns: %{mode: :edit_item}} = socket) do
     {:noreply, put_form(socket, choosing_type?: true)}
   end
