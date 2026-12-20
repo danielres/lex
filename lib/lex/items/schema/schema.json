@@ -69,7 +69,12 @@
     "preview": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/fieldEntry"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {"$ref": "#/$defs/key"}
+        },
+        "required": ["field"]
       },
       "minItems": 0,
       "maxItems": 64

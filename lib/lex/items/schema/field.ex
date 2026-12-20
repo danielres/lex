@@ -12,7 +12,7 @@ defmodule Lex.Items.Schema.Field do
     label_hidden?: false
   ]
 
-  def resolve(field, entry, layout) do
+  def resolve(field, entry) do
     label = entry["label"]
 
     %__MODULE__{
@@ -22,7 +22,7 @@ defmodule Lex.Items.Schema.Field do
       placeholder: field["placeholder"],
       required?: field["required"] == true,
       readonly?: field["readonly"] == true or entry["readonly"] == true,
-      label_hidden?: label == false or (is_nil(label) and layout == "preview")
+      label_hidden?: label == false
     }
   end
 end

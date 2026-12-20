@@ -291,7 +291,7 @@ defmodule Lex.Items.Schema do
     by_key = Map.new(fields, &{&1["key"], &1})
     steps = type[layout] || [default_entries(fields)]
 
-    Enum.map(steps, &resolve_entries(&1, by_key, layout))
+    Enum.map(steps, &resolve_entries(&1, by_key))
   end
 
   def presentation_fields(type, layout) when layout in ~w(preview view) do
@@ -305,7 +305,7 @@ defmodule Lex.Items.Schema do
         entries -> entries
       end
 
-    presentation = resolve_entries(entries, by_key, layout)
+    presentation = resolve_entries(entries, by_key)
 
     if layout == "view",
       do: Enum.reject(presentation, &match?(%Schema.Field{key: "title"}, &1)),
@@ -314,14 +314,14 @@ defmodule Lex.Items.Schema do
 
   defp default_entries(fields), do: Enum.map(fields, &%{"field" => &1["key"]})
 
-  defp resolve_entries(entries, fields, layout) do
-    Enum.map(entries, &resolve_entry(&1, fields, layout))
+  defp resolve_entries(entries, fields) do
+    Enum.map(entries, &resolve_entry(&1, fields))
   end
 
-  defp resolve_entry(%{"embed" => %{"from" => key}}, _fields, _layout), do: {:embed, key}
+  defp resolve_entry(%{"embed" => %{"from" => key}}, _fields), do: {:embed, key}
 
-  defp resolve_entry(%{"field" => key} = entry, fields, layout) do
-    Schema.Field.resolve(Map.fetch!(fields, key), entry, layout)
+  defp resolve_entry(%{"field" => key} = entry, fields) do
+    Schema.Field.resolve(Map.fetch!(fields, key), entry)
   end
 
   def other_fields(schema, fields) do
