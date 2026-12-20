@@ -53,7 +53,7 @@ defmodule Lex.MixProject do
       {:toast, "~> 0.3.1"},
       {:tzdata, "~> 1.1"},
       {:y_ex, "~> 0.13.0"},
-      {:live_delegate, "~> 0.1.2"},
+      {:live_delegate, path: "packages/live_delegate"},
       {:sourceror, "~> 1.8", only: [:dev, :test]},
       {:ash_typescript, "~> 0.19"},
       {:usage_rules, "~> 1.0", only: [:dev]},
