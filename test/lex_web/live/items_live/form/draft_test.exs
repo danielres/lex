@@ -19,16 +19,28 @@ defmodule LexWeb.ItemsLive.Form.DraftTest do
     refute Map.has_key?(saved["fields"], "phone")
   end
 
+  test "only undeclared fields can be marked for removal" do
+    values = %{"fields" => %{"phone" => "123", "legacy" => "old"}}
+    draft = %Draft{type: Presets.fetch("contact"), values: values}
+    assert Draft.remove_field(draft, "phone") == draft
+    removed = Draft.remove_field(draft, "legacy")
+    assert Draft.other_fields(removed) == %{}
+    assert removed.removals == ["legacy"]
+    assert removed.values == values
+  end
+
   test "video creation validates each step and preserves the readonly URL" do
     draft = %Draft{type: Presets.fetch("video")}
     assert {:continue, %{step: 0, errors: %{"url" => _}}} = Draft.submit(draft, nil, [])
     url = "https://youtu.be/eQxrcCr6UAc"
-    values = Draft.change(draft, %{"fields" => %{"url" => url}})
-    assert {:continue, second} = Draft.submit(%{draft | values: values}, nil, [])
+    first = Draft.change(draft, %{"fields" => %{"url" => url}})
+    assert {:continue, second} = Draft.submit(first, nil, [])
     assert second.step == 1
+    assert Draft.previous_step(second) == first
+    assert Draft.previous_step(first) == first
     edited = Draft.change(second, %{"title" => "Video", "fields" => %{"url" => "ignored"}})
 
     assert {:ok, %{"fields" => %{"url" => ^url}}} =
-             Draft.submit(%{second | values: edited}, nil, [])
+             Draft.submit(edited, nil, [])
   end
 end

@@ -34,13 +34,8 @@ defmodule LexWeb.ItemsLive.Form do
     do: {:noreply, socket}
 
   def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
-    form = socket.assigns.form
-
-    if Map.has_key?(This.Draft.other_fields(form), key) do
-      {:noreply, put_form(socket, removals: [key | form.removals])}
-    else
-      {:noreply, socket}
-    end
+    draft = This.Draft.remove_field(socket.assigns.form, key)
+    {:noreply, delegate_assign(socket, draft)}
   end
 
   def handle_event("change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
@@ -50,7 +45,8 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event("back", _params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
-    {:noreply, previous_step(socket)}
+    draft = This.Draft.previous_step(socket.assigns.form)
+    {:noreply, delegate_assign(socket, draft)}
   end
 
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
@@ -181,28 +177,18 @@ defmodule LexWeb.ItemsLive.Form do
   defp form_params(_params), do: %{}
 
   defp change(socket, params) do
-    form = socket.assigns.form
-    values = This.Draft.change(form, params)
+    draft = This.Draft.change(socket.assigns.form, params)
+    socket = delegate_assign(socket, draft)
 
-    socket =
-      case form.lookup do
-        %{field: field, url: url} ->
-          if String.trim(values["fields"][field] || "") == url,
-            do: socket,
-            else: clear_lookup(socket)
+    case draft.lookup do
+      nil ->
+        socket
 
-        nil ->
-          socket
-      end
-
-    put_form(socket, values: values)
+      %{field: field, url: url} ->
+        current_url = String.trim(draft.values["fields"][field] || "")
+        if current_url == url, do: socket, else: clear_lookup(socket)
+    end
   end
-
-  defp previous_step(%{assigns: %{form: %{step: step}}} = socket) when step > 0 do
-    put_form(socket, step: step - 1, errors: %{})
-  end
-
-  defp previous_step(socket), do: socket
 
   defp submit(
          %{assigns: %{form: %{lookup: %{}}}} = socket,

@@ -14,7 +14,7 @@ defmodule LexWeb.ItemsLive.Form.Draft do
     step: 0
   ]
 
-  def steps(form), do: Schema.form_steps(form.type, item_layout(form))
+  defp steps(form), do: Schema.form_steps(form.type, item_layout(form))
   def current_fields(form), do: Enum.at(steps(form), form.step)
 
   def next_step?(form) do
@@ -49,6 +49,15 @@ defmodule LexWeb.ItemsLive.Form.Draft do
     %{form | type: type, values: values, removals: removals, errors: %{}, step: 0}
   end
 
+  def remove_field(form, key) do
+    if Map.has_key?(other_fields(form), key),
+      do: %{form | removals: [key | form.removals]},
+      else: form
+  end
+
+  def previous_step(%{step: 0} = form), do: form
+  def previous_step(form), do: %{form | step: form.step - 1, errors: %{}}
+
   def change(form, params) do
     fields = params["fields"]
 
@@ -79,7 +88,7 @@ defmodule LexWeb.ItemsLive.Form.Draft do
           Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
 
-    Automation.clear_changed_outputs(values, previous, form.type)
+    %{form | values: Automation.clear_changed_outputs(values, previous, form.type)}
   end
 
   def submit(form, original, types) do
