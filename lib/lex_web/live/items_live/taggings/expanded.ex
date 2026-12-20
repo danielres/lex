@@ -54,7 +54,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
                 >
                   <Components.dimension
                     class="w-24 h-2 mt-1"
-                    dimension={relevancy()}
+                    dimension={Dimensions.relevancy()}
                     level={tagging.dimensions["relevancy"]}
                     show_value?={false}
                   />
@@ -67,6 +67,4 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
     </section>
     """
   end
-
-  defp relevancy, do: Dimensions.get!("item", "relevancy")
 end

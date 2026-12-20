@@ -72,7 +72,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         ]}
       >
         <Components.rating_input
-          dimension={relevancy()}
+          dimension={Dimensions.relevancy()}
           field={@form.data[:relevancy]}
           minimum={1}
         />
@@ -110,6 +110,4 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
     </.form>
     """
   end
-
-  defp relevancy, do: Dimensions.get!("item", "relevancy")
 end

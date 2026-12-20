@@ -29,6 +29,8 @@ defmodule Lex.Topics.Dimensions do
     }
   }
 
+  def relevancy, do: get!("item", "relevancy")
+
   def all_for(taggable_type) do
     @definitions
     |> Map.fetch!(taggable_type)

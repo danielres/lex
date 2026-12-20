@@ -19,7 +19,7 @@ defmodule LexWeb.ItemsLive.Taggings.Compact do
       >
         <span class="truncate font-semibold clickable uppercase">{group.topic.name}</span>
         <Components.dimension
-          dimension={relevancy()}
+          dimension={Dimensions.relevancy()}
           level={group.average_relevancy}
           show_value?={false}
           class="w-full h-1"
@@ -28,6 +28,4 @@ defmodule LexWeb.ItemsLive.Taggings.Compact do
     </div>
     """
   end
-
-  defp relevancy, do: Dimensions.get!("item", "relevancy")
 end
