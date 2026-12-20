@@ -40,7 +40,6 @@ defmodule LexWeb.ItemsLive.Form do
       when mode in [:add_item, :edit_item] do
     case Items.find_type_schema(socket.assigns.types, id) do
       nil -> {:noreply, socket}
-      type when mode == :add_item -> {:noreply, open(socket, type, nil)}
       type -> {:noreply, switch_type(socket, type)}
     end
   end
