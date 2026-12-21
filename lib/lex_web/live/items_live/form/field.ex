@@ -10,6 +10,15 @@ defmodule LexWeb.ItemsLive.Form.Field do
   attr :field, Schema.Field, required: true
   attr :value, :string, required: true
 
+  def render(%{field: %Schema.Field{type: "image", readonly?: true}} = assigns) do
+    ~H"""
+    <div :if={@value not in [nil, ""]}>
+      <Components.FieldValue.render label={@field.label} type="image" value={@value} />
+      <.attribution credit={@credit} />
+    </div>
+    """
+  end
+
   def render(assigns) do
     {id, name} = input_attributes(assigns.field.key)
     assigns = assign(assigns, id: id, name: name)
@@ -40,12 +49,6 @@ defmodule LexWeb.ItemsLive.Form.Field do
         value={@value}
       />
       <.attribution credit={@credit} />
-      <Components.FieldValue.render
-        :if={@field.readonly? and @field.type == "image" and @value not in [nil, ""]}
-        label={@field.label}
-        type="image"
-        value={@value}
-      />
     </div>
     """
   end
