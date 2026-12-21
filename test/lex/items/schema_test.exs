@@ -88,7 +88,7 @@ defmodule Lex.Items.SchemaTest do
              Schema.validate(Map.put(contact, "view", [%{"field" => "unknown"}]), nil)
 
     rule = %{
-      "on_paste" => "url",
+      "on_change" => "url",
       "action" => "random_string",
       "map_outputs" => %{"unknown" => "title"}
     }

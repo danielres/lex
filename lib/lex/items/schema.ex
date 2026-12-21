@@ -136,7 +136,7 @@ defmodule Lex.Items.Schema do
   defp validate_automations(_rules, _fields), do: {:error, "Provide an array of automations."}
 
   defp validate_automation(
-         %{"on_paste" => source, "action" => action, "map_outputs" => mapping} = rule,
+         %{"on_change" => source, "action" => action, "map_outputs" => mapping} = rule,
          fields
        ) do
     field_types = Map.new(fields, &{&1["key"], &1["type"]})
@@ -152,7 +152,7 @@ defmodule Lex.Items.Schema do
         error -> {:error, error}
       end
     else
-      {:error, ~s(#{action} needs a declared URL field for on_paste. Check "#{source}".)}
+      {:error, ~s(#{action} needs a declared URL field for on_change. Check "#{source}".)}
     end
   end
 
@@ -183,7 +183,7 @@ defmodule Lex.Items.Schema do
 
   def data_fetcher(type), do: Enum.find(type["automations"], &(&1["action"] == "data_fetcher"))
 
-  def data_fetcher_source(type), do: data_fetcher(type)["on_paste"]
+  def data_fetcher_source(type), do: data_fetcher(type)["on_change"]
 
   def embed_url(type, item, key) do
     resolved_key = data_fetcher(type)["map_outputs"]["resolved_url"]
@@ -195,7 +195,7 @@ defmodule Lex.Items.Schema do
   end
 
   defp validate_automation_targets(rules) do
-    sources = for %{"action" => "data_fetcher", "on_paste" => key} <- rules, do: key
+    sources = for %{"action" => "data_fetcher", "on_change" => key} <- rules, do: key
     targets = for %{"map_outputs" => outputs} <- rules, key <- Map.values(outputs), do: key
 
     cond do

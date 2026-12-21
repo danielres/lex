@@ -141,7 +141,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   defp type_with_mapping(mapping) do
     %{
       "automations" => [
-        %{"action" => "data_fetcher", "on_paste" => "url", "map_outputs" => mapping}
+        %{"action" => "data_fetcher", "on_change" => "url", "map_outputs" => mapping}
       ]
     }
   end

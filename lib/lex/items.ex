@@ -47,11 +47,11 @@ defmodule Lex.Items do
     end
   end
 
-  def paste_rules(scope, type_key, field) do
+  def change_rules(scope, type_key, field) do
     with {:ok, true} <-
            Access.check_privilege(scope.user, scope.space.id, :author_shared_content),
          {:ok, %{} = type} <- schema(type_key, scope: scope) do
-      Enum.filter(type["automations"], &(&1["on_paste"] == field))
+      Enum.filter(type["automations"], &(&1["on_change"] == field))
     else
       _other -> []
     end

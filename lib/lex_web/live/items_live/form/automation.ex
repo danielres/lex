@@ -32,7 +32,7 @@ defmodule LexWeb.ItemsLive.Form.Automation do
 
   def clear_changed_outputs(draft, previous, type) do
     Enum.reduce(type["automations"], draft, fn rule, draft ->
-      source = rule["on_paste"]
+      source = rule["on_change"]
       url = String.trim(Schema.item_value(draft, source) || "")
       previous_url = String.trim(Schema.item_value(previous, source) || "")
 
@@ -50,7 +50,7 @@ defmodule LexWeb.ItemsLive.Form.Automation do
         generated && generated.prefilled? && Schema.item_value(draft, field) == generated.value
 
       draft =
-        if field != rule["on_paste"] and (output in dependent || unchanged_prefill?),
+        if field != rule["on_change"] and (output in dependent || unchanged_prefill?),
           do: put_value(draft, field, ""),
           else: draft
 

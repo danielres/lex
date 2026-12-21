@@ -206,7 +206,7 @@ defmodule LexWeb.ItemsLive.Form do
          ^url <- String.trim(raw_url),
          true <- Items.Schema.valid_url?(url) do
       scope
-      |> Items.paste_rules(id, field)
+      |> Items.change_rules(id, field)
       |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
     else
       _other -> socket
@@ -283,7 +283,7 @@ defmodule LexWeb.ItemsLive.Form do
     ~H"""
     <% step_fields = This.Draft.current_fields(@form) %>
     <% next? = This.Draft.next_step?(@form) %>
-    <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
+    <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_change"]) %>
     <.form
       id={"item-form-#{@form.type["id"]}-#{@form.step}"}
       for={%{}}

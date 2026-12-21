@@ -6,7 +6,7 @@ defmodule Lex.Items.Schema.Presets do
     "name": "Video",
     "automations": [
       {
-        "on_paste": "url",
+        "on_change": "url",
         "action": "data_fetcher",
         "map_outputs": {
           "title": "title",
@@ -68,7 +68,7 @@ defmodule Lex.Items.Schema.Presets do
     "name": "Place",
     "automations": [
       {
-        "on_paste": "url",
+        "on_change": "url",
         "action": "data_fetcher",
         "map_outputs": {
           "title": "title",

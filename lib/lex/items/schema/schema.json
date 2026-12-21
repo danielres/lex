@@ -93,7 +93,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "on_paste": {
+          "on_change": {
             "$ref": "#/$defs/key"
           },
           "action": {
@@ -116,7 +116,7 @@
           }
         },
         "required": [
-          "on_paste",
+          "on_change",
           "action",
           "map_outputs"
         ]
