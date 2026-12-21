@@ -40,7 +40,10 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event("change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
       when is_map(params) and mode in [:add_item, :edit_item] do
-    {:noreply, change(socket, params)}
+    previous = socket.assigns.form
+    socket = change(socket, params)
+    changes = This.Automation.changed_urls(previous, socket.assigns.form)
+    {:noreply, Enum.reduce(changes, socket, &run_automations/2)}
   end
 
   def handle_event("back", _params, %{assigns: %{mode: mode}} = socket)
@@ -70,15 +73,6 @@ defmodule LexWeb.ItemsLive.Form do
         %{assigns: %{mode: :edit_item, item: %{id: id}}} = socket
       ) do
     {:noreply, delete(socket, id)}
-  end
-
-  def handle_event(
-        "paste",
-        %{"type_id" => id, "field" => field, "url" => url},
-        %{assigns: %{mode: mode}} = socket
-      )
-      when mode in [:add_item, :edit_item] do
-    {:noreply, paste(socket, id, field, url)}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
@@ -195,22 +189,13 @@ defmodule LexWeb.ItemsLive.Form do
     end
   end
 
-  defp paste(socket, id, field, url) do
-    form = socket.assigns.form
+  defp run_automations({field, url}, socket) do
     scope = socket.assigns.scope
-    step_fields = This.Draft.current_fields(form)
+    type_id = socket.assigns.form.type["id"]
 
-    with %{"id" => ^id} <- form.type,
-         true <- field in This.Draft.editable_field_keys(step_fields),
-         raw_url when is_binary(raw_url) <- form.values["fields"][field],
-         ^url <- String.trim(raw_url),
-         true <- Items.Schema.valid_url?(url) do
-      scope
-      |> Items.change_rules(id, field)
-      |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
-    else
-      _other -> socket
-    end
+    scope
+    |> Items.change_rules(type_id, field, url)
+    |> Enum.reduce(socket, &run_rule(&2, &1, field, url))
   end
 
   def finish_lookup(
@@ -283,7 +268,7 @@ defmodule LexWeb.ItemsLive.Form do
     ~H"""
     <% step_fields = This.Draft.current_fields(@form) %>
     <% next? = This.Draft.next_step?(@form) %>
-    <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_change"]) %>
+    <% automation_fields = MapSet.new(@form.type["automations"], & &1["on_change"]) %>
     <.form
       id={"item-form-#{@form.type["id"]}-#{@form.step}"}
       for={%{}}
@@ -305,7 +290,7 @@ defmodule LexWeb.ItemsLive.Form do
               credit={This.Automation.attribution(@form.values, field.key)}
               error={@form.errors[field.key]}
               field={field}
-              paste?={MapSet.member?(paste_fields, field.key)}
+              automation?={MapSet.member?(automation_fields, field.key)}
               value={Items.Schema.item_value(@form.values, field.key)}
             />
         <% end %>
@@ -378,7 +363,7 @@ defmodule LexWeb.ItemsLive.Form do
     """
   end
 
-  defp run_paste_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
+  defp run_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
     socket
     |> clear_lookup()
     |> put_form(lookup: %{field: field, url: url, mapping: mapping})
@@ -387,7 +372,7 @@ defmodule LexWeb.ItemsLive.Form do
     end)
   end
 
-  defp run_paste_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
+  defp run_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
     form = socket.assigns.form
 
     case Items.Automations.run(action, url) do

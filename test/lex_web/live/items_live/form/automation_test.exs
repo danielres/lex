@@ -5,6 +5,20 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   alias LexWeb.ItemsLive.Form
   alias LexWeb.ItemsLive.Form.Automation
 
+  test "only changed source URLs trigger automations, once per source" do
+    rule = %{"on_change" => "url"}
+    type = %{"automations" => [rule, rule]}
+    previous = %Form.Draft{type: type}
+    url = "https://youtu.be/eQxrcCr6UAc"
+    draft = %{previous | values: %{"fields" => %{"url" => url}}}
+    assert Automation.changed_urls(previous, draft) == [{"url", url}]
+
+    edited = %{draft | values: %{"title" => "Edited", "fields" => %{"url" => " #{url} "}}}
+    assert Automation.changed_urls(draft, edited) == []
+    assert Automation.changed_urls(draft, previous) == []
+    assert Automation.changed_urls(draft, put_in(draft.values["fields"]["url"], "https://")) == []
+  end
+
   test "renaming a type preserves the draft and tracks generated values across URL changes" do
     type = Schema.Presets.fetch("video")
     renamed = Map.put(type, "name", "Film")
@@ -129,7 +143,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
            ]["creator"] == "My creator"
   end
 
-  test "a dependent output mapped to the paste field preserves the new URL" do
+  test "a dependent output mapped to the source field preserves the new URL" do
     type = type_with_mapping(%{"resolved_url" => "url", "address" => "location"})
     previous = %{"fields" => %{"url" => "https://example.com/old", "location" => "Old address"}}
     changed = put_in(previous, ["fields", "url"], "https://example.com/new")

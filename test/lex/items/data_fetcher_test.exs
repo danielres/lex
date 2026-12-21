@@ -3,6 +3,13 @@ defmodule Lex.Items.DataFetcherTest do
 
   alias Lex.Items.DataFetcher
 
+  test "only implemented providers trigger automatic lookups" do
+    assert DataFetcher.supports?("https://youtu.be/eQxrcCr6UAc")
+    assert DataFetcher.supports?("https://maps.app.goo.gl/AbC")
+    refute DataFetcher.supports?("https://open.spotify.com/track/123")
+    refute DataFetcher.supports?("https://example.com")
+  end
+
   test "provider detection requires a video, a destination or a share token" do
     assert DataFetcher.provider("https://WWW.YouTube.com/watch?v=eQxrcCr6UAc") == "youtube"
     assert DataFetcher.provider("https://youtu.be/eQxrcCr6UAc") == "youtube"

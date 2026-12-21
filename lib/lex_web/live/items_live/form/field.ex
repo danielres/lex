@@ -4,10 +4,10 @@ defmodule LexWeb.ItemsLive.Form.Field do
   alias Lex.Items.Schema
   alias LexWeb.ItemsLive.Components
 
+  attr :automation?, :boolean, required: true
   attr :credit, :map, required: true
   attr :error, :string, required: true
   attr :field, Schema.Field, required: true
-  attr :paste?, :boolean, required: true
   attr :value, :string, required: true
 
   def render(assigns) do
@@ -29,11 +29,11 @@ defmodule LexWeb.ItemsLive.Form.Field do
       <.input
         readonly={@field.readonly?}
         inert={@field.readonly?}
-        data-paste-field={if @paste? and not @field.readonly?, do: @field.key}
         errors={List.wrap(@error)}
         id={@id}
         label={if !@field.label_hidden?, do: @field.label}
         name={@name}
+        phx-debounce={if @automation? and not @field.readonly?, do: "500"}
         placeholder={@field.placeholder}
         required={@field.required? and !@field.readonly?}
         type={field_input_type(@field.type)}

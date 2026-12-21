@@ -44,6 +44,8 @@ defmodule Lex.Items.DataFetcher do
 
   def embed(_url), do: nil
 
+  def supports?(url), do: provider(url) in ~w(youtube google_maps)
+
   def provider(url), do: detect_provider(parse_url(url))
 
   defp parse_url(url), do: url |> URI.parse() |> normalize_host()
