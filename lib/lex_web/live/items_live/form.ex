@@ -273,7 +273,6 @@ defmodule LexWeb.ItemsLive.Form do
       id={"item-form-#{@form.type["id"]}-#{@form.step}"}
       for={%{}}
       as={:item}
-      data-type-id={@form.type["id"]}
       data-testid="item-form"
       phx-change={delegate_event("change")}
       phx-submit={delegate_event("save")}

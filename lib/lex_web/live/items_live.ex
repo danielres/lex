@@ -211,30 +211,28 @@ defmodule LexWeb.ItemsLive do
         <This.Taggings.render data={@taggings} scope={@scope} />
       </:page_extras>
 
-      <div id="items-page" phx-hook="Items">
-        <This.Index.render
-          class={@mode != :list && "hidden"}
-          scope={@scope}
-          empty?={MapSet.size(@index.preview_ids) == 0}
-          item_stream={@streams.items}
-          types={@types}
-        />
+      <This.Index.render
+        class={@mode != :list && "hidden"}
+        scope={@scope}
+        empty?={MapSet.size(@index.preview_ids) == 0}
+        item_stream={@streams.items}
+        types={@types}
+      />
 
-        <This.Show.render
-          :if={@mode == :view}
-          item={@selected}
-          type={@selected_type}
-        />
+      <This.Show.render
+        :if={@mode == :view}
+        item={@selected}
+        type={@selected_type}
+      />
 
-        <This.Form.render
-          :if={@mode in [:add_item, :edit_item]}
-          can_author?={@can_author?}
-          class="space-y-3"
-          form={@form}
-          mode={@mode}
-          types={@types}
-        />
-      </div>
+      <This.Form.render
+        :if={@mode in [:add_item, :edit_item]}
+        can_author?={@can_author?}
+        class="space-y-3"
+        form={@form}
+        mode={@mode}
+        types={@types}
+      />
     </Layouts.app>
     """
   end
