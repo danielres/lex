@@ -3,6 +3,10 @@ defmodule Lex.Items.DataFetcher.YouTube do
   @thumbnail_sizes ~w(maxres standard high medium default)
   @video_id ~r/\A[A-Za-z0-9_-]{11}\z/
 
+  def matches?(%URI{scheme: scheme} = uri) do
+    scheme in ~w(http https) and match?({:ok, _}, video_id(uri))
+  end
+
   def resolve(%URI{} = uri, opts \\ []) do
     api_key = Keyword.get_lazy(opts, :api_key, fn -> System.get_env("YOUTUBE_DATA_API_KEY") end)
     http_get = Keyword.get(opts, :http_get, &Req.get/2)

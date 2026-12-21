@@ -6,14 +6,14 @@ defmodule Lex.Items.DataFetcher.GoogleMaps do
   @short_links %{"maps.app.goo.gl" => "/", "goo.gl" => "/maps/"}
   @coordinates ~r/\A(-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)\z/
 
-  def matches?(%URI{host: host, path: path}) do
+  def matches?(%URI{scheme: scheme} = uri) when scheme in ~w(http https) do
+    not is_nil(short_url(uri)) or not is_nil(parse(uri))
+  end
+
+  def matches?(_uri), do: false
+
+  defp maps_url?(%URI{host: host, path: path}) do
     case host do
-      "maps.app.goo.gl" ->
-        true
-
-      "goo.gl" ->
-        String.starts_with?(path || "", "/maps/")
-
       host when host in ~w(maps.google.com maps.google.de) ->
         true
 
@@ -69,14 +69,21 @@ defmodule Lex.Items.DataFetcher.GoogleMaps do
   defp named_listing?(_uri, _title), do: false
 
   # Request only a share token on a known Google host. Never fetch the redirect target.
-  defp expand(%URI{host: host, path: path} = uri, opts) when is_map_key(@short_links, host) do
-    prefix = Map.fetch!(@short_links, host)
+  defp short_url(%URI{host: host, path: path}) do
+    with prefix when is_binary(prefix) <- @short_links[host],
+         true <- String.starts_with?(path || "", prefix),
+         token = String.replace_prefix(path, prefix, ""),
+         true <- Regex.match?(~r/\A[a-zA-Z0-9_-]{1,128}\z/, token) do
+      "https://" <> host <> prefix <> token
+    else
+      _other -> nil
+    end
+  end
+
+  defp expand(%URI{host: host} = uri, opts) when is_map_key(@short_links, host) do
     http_get = Keyword.get(opts, :http_get, &Req.get/2)
 
-    with true <- String.starts_with?(path || "", prefix),
-         token = String.replace_prefix(path, prefix, ""),
-         true <- Regex.match?(~r/\A[a-zA-Z0-9_-]{1,128}\z/, token),
-         url = "https://" <> uri.host <> prefix <> token,
+    with url when is_binary(url) <- short_url(uri),
          {:ok, %Req.Response{status: status} = response} when status in 300..399 <-
            http_get.(url, redirect: false, retry: false, receive_timeout: 5_000),
          [location] <- Req.Response.get_header(response, "location"),
@@ -109,7 +116,7 @@ defmodule Lex.Items.DataFetcher.GoogleMaps do
   end
 
   defp parse(%URI{scheme: scheme} = uri) when scheme in ~w(http https) do
-    if matches?(uri) and not Map.has_key?(@short_links, uri.host) do
+    if maps_url?(uri) do
       params = URI.decode_query(uri.query || "")
       path = uri.path || ""
       label = path_label(path) || params["query"] || params["q"]
