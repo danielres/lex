@@ -4,7 +4,10 @@ defmodule LexWeb.SpaceLive.Updates do
 
   alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
+  alias Lex.Items.Item
+  alias Lex.Topics.Topic
   alias Lex.Updates
+  alias Lex.Wiki.Page
   alias LexWeb.Router.Path
   alias Utils.Time
 
@@ -51,25 +54,47 @@ defmodule LexWeb.SpaceLive.Updates do
 
     ~H"""
     <div class={[
-      "flex flex-wrap items-baseline gap-x-3",
-      "opacity-80 hover:opacity-100 transition"
+      "flex flex-wrap gap-x-3 items-baseline",
+      "opacity-80 hover:opacity-100 transition",
+      "group"
     ]}>
-      <div>
+      <div class="flex flex-wrap gap-1.5 items-baseline">
+        <.icon
+          name={icon_name(@entry.target)}
+          class="mr-1 self-center opacity-50 group-hover:opacity-80 transition"
+        />
         <%= case @entry.kind do %>
           <% :joined -> %>
-            <.actors identities={@entry.actors} scope={@scope} /> joined the space
+            <.actors identities={@entry.actors} scope={@scope} />
+            <.action>joined the space</.action>
           <% :renamed -> %>
-            <.actors identities={@entry.actors} scope={@scope} /> renamed {@entry.before} to
+            <.actors identities={@entry.actors} scope={@scope} />
+            <.action>renamed {@entry.before} to</.action>
             <.target path={@path} label={@entry.after} />
           <% kind -> %>
-            <.actors identities={@entry.actors} scope={@scope} /> {verb(kind)}
+            <.actors identities={@entry.actors} scope={@scope} />
+            <.action>{verb(kind)}</.action>
             <.target path={@path} label={@label} />
         <% end %>
       </div>
-      <time datetime={DateTime.to_iso8601(@entry.at)} class="text-xs opacity-70">
+      <time datetime={DateTime.to_iso8601(@entry.at)} class="ml-auto text-xs opacity-70">
         {@entry.at |> Time.relative()}
       </time>
     </div>
+    """
+  end
+
+  defp icon_name(%Topic{}), do: "hero-tag-micro"
+  defp icon_name(%Page{}), do: "hero-book-open-micro"
+  defp icon_name(%Membership{}), do: "hero-user-micro"
+  defp icon_name(%Item{}), do: "hero-paper-clip-micro"
+  defp icon_name(_target), do: "hero-question-mark-circle-micro"
+
+  slot :inner_block, required: true
+
+  defp action(assigns) do
+    ~H"""
+    <span class="opacity-70">{render_slot(@inner_block)}</span>
     """
   end
 
@@ -78,14 +103,14 @@ defmodule LexWeb.SpaceLive.Updates do
 
   defp actors(assigns) do
     ~H"""
-    <strong :if={@identities == []}>A member</strong>
-    <strong :if={@identities != []} phx-no-format>
+    <span :if={@identities == []} class="font-semibold">A member</span>
+    <span :if={@identities != []} class="font-semibold" phx-no-format>
       <% count = length(@identities) %>
       <%= for {identity, index} <- Enum.with_index(@identities) do %>{actor_separator(index, count)}<.link
         navigate={Path.to(@scope, identity)}
         class="clickable"
       >{MemberProfile.label(identity)}</.link><% end %>
-    </strong>
+    </span>
     """
   end
 
@@ -98,8 +123,10 @@ defmodule LexWeb.SpaceLive.Updates do
 
   defp target(assigns) do
     ~H"""
-    <.link :if={@path} navigate={@path} class="clickable font-medium">{@label}</.link>
-    <span :if={!@path}>{@label}</span>
+    <span class="font-semibold">
+      <.link :if={@path} navigate={@path} class="clickable">{@label}</.link>
+      <span :if={!@path}>{@label}</span>
+    </span>
     """
   end
 

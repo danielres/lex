@@ -136,7 +136,7 @@ defmodule LexWeb.ItemTypeLive do
       <section :if={is_nil(@form)} class="max-w-2xl space-y-3" data-testid="item-type-detail">
         <pre class="overflow-x-auto text-sm text-base-content/60 mt-4"><code>{Items.Schema.to_json(@type_schema)}</code></pre>
       </section>
-      <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form}  />
+      <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} />
     </Layouts.app>
     """
   end
