@@ -11,7 +11,7 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
     fields =
       assigns.fields |> Enum.reject(fn {_key, value} -> value in [nil, ""] end) |> Enum.sort()
 
-    assigns = assign(assigns, :entries, fields)
+    assigns = assigns |> assign(entries: fields)
 
     ~H"""
     <section :if={@entries != []}>
@@ -20,22 +20,19 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
       </h3>
 
       <div
-        class={
-          [
-            "space-y-4",
-            # "border border-secondary",
-            "bg-secondary/20",
-            "rounded p-4",
-            "*:opacity-80"
-          ]
-        }
+        class={[
+          "space-y-4",
+          "bg-secondary/20",
+          "rounded p-4",
+          "*:opacity-80"
+        ]}
         data-testid="item-other-fields"
       >
         <div :for={{key, value} <- @entries} class="flex items-start gap-2">
           <dl class="min-w-0 grow break-words">
             <dt class="small-caps">{key}</dt>
             <dd class="text-sm opacity-80">
-              <Components.FieldValue.render type="multiline_text" value={value} />
+              <Components.FieldValue.render label={key} type="multiline_text" value={value} />
             </dd>
           </dl>
           <button

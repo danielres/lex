@@ -134,10 +134,9 @@ defmodule LexWeb.ItemTypeLive do
       </:page_head>
 
       <section :if={is_nil(@form)} class="max-w-2xl space-y-3" data-testid="item-type-detail">
-        <h2 class="text-xl font-semibold">{@type_schema["name"]}</h2>
-        <pre class="overflow-x-auto rounded bg-base-200 p-3 text-sm"><code>{Items.Schema.to_json(@type_schema)}</code></pre>
+        <pre class="overflow-x-auto text-sm text-base-content/60 mt-4"><code>{Items.Schema.to_json(@type_schema)}</code></pre>
       </section>
-      <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} heading="Edit type" />
+      <This.Editor.render :if={@form} class="max-w-2xl space-y-3" form={@form} />
     </Layouts.app>
     """
   end

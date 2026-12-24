@@ -13,7 +13,7 @@ defmodule LexWeb.WikiLive.LinkGraph do
 
   def on_mount(_params, _session, socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
+      Topic.subscribe(socket.assigns.scope)
       Membership.subscribe_profiles(socket.assigns.scope)
     end
 

@@ -52,6 +52,7 @@ function WikiLinkComponent({
           setSelected(true);
         }
       }}>
+      {page && <span aria-hidden="true" className={page.icon} />}
       {page?.title ?? 'Missing page'}
     </a>
   );

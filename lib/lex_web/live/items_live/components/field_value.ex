@@ -3,6 +3,7 @@ defmodule LexWeb.ItemsLive.Components.FieldValue do
 
   alias Lex.Items.Schema
 
+  attr :label, :string, required: true
   attr :type, :string, required: true
   attr :value, :any, required: true
 
@@ -11,7 +12,7 @@ defmodule LexWeb.ItemsLive.Components.FieldValue do
     <%= if String.starts_with?(@value, "https://") and Schema.valid_url?(@value) do %>
       <img
         src={@value}
-        alt="Video thumbnail"
+        alt={@label}
         class="max-h-64 max-w-full rounded"
         loading="lazy"
         referrerpolicy="no-referrer"

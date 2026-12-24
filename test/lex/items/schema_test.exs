@@ -22,20 +22,20 @@ defmodule Lex.Items.SchemaTest do
     assert [%Schema.Field{key: "title"}] = Schema.presentation_fields(custom, "preview")
   end
 
+  test "preview entries only select fields" do
+    schema = Schema.payload(Schema.Presets.fetch("contact"))
+    preview = [%{"field" => "email", "label" => "Contact"}]
+    assert {:error, _} = Schema.validate(Map.put(schema, "preview", preview), nil)
+  end
+
   test "layouts resolve label text and visibility before rendering" do
     type = %{
       "fields" => [
         %{"key" => "title", "label" => "Name"},
         %{"key" => "email", "label" => "Email"}
       ],
-      "preview" => [%{"field" => "title"}, %{"field" => "email", "label" => "Contact"}],
       "update" => [[%{"field" => "email", "label" => false}]]
     }
-
-    assert [
-             %Schema.Field{label: "Name", label_hidden?: true},
-             %Schema.Field{label: "Contact", label_hidden?: false}
-           ] = Schema.presentation_fields(type, "preview")
 
     assert [%Schema.Field{label: "Email", label_hidden?: false}] =
              Schema.presentation_fields(type, "view")
@@ -88,7 +88,7 @@ defmodule Lex.Items.SchemaTest do
              Schema.validate(Map.put(contact, "view", [%{"field" => "unknown"}]), nil)
 
     rule = %{
-      "on_paste" => "url",
+      "on_change" => "url",
       "action" => "random_string",
       "map_outputs" => %{"unknown" => "title"}
     }

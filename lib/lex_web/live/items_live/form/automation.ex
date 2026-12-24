@@ -30,11 +30,22 @@ defmodule LexWeb.ItemsLive.Form.Automation do
 
   def attribution(draft, field), do: get_in(draft, ["automation_state", field, :attribution])
 
+  def changed_urls(previous, draft) do
+    for %{"on_change" => field} <- draft.type["automations"],
+        url = source_url(draft.values, field),
+        url != source_url(previous.values, field),
+        Schema.valid_url?(url),
+        uniq: true,
+        do: {field, url}
+  end
+
+  defp source_url(values, field), do: String.trim(Schema.item_value(values, field) || "")
+
   def clear_changed_outputs(draft, previous, type) do
     Enum.reduce(type["automations"], draft, fn rule, draft ->
-      source = rule["on_paste"]
-      url = String.trim(Schema.item_value(draft, source) || "")
-      previous_url = String.trim(Schema.item_value(previous, source) || "")
+      source = rule["on_change"]
+      url = source_url(draft, source)
+      previous_url = source_url(previous, source)
 
       if url == previous_url, do: draft, else: clear_outputs(draft, rule)
     end)
@@ -50,7 +61,7 @@ defmodule LexWeb.ItemsLive.Form.Automation do
         generated && generated.prefilled? && Schema.item_value(draft, field) == generated.value
 
       draft =
-        if field != rule["on_paste"] and (output in dependent || unchanged_prefill?),
+        if field != rule["on_change"] and (output in dependent || unchanged_prefill?),
           do: put_value(draft, field, ""),
           else: draft
 

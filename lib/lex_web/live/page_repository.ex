@@ -12,7 +12,7 @@ defmodule LexWeb.Live.PageRepository do
 
   def on_mount(_params, _session, socket) do
     if connected?(socket) do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:topics")
+      Topic.subscribe(socket.assigns.scope)
       Membership.subscribe_profiles(socket.assigns.scope)
     end
 
@@ -26,13 +26,7 @@ defmodule LexWeb.Live.PageRepository do
     socket |> delegate_assign(:pages, pages)
   end
 
-  def refresh(
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,
-        %Notification{resource: Topic, action: %{name: action}, data: %Topic{space_id: space_id}}
-      )
-      when action in [:create, :rename, :destroy] do
-    socket |> reload()
-  end
+  def refresh(socket, %Notification{resource: Topic}), do: reload(socket)
 
   def refresh(
         %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,

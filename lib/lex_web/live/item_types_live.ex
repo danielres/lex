@@ -133,21 +133,31 @@ defmodule LexWeb.ItemTypesLive do
   defp index(assigns) do
     ~H"""
     <section class={@class} data-testid="item-types">
-      <div class="flex items-center justify-between gap-4">
-        <h2 class="text-xl font-semibold">Types</h2>
-        <button class="btn btn-sm" phx-click="add-type" type="button">Add type</button>
+      <div class="flex justify-end">
+        <Layouts.action_button
+          icon="hero-plus-micro"
+          phx-click="add-type"
+          title="Add type"
+        />
       </div>
 
-      <ul class="divide-y divide-base-300">
-        <li :for={type <- @types} class="flex items-center gap-4 py-2">
-          <span class="grow">{type["name"]}</span>
-          <span :if={Schema.Presets.fetch(type["id"])} class="text-sm opacity-70">Preset</span>
+      <ul class="divide-y divide-base-content/10 border-y border-base-content/10">
+        <li :for={type <- @types}>
           <.link
-            aria-label={"View #{type["name"]}"}
-            class="btn btn-ghost btn-sm"
+            class="flex items-center gap-4 py-3 clickable"
             navigate={Path.item_type(@scope, type["id"])}
           >
-            View
+            <span class="sr-only">View</span>
+            <span class="grow font-semibold text-sm">{type["name"]}</span>
+            <%= if Schema.Presets.fetch(type["id"]) do %>
+              <span class="badge badge-sm text-base-content/80 badge-neutral">
+                Preset
+              </span>
+            <% else %>
+              <span class="badge badge-sm badge-secondary">
+                Custom
+              </span>
+            <% end %>
           </.link>
         </li>
       </ul>

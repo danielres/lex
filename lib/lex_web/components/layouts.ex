@@ -73,9 +73,7 @@ defmodule LexWeb.Layouts do
             phx-hook="AutoAnimate"
             class="relative"
           >
-            <div :if={@page_extras != []}>
-              {render_slot(@page_extras)}
-            </div>
+            {render_slot(@page_extras)}
           </div>
           <div class={[
             "container",

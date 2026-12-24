@@ -27,6 +27,53 @@ defmodule Lex.Topics.Tagging.ItemTest do
     assert Ash.load!(topic, :tagged_member_count, scope: owner).tagged_member_count == 0
   end
 
+  test "editing changes the topic and rating together without overwriting another rating" do
+    scope = create_scope()
+    member = join_space(scope)
+    item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    first = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    second = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
+    taken = Ash.create!(Topic, %{name: "Running"}, scope: scope)
+    assert {:ok, rating} = Tagging.Item.set(item, first.id, 4, scope)
+    assert {:ok, _} = Tagging.Item.set(item, taken.id, 6, scope)
+    assert {:ok, %{groups: groups}} = Tagging.Item.list(item, scope)
+    assert {:ok, [choice]} = Tagging.Item.available_topics(groups, scope)
+    assert choice.id == second.id
+
+    assert {:error, %Ash.Error.Forbidden{}} = Tagging.Item.set(rating, second.id, 8, member)
+    assert {:error, _} = Tagging.Item.set(rating, taken.id, 8, scope)
+    assert {:ok, updated} = Tagging.Item.set(rating, second.id, 8, scope)
+    assert updated.id == rating.id
+    assert updated.topic_id == second.id
+    assert updated.dimensions == %{"relevancy" => 8}
+  end
+
+  test "topic counts distinguish items from members and count each item once" do
+    owner = create_scope()
+    member = join_space(owner)
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: owner)
+    first = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: owner)
+    second = Ash.create!(Item, %{preset_key: "contact", title: "Bob"}, scope: owner)
+
+    counts = fn ->
+      [topic] = Topic.list_for_graph!(member)
+      {topic.tagged_item_count, topic.tagged_member_count}
+    end
+
+    assert counts.() == {0, 0}
+    assert {:ok, rating} = Tagging.Item.set(first, topic.id, 4, owner)
+    assert {:ok, other} = Tagging.Item.set(first, topic.id, 7, member)
+    assert counts.() == {1, 0}
+    assert {:ok, _} = Tagging.Item.set(second, topic.id, 5, owner)
+    assert counts.() == {2, 0}
+    assert {:ok, _} = Tagging.Item.remove(first, rating, owner)
+    assert counts.() == {2, 0}
+    assert {:ok, _} = Tagging.Item.remove(first, other, member)
+    assert counts.() == {1, 0}
+    assert :ok = Ash.destroy(second, scope: owner)
+    assert counts.() == {0, 0}
+  end
+
   test "taggings require a valid rating and same-space targets, and cascade with the item" do
     owner = create_scope()
     other = create_scope("Other Space", owner.user)

@@ -25,8 +25,8 @@ defmodule LexWeb.Live.Tagging.Components do
     ~H"""
     <div id={@id} class="p-4 bg-card">
       <div class="flex items-start gap-3 ">
-        <span class="small-caps font-bold leading-none">{render_slot(@title)}</span>
-        <div class="ml-auto -mt-1 -mr-1">{render_slot(@action_buttons)}</div>
+        <span class="small-caps font-bold leading-none grow">{render_slot(@title)}</span>
+        <div class="-mt-1 -mr-1">{render_slot(@action_buttons)}</div>
       </div>
       {render_slot(@inner_block)}
     </div>
@@ -146,7 +146,7 @@ defmodule LexWeb.Live.Tagging.Components do
         style={"background-color: #{@dimension.color}"}
       />
       <div
-        class="rounded-sm h-full"
+        class="rounded-sm h-full transition-[width] duration-1000 "
         style={"background-color: #{@dimension.color}; width: #{100/@dimension.max*@level}%"}
       />
       <div :if={@show_value?} class="tooltip-content">
@@ -163,11 +163,8 @@ defmodule LexWeb.Live.Tagging.Components do
   def rating_input(assigns) do
     ~H"""
     <div>
-      <label
-        for={@field.id}
-        class="flex items-center justify-between gap-4 text-sm"
-      >
-        <span>{@dimension.label}</span>
+      <label for={@field.id} class="label">
+        {@dimension.label}
       </label>
 
       <input

@@ -5,6 +5,20 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   alias LexWeb.ItemsLive.Form
   alias LexWeb.ItemsLive.Form.Automation
 
+  test "only changed source URLs trigger automations, once per source" do
+    rule = %{"on_change" => "url"}
+    type = %{"automations" => [rule, rule]}
+    previous = %Form.Draft{type: type}
+    url = "https://youtu.be/eQxrcCr6UAc"
+    draft = %{previous | values: %{"fields" => %{"url" => url}}}
+    assert Automation.changed_urls(previous, draft) == [{"url", url}]
+
+    edited = %{draft | values: %{"title" => "Edited", "fields" => %{"url" => " #{url} "}}}
+    assert Automation.changed_urls(draft, edited) == []
+    assert Automation.changed_urls(draft, previous) == []
+    assert Automation.changed_urls(draft, put_in(draft.values["fields"]["url"], "https://")) == []
+  end
+
   test "renaming a type preserves the draft and tracks generated values across URL changes" do
     type = Schema.Presets.fetch("video")
     renamed = Map.put(type, "name", "Film")
@@ -12,7 +26,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
     result = %{values: %{"title" => "Generated"}, attributions: %{}}
     mapping = Schema.data_fetcher(type)["map_outputs"]
     values = Automation.apply_outputs(draft, result, mapping, "Etc/UTC", :prefill)
-    form = %{type: type, values: values, step: 1, lookup: nil}
+    form = %Form.Draft{type: type, values: values, step: 1}
     socket = %Phoenix.LiveView.Socket{assigns: %{__changed__: %{}, form: form, types: [renamed]}}
 
     refreshed = Form.refresh_type(socket).assigns.form
@@ -129,7 +143,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
            ]["creator"] == "My creator"
   end
 
-  test "a dependent output mapped to the paste field preserves the new URL" do
+  test "a dependent output mapped to the source field preserves the new URL" do
     type = type_with_mapping(%{"resolved_url" => "url", "address" => "location"})
     previous = %{"fields" => %{"url" => "https://example.com/old", "location" => "Old address"}}
     changed = put_in(previous, ["fields", "url"], "https://example.com/new")
@@ -141,7 +155,7 @@ defmodule LexWeb.ItemsLive.Form.AutomationTest do
   defp type_with_mapping(mapping) do
     %{
       "automations" => [
-        %{"action" => "data_fetcher", "on_paste" => "url", "map_outputs" => mapping}
+        %{"action" => "data_fetcher", "on_change" => "url", "map_outputs" => mapping}
       ]
     }
   end

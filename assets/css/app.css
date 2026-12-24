@@ -44,9 +44,9 @@
   color-scheme: "dark";
   --bc: 0.015;
   --bh: 240;
-  --color-base-100: oklch(31% var(--bc) var(--bh));
-  --color-base-200: oklch(22% var(--bc) var(--bh));
-  --color-base-300: oklch(16% var(--bc) var(--bh));
+  --color-base-100: oklch(35% var(--bc) var(--bh));
+  --color-base-200: oklch(22.5% var(--bc) var(--bh));
+  --color-base-300: oklch(10% var(--bc) var(--bh));
   --color-base-content: oklch(97.807% 0.029 256.847);
 
   --l: 50%;
@@ -60,12 +60,13 @@
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
   --color-info: oklch(var(--l) var(--c) 241.966);
+  --color-link: oklch(from var(--color-info) calc(l + 0.2) calc(c + 0.05) h);
   --color-info-content: oklch(97% 0.013 236.62);
   --color-success: oklch(var(--l) var(--c) 184.704);
   --color-success-content: oklch(98% 0.014 180.72);
   --color-warning: oklch(var(--l) var(--c) 58.318);
   --color-warning-content: oklch(98% 0.022 95.277);
-  --color-error: oklch(var(--l) var(--c) 17.585);
+  --color-error: oklch(calc(var(--l) + 10%) var(--c) 17.585);
   --color-error-content: oklch(96% 0.015 12.422);
   --radius-selector: 0.25rem;
   --radius-field: 0.25rem;
@@ -96,7 +97,8 @@
   --color-accent-content: oklch(100% 0 0);
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
-  --color-info: oklch(62% 0.214 259.815);
+  --color-info: oklch(62% 0.2 259.815);
+  --color-link: oklch(from var(--color-info) calc(l - 0.15) calc(c + 0.05) h);
   --color-info-content: oklch(97% 0.014 254.604);
   --color-success: oklch(70% 0.14 182.503);
   --color-success-content: oklch(98% 0.014 180.72);
@@ -212,4 +214,8 @@ html, body {
 }
 .editor-dev-button {
   @apply hidden;
+}
+
+@utility text-link {
+  color: var(--color-link);
 }

@@ -10,8 +10,6 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   require Logger
 
-  @topic_updates "topics:topics"
-
   def event(name), do: delegate_event(name)
 
   def on_mount(_params, _session, socket), do: delegate_assign(socket, initial_state())
@@ -20,6 +18,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     %{
       subscription: nil,
       expanded?: false,
+      can_rate?: false,
       form: nil,
       groups: [],
       authors: %{}
@@ -38,7 +37,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp subscribe(socket, subscription) do
     if connected?(socket) do
-      PubSub.subscribe(Lex.PubSub, @topic_updates)
+      Topic.subscribe(socket.assigns.scope)
       PubSub.subscribe(Lex.PubSub, subscription)
     end
 
@@ -50,7 +49,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     if subscription && connected?(socket) do
       PubSub.unsubscribe(Lex.PubSub, subscription)
-      PubSub.unsubscribe(Lex.PubSub, @topic_updates)
+      Topic.unsubscribe(socket.assigns.scope)
     end
 
     delegate_assign(socket, initial_state())
@@ -64,18 +63,11 @@ defmodule LexWeb.ItemsLive.Taggings do
     {:noreply, reload(socket)}
   end
 
-  def handle_info(%Notification{resource: Topic, data: %{space_id: space_id}}, socket) do
-    item = socket.assigns.item
-    current_space_id = socket.assigns.scope.space.id
-
-    if item && current_space_id == space_id do
-      {:noreply, reload(socket)}
-    else
-      {:noreply, socket}
-    end
+  def handle_info(%Notification{resource: Topic}, %{assigns: %{item: %{}}} = socket) do
+    {:noreply, reload(socket)}
   end
 
-  def handle_info(%Notification{}, socket), do: {:noreply, socket}
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   def collapse(socket) do
     socket |> delegate_assign(:expanded?, false) |> hide_controls()
@@ -83,7 +75,8 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp expand(socket) do
     socket = delegate_assign(socket, :expanded?, true)
-    if socket.assigns.taggings.groups == [], do: load_topic_picker(socket, %{}), else: socket
+    data = socket.assigns.taggings
+    if data.can_rate? and data.groups == [], do: load_topic_picker(socket), else: socket
   end
 
   defp close_form(socket) do
@@ -101,22 +94,22 @@ defmodule LexWeb.ItemsLive.Taggings do
   def handle_event(
         event,
         params,
-        %{assigns: %{mode: :view, taggings: %{expanded?: true}}} = socket
+        %{assigns: %{mode: :view, taggings: %{expanded?: true, can_rate?: true}}} = socket
       ) do
     {:noreply, handle_expanded_event(socket, event, params)}
   end
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket, %{})
+  defp handle_expanded_event(socket, "add", _params), do: load_topic_picker(socket)
 
-  defp handle_expanded_event(socket, "edit", %{"id" => id}) do
-    groups = socket.assigns.taggings.groups
-    membership_id = socket.assigns.scope.membership.id
+  defp handle_expanded_event(socket, "rate", %{"topic_id" => topic_id}) do
+    form = socket.assigns.taggings.form
 
-    case find_own_tagging(groups, id, membership_id) do
-      nil -> socket
-      tagging -> delegate_assign(socket, :form, This.Form.edit(tagging))
+    if form && form.fixed_topic_id == topic_id do
+      close_form(socket)
+    else
+      open_inline_form(socket, topic_id)
     end
   end
 
@@ -136,11 +129,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     if form do
       {topic_id, relevancy} = This.Form.values(form, params)
 
-      case Tagging.Item.set(item, topic_id, relevancy, scope) do
+      case Tagging.Item.set(form.tagging || item, topic_id, relevancy, scope) do
         {:ok, _tagging} ->
-          socket
-          |> hide_controls()
-          |> reload()
+          hide_controls(socket)
 
         {:error, error} ->
           Logger.error("Could not save item tagging: #{Exception.format_banner(:error, error)}")
@@ -162,7 +153,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     case form do
       %{tagging: %Tagging{} = tagging} ->
         case Tagging.Item.remove(item, tagging, scope) do
-          {:ok, _tagging} -> socket |> hide_controls() |> reload()
+          {:ok, _tagging} -> hide_controls(socket)
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
 
@@ -173,19 +164,16 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   defp handle_expanded_event(socket, _event, _params), do: socket
 
-  defp find_own_tagging(groups, id, membership_id) do
-    Enum.find_value(groups, fn group ->
-      Enum.find(group.taggings, &(&1.id == id and &1.tagged_by_membership_id == membership_id))
-    end)
-  end
-
   defp reload(socket) do
     item = socket.assigns.item
     scope = socket.assigns.scope
 
     case Tagging.Item.list(item, scope) do
       {:ok, %{groups: groups, authors: authors}} ->
+        can_rate? = Ash.can?({Tagging, :tag_item}, scope)
+
         socket
+        |> delegate_assign(:can_rate?, can_rate?)
         |> delegate_assign(:groups, groups)
         |> delegate_assign(:authors, authors)
         |> refresh_form()
@@ -196,33 +184,53 @@ defmodule LexWeb.ItemsLive.Taggings do
   end
 
   defp refresh_form(socket) do
-    %{form: form, groups: groups} = socket.assigns.taggings
-    membership_id = socket.assigns.scope.membership.id
+    data = socket.assigns.taggings
+    groups = data.groups
+    form = if data.can_rate?, do: data.form
+    socket = if data.can_rate?, do: socket, else: hide_controls(socket)
 
     case form do
-      nil when groups == [] ->
-        collapse(socket)
-
-      nil ->
-        socket
-
-      %{tagging: nil} ->
-        load_topic_picker(socket, form.data.params)
-
-      %{tagging: tagging} ->
-        if find_own_tagging(groups, tagging.id, membership_id),
-          do: socket,
-          else: close_form(socket)
+      nil when groups == [] -> collapse(socket)
+      nil -> socket
+      %{fixed_topic_id: nil} -> load_topic_picker(socket, form)
+      form -> refresh_inline_form(socket, form)
     end
   end
 
-  defp load_topic_picker(socket, params) do
+  defp open_inline_form(socket, topic_id) do
+    case own_tagging(socket, topic_id) do
+      :missing_topic -> socket
+      tagging -> delegate_assign(socket, :form, This.Form.build(topic_id, tagging))
+    end
+  end
+
+  defp refresh_inline_form(socket, form) do
+    current = own_tagging(socket, form.fixed_topic_id)
+
+    case {form.tagging, current} do
+      {nil, nil} -> socket
+      {%{id: id}, %{id: id}} -> delegate_assign(socket, :form, %{form | tagging: current})
+      _changed -> close_form(socket)
+    end
+  end
+
+  defp own_tagging(socket, topic_id) do
+    groups = socket.assigns.taggings.groups
+    membership_id = socket.assigns.scope.membership.id
+
+    case Enum.find(groups, &(&1.topic.id == topic_id)) do
+      nil -> :missing_topic
+      group -> Enum.find(group.taggings, &(&1.tagged_by_membership_id == membership_id))
+    end
+  end
+
+  defp load_topic_picker(socket, form \\ This.Form.build()) do
     groups = socket.assigns.taggings.groups
     scope = socket.assigns.scope
 
     case Tagging.Item.available_topics(groups, scope) do
       {:ok, topics} ->
-        delegate_assign(socket, :form, This.Form.build(topics, params))
+        delegate_assign(socket, :form, This.Form.with_topics(form, topics))
 
       {:error, _error} ->
         socket |> close_form() |> Toast.put_toast(:error, "Could not load topics")
@@ -234,13 +242,20 @@ defmodule LexWeb.ItemsLive.Taggings do
 
   @impl true
   def render(assigns) do
+    {add_form, inline_form} =
+      case assigns.data.form do
+        %{fixed_topic_id: nil} = form -> {form, nil}
+        form -> {nil, form}
+      end
+
+    assigns = assign(assigns, add_form: add_form, inline_form: inline_form)
+
     ~H"""
     <div class={[
       "transition",
-      "py-2",
       "border-b border-base-content/10",
-      !@data.expanded? && @data.groups == [] && "h-0 !py-0",
-      @data.expanded? && "bg-base-300"
+      !@data.expanded? && @data.groups == [] && "h-0",
+      @data.expanded? && "bg-base-300/50 pb-4 pt-2"
     ]}>
       <div
         phx-hook="AutoAnimate"
@@ -252,16 +267,30 @@ defmodule LexWeb.ItemsLive.Taggings do
         ]}
       >
         <%= if @data.expanded? do %>
-          <%= if @data.form do %>
-            <div class="p-4 mb-4">
-              <This.Form.render form={@data.form} />
-            </div>
-          <% else %>
-            <div class="flex justify-end -mt-1 mb-2">
-              <.button_add />
-            </div>
-          <% end %>
-          <This.Expanded.render :if={@data.groups != []} data={@data} scope={@scope} />
+          <div id="item-taggings-controls" class="relative" phx-hook="AutoAnimate">
+            <%= if @add_form do %>
+              <div
+                id="item-taggings-form"
+                class={[
+                  "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
+                ]}
+              >
+                <This.Form.render form={@add_form} />
+              </div>
+            <% else %>
+              <div :if={@data.can_rate?} id="item-taggings-add" class="flex justify-end -mt-1 mb-2">
+                <.button_add />
+              </div>
+            <% end %>
+          </div>
+          <This.Expanded.render
+            :if={@data.groups != []}
+            groups={@data.groups}
+            authors={@data.authors}
+            can_rate?={@data.can_rate?}
+            form={@inline_form}
+            scope={@scope}
+          />
         <% else %>
           <This.Compact.render groups={@data.groups} scope={@scope} />
         <% end %>
@@ -270,13 +299,14 @@ defmodule LexWeb.ItemsLive.Taggings do
     """
   end
 
+  attr(:class, :string, default: "")
   attr(:expanded?, :boolean, required: true)
 
   def button_toggle(assigns) do
     ~H"""
     <Layouts.action_button
       active?={@expanded?}
-      class="ml-auto"
+      class={@class}
       data-testid="item-taggings-toggle"
       icon="hero-tag-micro"
       phx-click={delegate_event("toggle")}
@@ -289,10 +319,9 @@ defmodule LexWeb.ItemsLive.Taggings do
   defp button_add(assigns) do
     ~H"""
     <Layouts.action_button
-      active?={false}
-      class=""
       icon="hero-plus-micro"
       phx-click={delegate_event("add")}
+      data-testid="item-tagging-add"
       title="Add topic"
     />
     """

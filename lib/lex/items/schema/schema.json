@@ -69,7 +69,12 @@
     "preview": {
       "type": "array",
       "items": {
-        "$ref": "#/$defs/fieldEntry"
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "field": {"$ref": "#/$defs/key"}
+        },
+        "required": ["field"]
       },
       "minItems": 0,
       "maxItems": 64
@@ -88,7 +93,7 @@
         "type": "object",
         "additionalProperties": false,
         "properties": {
-          "on_paste": {
+          "on_change": {
             "$ref": "#/$defs/key"
           },
           "action": {
@@ -111,7 +116,7 @@
           }
         },
         "required": [
-          "on_paste",
+          "on_change",
           "action",
           "map_outputs"
         ]

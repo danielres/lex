@@ -2,15 +2,13 @@ defmodule LexWeb.TopicsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Lex.Accounts.Membership
-  alias Lex.Topics
   alias LexWeb.Layouts
   alias LexWeb.TopicsLive.Creation
   alias LexWeb.TopicsLive.Graph
   alias LexWeb.UI
 
   delegate(:creation, Creation)
-  delegate(:graph, Graph)
+  delegate(:graph, Graph, info: :all)
   delegate(:ui, UI)
 
   @impl true
@@ -24,15 +22,6 @@ defmodule LexWeb.TopicsLive do
   end
 
   @impl true
-  def handle_info(%{resource: resource} = msg, socket)
-      when resource in [Topics.Graph, Topics.Topic, Membership] do
-    Graph.handle_info(msg, socket)
-  end
-
-  def handle_info({:topic_counts_changed, _space_id} = msg, socket) do
-    Graph.handle_info(msg, socket)
-  end
-
   def handle_event("toggle_mode:creation", _params, socket) do
     mode = if socket.assigns.mode == :creation, do: :view, else: :creation
     socket = socket |> assign(mode: mode)

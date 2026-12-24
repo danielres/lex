@@ -80,13 +80,18 @@ defmodule Lex.Topics.Topic do
     end
   end
 
+  def subscribe(scope), do: Phoenix.PubSub.subscribe(Lex.PubSub, updates_topic(scope))
+  def unsubscribe(scope), do: Phoenix.PubSub.unsubscribe(Lex.PubSub, updates_topic(scope))
+
+  defp updates_topic(%Lex.Scope{space: %{id: id}}), do: "topics:topics:#{id}"
+
   pub_sub do
     module Phoenix.PubSub
     name Lex.PubSub
     prefix "topics"
-    publish :create, "topics"
-    publish :rename, "topics"
-    publish :destroy, "topics"
+    publish :create, ["topics", :space_id]
+    publish :rename, ["topics", :space_id]
+    publish :destroy, ["topics", :space_id]
   end
 
   preparations do
@@ -117,12 +122,22 @@ defmodule Lex.Topics.Topic do
     belongs_to :author, Accounts.User, allow_nil?: false
     belongs_to :space, Accounts.Space, allow_nil?: false
 
+    has_many :item_taggings, Tagging do
+      filter expr(taggable_type == "item")
+    end
+
     has_many :member_taggings, Tagging do
       filter expr(taggable_type == "membership")
     end
   end
 
   aggregates do
+    count :tagged_item_count, :item_taggings do
+      read_action :list
+      field :taggable_id
+      uniq? true
+    end
+
     count :tagged_member_count, :member_taggings do
       read_action :topic_members
       field :taggable_id
@@ -132,7 +147,7 @@ defmodule Lex.Topics.Topic do
 
   def list_for_graph!(scope) do
     __MODULE__
-    |> Ash.Query.load(:tagged_member_count)
+    |> Ash.Query.load([:tagged_item_count, :tagged_member_count])
     |> Ash.read!(scope: scope)
   end
 

@@ -44,6 +44,8 @@ defmodule Lex.Items.DataFetcher do
 
   def embed(_url), do: nil
 
+  def supports?(url), do: provider(url) in ~w(youtube google_maps)
+
   def provider(url), do: detect_provider(parse_url(url))
 
   defp parse_url(url), do: url |> URI.parse() |> normalize_host()
@@ -53,20 +55,14 @@ defmodule Lex.Items.DataFetcher do
 
   def normalize_host(uri), do: uri
 
-  defp detect_provider(%URI{host: host} = uri) when is_binary(host) do
-    case host do
-      host when host in ~w(youtube.com www.youtube.com m.youtube.com youtu.be) ->
-        "youtube"
-
-      host when host in ~w(open.spotify.com spotify.link) ->
-        "spotify"
-
-      _other ->
-        if GoogleMaps.matches?(uri), do: "google_maps"
+  defp detect_provider(uri) do
+    cond do
+      YouTube.matches?(uri) -> "youtube"
+      GoogleMaps.matches?(uri) -> "google_maps"
+      uri.host in ~w(open.spotify.com spotify.link) -> "spotify"
+      true -> nil
     end
   end
-
-  defp detect_provider(_uri), do: nil
 
   defp mock_values("spotify"),
     do: %{"title" => "Sample Spotify track", "artist" => "Example Artist"}

@@ -3,43 +3,19 @@ defmodule LexWeb.ItemsLive.Form do
   use LiveDelegate, path: [:form]
 
   alias __MODULE__, as: This
-  alias Lex.Accounts.Membership.Access
   alias Lex.Items
   alias LexWeb.ItemsLive
-  alias LexWeb.ItemsLive.Components
 
   require Logger
 
   def on_mount(_params, _session, socket) do
     timezone = (get_connect_params(socket) || %{})["tz"] || "Etc/UTC"
-    delegate_assign(socket, initial_state(timezone))
+    delegate_assign(socket, %This.Draft{timezone: timezone})
   end
 
   @impl true
-  def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
-    [type | _] = socket.assigns.types
-
-    if Access.can?(socket.assigns.scope, :author_shared_content),
-      do: {:noreply, socket |> assign(:mode, :add_item) |> open(type, nil)},
-      else: {:noreply, socket}
-  end
-
-  def handle_event("cancel", _params, %{assigns: %{mode: :edit_item}} = socket) do
-    {:noreply, socket |> reset() |> ItemsLive.open(socket.assigns.item.id)}
-  end
-
   def handle_event("change-type", _params, %{assigns: %{mode: :edit_item}} = socket) do
     {:noreply, put_form(socket, choosing_type?: true)}
-  end
-
-  def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
-    form = socket.assigns.form
-
-    if Map.has_key?(other_fields(form), key) do
-      {:noreply, put_form(socket, removals: [key | form.removals])}
-    else
-      {:noreply, socket}
-    end
   end
 
   def handle_event(
@@ -50,49 +26,60 @@ defmodule LexWeb.ItemsLive.Form do
       when mode in [:add_item, :edit_item] do
     case Items.find_type_schema(socket.assigns.types, id) do
       nil -> {:noreply, socket}
-      type when mode == :add_item -> {:noreply, open(socket, type, nil)}
       type -> {:noreply, switch_type(socket, type)}
     end
   end
 
+  def handle_event(_event, _params, %{assigns: %{form: %{type: nil}}} = socket),
+    do: {:noreply, socket}
+
+  def handle_event("remove-field", %{"key" => key}, %{assigns: %{mode: :edit_item}} = socket) do
+    draft = This.Draft.remove_field(socket.assigns.form, key)
+    {:noreply, delegate_assign(socket, draft)}
+  end
+
   def handle_event("change", %{"item" => params}, %{assigns: %{mode: mode}} = socket)
       when is_map(params) and mode in [:add_item, :edit_item] do
-    {:noreply, change(socket, params)}
+    previous = socket.assigns.form
+    socket = change(socket, params)
+    changes = This.Automation.changed_urls(previous, socket.assigns.form)
+    {:noreply, Enum.reduce(changes, socket, &run_automations/2)}
   end
 
   def handle_event("back", _params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
-    {:noreply, previous_step(socket)}
+    draft = This.Draft.previous_step(socket.assigns.form)
+    {:noreply, delegate_assign(socket, draft)}
   end
+
+  def handle_event("save", _params, %{assigns: %{form: %{lookup: %{}}}} = socket),
+    do: {:noreply, socket}
 
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
-    original = socket.assigns.selected
+    socket = change(socket, form_params(params))
+    original = ItemsLive.to_entry(socket.assigns.item)
+    draft = socket.assigns.form
 
-    case submit(socket, form_params(params), original) do
-      {:continue, socket} -> {:noreply, socket}
-      {:ok, socket, type, values} -> {:noreply, save(socket, type, values)}
+    case This.Draft.submit(draft, original, socket.assigns.types) do
+      {:continue, draft} -> {:noreply, delegate_assign(socket, draft)}
+      {:ok, values} -> {:noreply, save(socket, values)}
     end
   end
 
   def handle_event(
         "delete",
         %{"id" => id},
-        %{assigns: %{mode: :edit_item, selected: %{"id" => id}}} = socket
+        %{assigns: %{mode: :edit_item, item: %{id: id}}} = socket
       ) do
     {:noreply, delete(socket, id)}
   end
 
-  def handle_event(
-        "paste",
-        %{"type_id" => id, "field" => field, "url" => url},
-        %{assigns: %{mode: mode}} = socket
-      )
-      when mode in [:add_item, :edit_item] do
-    {:noreply, paste(socket, id, field, url)}
-  end
-
   def handle_event(_event, _params, socket), do: {:noreply, socket}
+
+  def open(socket, nil, original) do
+    put_form(socket, type: nil, values: original, choosing_type?: true)
+  end
 
   def open(socket, type, original) do
     socket
@@ -100,21 +87,9 @@ defmodule LexWeb.ItemsLive.Form do
     |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
   end
 
-  defp other_fields(form) do
-    form.type
-    |> Items.Schema.other_fields(form.values["fields"] || %{})
-    |> Map.drop(form.removals)
-  end
-
   defp switch_type(socket, type) do
-    form = socket.assigns.form
-    values = Map.delete(form.values, "automation_state")
-    other = Items.Schema.other_fields(type, values["fields"] || %{})
-    removals = Enum.filter(form.removals, &Map.has_key?(other, &1))
-
-    socket
-    |> open(type, values)
-    |> put_form(removals: removals)
+    socket = clear_lookup(socket)
+    delegate_assign(socket, This.Draft.switch_type(socket.assigns.form, type))
   end
 
   def refresh_type(%{assigns: %{form: %{type: nil}}} = socket), do: socket
@@ -141,24 +116,12 @@ defmodule LexWeb.ItemsLive.Form do
   def reset(socket) do
     socket
     |> clear_lookup()
-    |> delegate_assign(initial_state(socket.assigns.form.timezone))
-  end
-
-  defp initial_state(timezone) do
-    %{
-      timezone: timezone,
-      choosing_type?: false,
-      removals: [],
-      lookup: nil,
-      type: nil,
-      values: %{},
-      errors: %{},
-      step: 0
-    }
+    |> delegate_assign(%This.Draft{timezone: socket.assigns.form.timezone})
   end
 
   defp delete(socket, id) do
-    %{scope: scope, item: %Items.Item{id: ^id} = item} = socket.assigns
+    scope = socket.assigns.scope
+    item = socket.assigns.item
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
@@ -170,25 +133,31 @@ defmodule LexWeb.ItemsLive.Form do
     end
   end
 
-  defp save(socket, type, values) do
-    %{scope: scope, item: item} = socket.assigns
-    attrs = Map.take(values, ["title", "fields"])
+  defp save(socket, values) do
+    scope = socket.assigns.scope
+    item = socket.assigns.item
+    draft = socket.assigns.form
 
     result =
       case item do
         %Items.Item{} ->
-          attrs = update_attributes(socket.assigns.form, item, attrs)
+          attrs = update_attributes(draft, item, values)
           Ash.update(item, attrs, scope: scope)
 
         nil ->
-          key = type["id"]
-          ref = if Items.Schema.Presets.fetch(key), do: "preset_key", else: "item_type_id"
-          Ash.create(Items.Item, Map.put(attrs, ref, key), scope: scope)
+          Items.create(draft.type["id"], values, scope)
       end
 
     case result do
       {:ok, item} ->
         ItemsLive.saved(socket, item)
+
+      {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} ->
+        Toast.put_toast(
+          socket,
+          :error,
+          "This item has changed. Copy your edits, then reopen the editor for the latest version."
+        )
 
       {:error, error} ->
         Logger.error("Could not save item: #{Exception.format_banner(:error, error)}")
@@ -200,131 +169,33 @@ defmodule LexWeb.ItemsLive.Form do
     removals = Enum.filter(form.removals, &Map.has_key?(item.fields, &1))
     attrs = Map.put(attrs, "remove_fields", removals)
 
-    if converting?(form), do: Map.put(attrs, "type_key", form.type["id"]), else: attrs
+    if This.Draft.converting?(form), do: Map.put(attrs, "type_key", form.type["id"]), else: attrs
   end
 
   defp form_params(%{"item" => params}) when is_map(params), do: params
   defp form_params(_params), do: %{}
 
   defp change(socket, params) do
-    fields = params["fields"]
+    draft = This.Draft.change(socket.assigns.form, params)
+    socket = delegate_assign(socket, draft)
 
-    fields =
-      if is_map(fields),
-        do: Map.filter(fields, fn {_key, value} -> is_binary(value) end),
-        else: %{}
+    case draft.lookup do
+      nil ->
+        socket
 
-    %{type: type, step: step, values: previous, lookup: lookup} = socket.assigns.form
-
-    values =
-      type
-      |> Items.Schema.form_steps(item_layout(socket.assigns.form))
-      |> Enum.at(step)
-      |> Enum.reduce(previous, fn
-        {:embed, _key}, values ->
-          values
-
-        %Items.Schema.Field{readonly?: true}, values ->
-          values
-
-        %Items.Schema.Field{key: "title"}, values ->
-          if is_binary(params["title"]),
-            do: Map.put(values, "title", params["title"]),
-            else: values
-
-        %Items.Schema.Field{key: key}, values ->
-          patch = Map.take(fields, [key])
-          Map.update(values, "fields", patch, &Map.merge(&1, patch))
-      end)
-
-    socket =
-      case lookup do
-        %{field: field, url: url} ->
-          if String.trim(values["fields"][field] || "") == url,
-            do: socket,
-            else: clear_lookup(socket)
-
-        nil ->
-          socket
-      end
-
-    values = This.Automation.clear_changed_outputs(values, previous, type)
-
-    put_form(socket, values: values)
-  end
-
-  defp previous_step(%{assigns: %{form: %{step: step}}} = socket) when step > 0 do
-    put_form(socket, step: step - 1, errors: %{})
-  end
-
-  defp previous_step(socket), do: socket
-
-  defp submit(
-         %{assigns: %{form: %{lookup: %{}}}} = socket,
-         _params,
-         _original
-       ) do
-    {:continue, socket}
-  end
-
-  defp submit(socket, params, original) do
-    socket = change(socket, params)
-    %{type: type, step: step, values: draft} = socket.assigns.form
-    schema = validation_schema(socket.assigns.form, original, socket.assigns.types)
-    {values, errors} = Items.Schema.validate_item(schema, draft)
-    steps = Items.Schema.form_steps(type, item_layout(socket.assigns.form))
-
-    if step + 1 < length(steps) do
-      errors = Map.take(errors, steps |> Enum.at(step) |> editable_field_keys())
-
-      if errors == %{},
-        do: {:continue, put_form(socket, step: step + 1, errors: %{})},
-        else: {:continue, put_form(socket, errors: errors)}
-    else
-      {values, errors} =
-        if original && not converting?(socket.assigns.form),
-          do: update_values(original, draft, steps, values, errors),
-          else: {values, errors}
-
-      if errors == %{},
-        do: {:ok, socket, type, values},
-        else: {:continue, put_form(socket, errors: errors)}
+      %{field: field, url: url} ->
+        current_url = String.trim(draft.values["fields"][field] || "")
+        if current_url == url, do: socket, else: clear_lookup(socket)
     end
   end
 
-  defp validation_schema(form, original, types) do
-    if converting?(form) do
-      source = ItemsLive.Types.for_item(types, original)
-
-      edits =
-        form.values["fields"]
-        |> Map.drop(form.removals)
-        |> Map.reject(fn {key, value} -> original["fields"][key] == value end)
-
-      Items.Schema.conversion_schema(form.type, source, edits)
-    else
-      form.type
-    end
-  end
-
-  defp paste(socket, id, field, url) do
-    form = socket.assigns.form
+  defp run_automations({field, url}, socket) do
     scope = socket.assigns.scope
-    layout = item_layout(form)
-    steps = Items.Schema.form_steps(form.type, layout)
-    step_fields = Enum.at(steps, form.step)
+    type_id = socket.assigns.form.type["id"]
 
-    with %{"id" => ^id} <- form.type,
-         true <- field in editable_field_keys(step_fields),
-         raw_url when is_binary(raw_url) <- form.values["fields"][field],
-         ^url <- String.trim(raw_url),
-         true <- Items.Schema.valid_url?(url) do
-      scope
-      |> Items.paste_rules(id, field)
-      |> Enum.reduce(socket, &run_paste_rule(&2, &1, field, url))
-    else
-      _other -> socket
-    end
+    scope
+    |> Items.change_rules(type_id, field, url)
+    |> Enum.reduce(socket, &run_rule(&2, &1, field, url))
   end
 
   def finish_lookup(
@@ -378,159 +249,120 @@ defmodule LexWeb.ItemsLive.Form do
           label="Type"
           name="item[type_id]"
           options={Enum.map(@types, &{&1["name"], &1["id"]})}
+          prompt={if is_nil(@form.type), do: "Choose a type"}
           type="select"
           value={@form.type["id"]}
         />
       </.form>
 
-      <% steps = Items.Schema.form_steps(@form.type, item_layout(@form)) %>
-      <% step_fields = Enum.at(steps, @form.step) %>
-      <% next? = @form.step + 1 < length(steps) %>
-      <% paste_fields = MapSet.new(@form.type["automations"], & &1["on_paste"]) %>
-      <.form
-        id={"item-form-#{@form.type["id"]}-#{@form.step}"}
-        for={%{}}
-        as={:item}
-        data-type-id={@form.type["id"]}
-        data-testid="item-form"
-        phx-change={delegate_event("change")}
-        phx-submit={delegate_event("save")}
-        class="space-y-4"
-      >
-        <%= for entry <- step_fields do %>
-          <%= case entry do %>
-            <% {:embed, key} -> %>
-              <Components.MediaEmbed.render url={
-                Items.Schema.embed_url(@form.type, @form.values, key)
-              } />
-            <% %Items.Schema.Field{} = field -> %>
-              <% value = Items.Schema.item_value(@form.values, field.key) %>
-              <% id =
-                if field.key == "title",
-                  do: "item-title",
-                  else: "item-field-#{field.key}" %>
-              <div
-                class={[
-                  "[&_textarea]:field-sizing-content",
-                  "[&_textarea]:min-h-[3lh]",
-                  "[&_textarea]:max-h-96",
-                  "[&_textarea]:overflow-y-auto",
-                  field.readonly? && "opacity-60 [&_*]:border-none"
-                ]}
-                inert={field.readonly?}
-              >
-                <label :if={field.label_hidden?} for={id} class="sr-only">{field.label}</label>
-                <.input
-                  readonly={field.readonly?}
-                  inert={field.readonly?}
-                  data-paste-field={
-                    if !field.readonly? and MapSet.member?(paste_fields, field.key),
-                      do: field.key
-                  }
-                  errors={List.wrap(@form.errors[field.key])}
-                  id={id}
-                  label={if !field.label_hidden?, do: field.label}
-                  name={
-                    if field.key == "title",
-                      do: "item[title]",
-                      else: "item[fields][#{field.key}]"
-                  }
-                  placeholder={field.placeholder}
-                  required={field.required? and !field.readonly?}
-                  type={field_input_type(field.type)}
-                  value={value}
-                />
-                <.attribution credit={This.Automation.attribution(@form.values, field.key)} />
-                <Components.FieldValue.render
-                  :if={field.readonly? and field.type == "image" and value not in [nil, ""]}
-                  type="image"
-                  value={value}
-                />
-              </div>
-          <% end %>
-        <% end %>
-
-        <Components.OtherFields.render
-          :if={@mode == :edit_item}
-          fields={other_fields(@form)}
-          remove_event={delegate_event("remove-field")}
-        >
-          <:title>
-            <span class="label">Other</span>
-            <span class="text-xs opacity-60">(leftover from type conversion)</span>
-          </:title>
-        </Components.OtherFields.render>
-
-        <p
-          :for={{_key, message} <- Map.drop(@form.errors, editable_field_keys(step_fields))}
-          class="text-sm text-error"
-          role="alert"
-        >
-          {message}
-        </p>
-
-        <p :if={not is_nil(@form.lookup)} class="text-sm" role="status">
-          Fetching details…
-        </p>
-
-        <div class="flex flex-wrap gap-2">
-          <button
-            :if={@form.step > 0}
-            class="btn btn-ghost btn-sm"
-            phx-click={delegate_event("back")}
-            type="button"
-          >
-            Back
-          </button>
-
-          <button
-            :if={@mode == :edit_item and not next? and @can_author?}
-            class="btn btn-error btn-sm"
-            data-confirm="Delete this item?"
-            phx-click={delegate_event("delete")}
-            phx-value-id={@form.values["id"]}
-            type="button"
-          >
-            Delete item
-          </button>
-
-          <div class="ml-auto flex gap-2">
-            <button
-              :if={@mode == :edit_item and not @form.choosing_type?}
-              class="btn btn-ghost btn-sm hover:btn-secondary"
-              type="button"
-              phx-click={delegate_event("change-type")}
-              data-testid="item-change-type"
-            >
-              Change type
-            </button>
-            <button
-              class="btn btn-sm btn-info"
-              disabled={not is_nil(@form.lookup)}
-              type="submit"
-            >
-              {if next?, do: "Next", else: "Save"}
-            </button>
-          </div>
-        </div>
-      </.form>
+      <.item_fields :if={@form.type} form={@form} mode={@mode} can_author?={@can_author?} />
     </section>
     """
   end
 
-  attr :credit, :map, required: true
+  attr :form, :map, required: true
+  attr :mode, :atom, required: true
+  attr :can_author?, :boolean, required: true
 
-  defp attribution(assigns) do
+  defp item_fields(assigns) do
     ~H"""
-    <p :if={@credit} class="text-xs">
-      <a class="clickable" href={@credit.url} target="_blank" rel="noopener">
-        {@credit.label}
-      </a>
-    </p>
+    <% step_fields = This.Draft.current_fields(@form) %>
+    <% next? = This.Draft.next_step?(@form) %>
+    <% automation_fields = MapSet.new(@form.type["automations"], & &1["on_change"]) %>
+    <.form
+      id={"item-form-#{@form.type["id"]}-#{@form.step}"}
+      for={%{}}
+      as={:item}
+      data-testid="item-form"
+      phx-change={delegate_event("change")}
+      phx-submit={delegate_event("save")}
+      class="space-y-4"
+    >
+      <%= for entry <- step_fields do %>
+        <%= case entry do %>
+          <% {:embed, key} -> %>
+            <ItemsLive.Components.MediaEmbed.render url={
+              Items.Schema.embed_url(@form.type, @form.values, key)
+            } />
+          <% %Items.Schema.Field{} = field -> %>
+            <This.Field.render
+              credit={This.Automation.attribution(@form.values, field.key)}
+              error={@form.errors[field.key]}
+              field={field}
+              automation?={MapSet.member?(automation_fields, field.key)}
+              value={Items.Schema.item_value(@form.values, field.key)}
+            />
+        <% end %>
+      <% end %>
+
+      <ItemsLive.Components.OtherFields.render
+        :if={@mode == :edit_item}
+        fields={This.Draft.other_fields(@form)}
+        remove_event={delegate_event("remove-field")}
+      >
+        <:title>
+          <span class="label">Other</span>
+          <span class="text-xs opacity-60">(leftover from type conversion)</span>
+        </:title>
+      </ItemsLive.Components.OtherFields.render>
+
+      <p
+        :for={{_key, message} <- Map.drop(@form.errors, This.Draft.editable_field_keys(step_fields))}
+        class="text-sm text-error"
+        role="alert"
+      >
+        {message}
+      </p>
+
+      <p :if={not is_nil(@form.lookup)} class="text-sm" role="status">
+        Fetching details…
+      </p>
+
+      <div class="flex flex-wrap gap-2">
+        <button
+          :if={@form.step > 0}
+          class="btn btn-ghost btn-sm"
+          phx-click={delegate_event("back")}
+          type="button"
+        >
+          Back
+        </button>
+
+        <button
+          :if={@mode == :edit_item and not next? and @can_author?}
+          class="btn btn-error btn-sm"
+          data-confirm="Delete this item?"
+          phx-click={delegate_event("delete")}
+          phx-value-id={@form.values["id"]}
+          type="button"
+        >
+          Delete item
+        </button>
+
+        <div class="ml-auto flex gap-2">
+          <button
+            :if={@mode == :edit_item and not @form.choosing_type?}
+            class="btn btn-ghost btn-sm hover:btn-secondary"
+            type="button"
+            phx-click={delegate_event("change-type")}
+            data-testid="item-change-type"
+          >
+            Change type
+          </button>
+          <button
+            class="btn btn-sm btn-info"
+            disabled={not is_nil(@form.lookup)}
+            type="submit"
+          >
+            {if next?, do: "Next", else: "Save"}
+          </button>
+        </div>
+      </div>
+    </.form>
     """
   end
 
-  defp run_paste_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
+  defp run_rule(socket, %{"action" => "data_fetcher", "map_outputs" => mapping}, field, url) do
     socket
     |> clear_lookup()
     |> put_form(lookup: %{field: field, url: url, mapping: mapping})
@@ -539,7 +371,7 @@ defmodule LexWeb.ItemsLive.Form do
     end)
   end
 
-  defp run_paste_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
+  defp run_rule(socket, %{"action" => action, "map_outputs" => mapping}, _field, url) do
     form = socket.assigns.form
 
     case Items.Automations.run(action, url) do
@@ -565,39 +397,6 @@ defmodule LexWeb.ItemsLive.Form do
   end
 
   defp put_form(socket, updates) do
-    delegate_assign(socket, Enum.into(updates, socket.assigns.form))
-  end
-
-  defp converting?(form) do
-    original_type = form.values["type_id"]
-    not is_nil(original_type) and original_type != form.type["id"]
-  end
-
-  defp item_layout(form) do
-    if is_nil(form.values["id"]) or converting?(form), do: "create", else: "update"
-  end
-
-  defp field_input_type("multiline_text"), do: "textarea"
-  defp field_input_type("image"), do: "url"
-  defp field_input_type(type), do: type
-
-  defp editable_field_keys(fields),
-    do: for(%Items.Schema.Field{key: key, readonly?: false} <- fields, do: key)
-
-  defp update_values(original, draft, steps, values, errors) do
-    edited_keys = steps |> List.flatten() |> editable_field_keys()
-
-    changed_keys =
-      for {key, value} <- draft["fields"], value != original["fields"][key], do: key
-
-    keys = edited_keys ++ changed_keys
-    keys = if draft["title"] != original["title"], do: ["title" | keys], else: keys
-
-    values =
-      values
-      |> Map.take(["fields" | keys])
-      |> Map.update!("fields", &Map.take(&1, keys))
-
-    {values, Map.take(errors, keys)}
+    delegate_assign(socket, struct!(socket.assigns.form, updates))
   end
 end

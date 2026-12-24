@@ -1,7 +1,26 @@
 /* Wiki-link integration. */
 .lexical-editor-surface {
-  .wiki-link {
-    @apply cursor-pointer text-info hover:bg-info/20 transition;
+  a {
+    @apply text-link opacity-80 hover:opacity-100 transition;
+  }
+
+  .wiki-link  {
+    @apply mx-0.5;
+    @apply badge badge-md rounded-box;
+    @apply bg-info/40 hover:bg-info transition;
+    @apply border-none;
+    @apply gap-1.5;
+    @apply pl-2 pr-2.5;
+    @apply text-sm align-[-0.12em];
+    @apply font-semibold;
+    @apply text-base-content/80;
+    @apply [&:span]:transition;
+    @apply [&:span]:text-base-content/60;
+    @apply [&:hover_span]:text-base-content;
+  }
+
+  .wiki-link > span {
+    @apply align-[-0.1em] size-3.5;
   }
 
   .wiki-link-editor {

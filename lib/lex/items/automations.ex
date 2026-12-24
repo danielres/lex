@@ -9,6 +9,9 @@ defmodule Lex.Items.Automations do
   def output_types("random_string"), do: %{"value" => "text"}
   def output_types("data_fetcher"), do: DataFetcher.output_types()
 
+  def supports?("data_fetcher", url), do: DataFetcher.supports?(url)
+  def supports?(action, _url), do: action in ~w(current_datetime random_string)
+
   def dependent_outputs("data_fetcher"), do: DataFetcher.dependent_outputs()
   def dependent_outputs(_action), do: []
 

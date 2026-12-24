@@ -4,52 +4,67 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   alias Lex.Topics.Dimensions
   alias LexWeb.ItemsLive.Taggings
   alias LexWeb.Live.Tagging.Components
-  alias LexWeb.Router.Path
 
-  attr :data, :map, required: true
+  attr :groups, :list, required: true
+  attr :form, :map, required: true
+  attr :authors, :map, required: true
+  attr :can_rate?, :boolean, required: true
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
     ~H"""
-    <section  data-testid="item-taggings">
-
+    <section id="item-taggings-expanded" data-testid="item-taggings">
       <Components.cards>
-        <Components.card :for={group <- @data.groups} id={"item-topic-#{group.topic.id}"}>
+        <Components.card :for={group <- @groups} id={"item-topic-#{group.topic.id}"}>
           <:title>
-            <.link class="clickable" navigate={Path.to(@scope, group.topic)}>{group.topic.name}</.link>
+            <%= if @can_rate? do %>
+              <button
+                type="button"
+                class={[
+                  "clickable group",
+                  "w-full",
+                  "flex gap-2 items-center justify-between"
+                ]}
+                phx-click={Taggings.event("rate")}
+                phx-value-topic_id={group.topic.id}
+                data-testid="item-tagging-rate"
+              >
+                <span>{group.topic.name}</span>
+                <.icon name="hero-pencil-micro" />
+              </button>
+            <% else %>
+              {group.topic.name}
+            <% end %>
           </:title>
 
-          <Components.member_rows>
-            <Components.member_row
-              :for={tagging <- group.taggings}
-              scope={@scope}
-              author={@data.authors[tagging.tagged_by_membership_id]}
-            >
-              <:action_buttons :if={
-                 tagging.tagged_by_membership_id == @scope.membership.id
-              }>
-                <Layouts.action_button
-                  icon="hero-pencil-mini"
-                  phx-click={Taggings.event("edit")}
-                  phx-value-id={tagging.id}
-                  data-testid="item-tagging-edit"
-                  title="Edit relevancy"
-                />
-              </:action_buttons>
-
-              <Components.dimension
-                class="w-24 h-2 mt-1"
-                dimension={relevancy()}
-                level={tagging.dimensions["relevancy"]}
-                show_value?={false}
-              />
-            </Components.member_row>
-          </Components.member_rows>
+          <div
+            id={"item-topic-body-#{group.topic.id}"}
+            class="relative"
+            phx-hook="AutoAnimate"
+            data-testid={"item-topic-body-#{group.topic.id}"}
+          >
+            <%= if @form && @form.fixed_topic_id == group.topic.id do %>
+              <Taggings.Form.render form={@form} show_picker?={false} />
+            <% else %>
+              <Components.member_rows>
+                <Components.member_row
+                  :for={tagging <- group.taggings}
+                  scope={@scope}
+                  author={@authors[tagging.tagged_by_membership_id]}
+                >
+                  <Components.dimension
+                    class="w-24 h-2 mt-1"
+                    dimension={Dimensions.relevancy()}
+                    level={tagging.dimensions["relevancy"]}
+                    show_value?={false}
+                  />
+                </Components.member_row>
+              </Components.member_rows>
+            <% end %>
+          </div>
         </Components.card>
       </Components.cards>
     </section>
     """
   end
-
-  defp relevancy, do: Dimensions.get!("item", "relevancy")
 end

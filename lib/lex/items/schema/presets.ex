@@ -6,7 +6,7 @@ defmodule Lex.Items.Schema.Presets do
     "name": "Video",
     "automations": [
       {
-        "on_paste": "url",
+        "on_change": "url",
         "action": "data_fetcher",
         "map_outputs": {
           "title": "title",
@@ -29,13 +29,13 @@ defmodule Lex.Items.Schema.Presets do
       [
         {"field": "url"},
         {"field": "title", "readonly": true},
-        {"field": "duration", "readonly": true}
+        {"field": "thumbnail", "label": false}
       ],
       [
         {"field": "url", "readonly": true},
         {"field": "title"},
+        {"field": "thumbnail", "label": false},
         {"field": "duration"},
-        {"field": "thumbnail"},
         {"field": "channel"},
         {"field": "description"}
       ]
@@ -56,7 +56,6 @@ defmodule Lex.Items.Schema.Presets do
     ],
     "view": [
       {"embed": {"source": "data_fetcher", "from": "url"}},
-      {"field": "url", "label": false},
       {"field": "duration"},
       {"field": "channel"},
       {"field": "description"}
@@ -69,7 +68,7 @@ defmodule Lex.Items.Schema.Presets do
     "name": "Place",
     "automations": [
       {
-        "on_paste": "url",
+        "on_change": "url",
         "action": "data_fetcher",
         "map_outputs": {
           "title": "title",

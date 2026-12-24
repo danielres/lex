@@ -1,9 +1,8 @@
 defmodule LexWeb.Layouts.Drawer do
   use LexWeb, :html
 
-  alias LexWeb.Components
   alias Lex.Scope
-  alias LexWeb.Components.Shortcut
+  alias LexWeb.Components
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -23,36 +22,36 @@ defmodule LexWeb.Layouts.Drawer do
 
       <:aside_start>
         <.aside_link
-          active?={@active == "wiki"}
+          active={@active}
           expand?={@open?}
-          icon="hero-book-open-mini"
+          for="wiki"
           key="1"
           label="Wiki"
           navigate={Path.wiki_home(@scope)}
         />
 
         <.aside_link
-          active?={@active == "topics"}
+          active={@active}
           expand?={@open?}
-          icon="hero-tag-mini"
+          for="topics"
           key="2"
           label="Topics"
           navigate={Path.topics(@scope)}
         />
 
         <.aside_link
-          active?={@active == "members"}
+          active={@active}
           expand?={@open?}
-          icon="hero-user-group-mini"
+          for="members"
           key="3"
           label="Members"
           navigate={Path.members(@scope)}
         />
 
         <.aside_link
-          active?={@active == "items"}
+          active={@active}
           expand?={@open?}
-          icon="hero-paper-clip-micro"
+          for="items"
           key="4"
           label="Items"
           navigate={Path.items(@scope)}
@@ -60,9 +59,9 @@ defmodule LexWeb.Layouts.Drawer do
 
         <.aside_link
           :if={Scope.space_owner?(@scope)}
-          active?={@active == "admin"}
+          active={@active}
           expand?={@open?}
-          icon="hero-adjustments-horizontal-mini"
+          for="admin"
           label="Admin"
           navigate={Path.admin(@scope)}
         />
@@ -70,9 +69,9 @@ defmodule LexWeb.Layouts.Drawer do
 
       <:aside_end>
         <.aside_link
-          active?={@active == "help"}
+          active={@active}
           expand?={@open?}
-          icon="hero-question-mark-circle-mini"
+          for="help"
           key="h"
           label="Help"
           navigate={Path.help(@scope)}
@@ -82,16 +81,16 @@ defmodule LexWeb.Layouts.Drawer do
     """
   end
 
-  attr :active?, :boolean, default: false
+  attr :active, :string, required: true
   attr :expand?, :boolean, default: false
-  attr :icon, :string, required: true
+  attr :for, :string, required: true
   attr :key, :string, required: false
   attr :label, :string, required: true
   attr :rest, :global, include: ~w(navigate)
 
   defp aside_link(assigns) do
     ~H"""
-    <Shortcut.render key={assigns[:key]} direction="right">
+    <Components.Shortcut.render key={assigns[:key]} direction="right">
       <.link
         class={[
           "h-8 rounded px-2",
@@ -100,14 +99,14 @@ defmodule LexWeb.Layouts.Drawer do
           "transition",
           !@expand? && "aspect-square",
           !@expand? && "justify-center",
-          !@active? && "opacity-50 hover:opacity-100"
+          @active != @for && "opacity-50 hover:opacity-100"
         ]}
         {@rest}
       >
-        <.icon name={@icon} />
+        <Components.IconFor.render target={@for} />
         <span :if={@expand?}>{@label}</span>
       </.link>
-    </Shortcut.render>
+    </Components.Shortcut.render>
     """
   end
 end
