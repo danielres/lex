@@ -5,12 +5,14 @@
   }
 
   .wiki-link  {
-    @apply badge badge-md text-[0.925rem] rounded-full gap-1 text-sm align-[-0.12em] pl-2 pr-2.5;
+    @apply badge badge-md rounded-box gap-1 text-sm align-[-0.12em] pl-2 pr-2.5;
     @apply border-none;
+    @apply font-semibold;
+    @apply bg-base-100/60 hover:bg-base-100 transition;
   }
 
   .wiki-link > span {
-    @apply opacity-60 align-[-0.1em] size-3.5;
+    @apply opacity-60 align-[-0.1em] size-3.5 text-base-content/80;
   }
 
   .wiki-link-editor {
