@@ -138,15 +138,12 @@ defmodule LexWeb.PageLive.Wiki do
         %Notification{
           resource: Page,
           action: %{name: :create},
-          data: %Page{space_id: space_id, slug: slug, topic_id: nil, membership_id: nil} = page
+          data: %Page{slug: slug, topic_id: nil, membership_id: nil} = page
         },
-        %{
-          assigns: %{
-            scope: %{space: %{id: space_id}} = scope,
-            variant_data: %{resource: nil, slug: slug}
-          }
-        } = socket
+        %{assigns: %{variant_data: %{resource: nil, slug: slug}}} = socket
       ) do
+    scope = socket.assigns.scope
+
     socket =
       socket
       |> assign(page_data(page))
@@ -180,8 +177,8 @@ defmodule LexWeb.PageLive.Wiki do
   attr :variant_data, :map, required: true
   slot :editor, required: true
 
-  def body(%{variant_data: %{resource: nil, creation_form: form}} = assigns) do
-    assigns = assigns |> assign(form: form)
+  def body(%{variant_data: %{resource: nil}} = assigns) do
+    assigns = assign(assigns, :form, assigns.variant_data.creation_form)
 
     ~H"""
     <section class="mx-auto mt-16 max-w-2xs space-y-2 text-center" data-testid="missing-page">

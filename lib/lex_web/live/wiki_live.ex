@@ -25,7 +25,7 @@ defmodule LexWeb.WikiLive do
 
     scope = socket.assigns.scope
 
-    if connected?(socket), do: Wiki.subscribe()
+    if connected?(socket), do: Wiki.subscribe(scope)
 
     tz =
       case get_connect_params(socket) do
@@ -54,9 +54,8 @@ defmodule LexWeb.WikiLive do
   def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :view, :list)}
 
   def handle_info(
-        %Notification{resource: Page, action: %{name: action}, data: %{space_id: space_id}} =
-          notification,
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
+        %Notification{resource: Page, action: %{name: action}} = notification,
+        socket
       )
       when action in [:create, :rename, :destroy] do
     sort_by = socket.assigns.sort_by

@@ -12,31 +12,34 @@ defmodule LexWeb.PageLive.Backlinks do
 
   def load(socket), do: socket |> reset() |> fetch(nil)
 
-  def load_more(%{assigns: %{backlinks: %{pages: pages, more?: true}}} = socket) do
+  def load_more(%{assigns: %{backlinks: %{more?: true}}} = socket) do
+    pages = socket.assigns.backlinks.pages
     fetch(socket, List.last(pages).id)
   end
 
   def load_more(socket), do: socket
 
   def handle_notification(
-        %{assigns: %{live_action: mode, page: %Page{id: page_id, space_id: space_id}}} = socket,
+        %{assigns: %{live_action: mode, page: %Page{}}} = socket,
         notification
       )
       when mode in [:info, :rename] do
+    page_id = socket.assigns.page.id
+
     case notification do
       %Notification{
         resource: PageLink,
         action: %{name: action},
-        data: %{space_id: ^space_id, target_page_id: ^page_id}
+        data: %{target_page_id: ^page_id}
       }
       when action in [:create, :destroy] ->
         load(socket)
 
-      %Notification{resource: resource, action: %{name: action}, data: %{space_id: ^space_id}}
+      %Notification{resource: resource, action: %{name: action}}
       when resource in [Page, Topic] and action in [:rename, :destroy] ->
         load(socket)
 
-      %Notification{resource: Membership, action: %{name: action}, data: %{space_id: ^space_id}}
+      %Notification{resource: Membership, action: %{name: action}}
       when action in [:accept, :disable] ->
         load(socket)
 
@@ -47,8 +50,11 @@ defmodule LexWeb.PageLive.Backlinks do
 
   def handle_notification(socket, _notification), do: socket
 
-  defp fetch(%{assigns: %{page: %Page{id: page_id}}} = socket, after_id) do
-    case Page.backlinks(socket.assigns.scope, page_id, after_id) do
+  defp fetch(%{assigns: %{page: %Page{}}} = socket, after_id) do
+    scope = socket.assigns.scope
+    page_id = socket.assigns.page.id
+
+    case Page.backlinks(scope, page_id, after_id) do
       {:ok, pages, more?} ->
         assign(socket, :backlinks, %{pages: socket.assigns.backlinks.pages ++ pages, more?: more?})
 

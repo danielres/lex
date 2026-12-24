@@ -29,23 +29,19 @@ defmodule LexWeb.Live.PageRepository do
   def refresh(socket, %Notification{resource: Topic}), do: reload(socket)
 
   def refresh(
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,
-        %Notification{
-          resource: Membership,
-          action: %{name: action},
-          data: %Membership{space_id: space_id}
-        }
+        socket,
+        %Notification{resource: Membership, action: %{name: action}}
       )
       when action in [:accept, :disable] do
     socket |> reload()
   end
 
   def refresh(
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket,
+        socket,
         %Notification{
           resource: Page,
           action: %{name: action},
-          data: %Page{space_id: space_id, topic_id: nil, membership_id: nil}
+          data: %Page{topic_id: nil, membership_id: nil}
         }
       )
       when action in [:create, :rename, :destroy] do

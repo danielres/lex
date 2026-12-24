@@ -72,7 +72,7 @@ defmodule Lex.Wiki.PageRevision do
     name Lex.PubSub
     prefix "wiki"
 
-    publish :create, "pages"
+    publish :create, ["pages", :space_id]
   end
 
   multitenancy do

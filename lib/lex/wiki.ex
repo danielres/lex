@@ -14,7 +14,7 @@ defmodule Lex.Wiki do
     resource Lex.Wiki.PageRevisionContributor
   end
 
-  def subscribe do
-    Phoenix.PubSub.subscribe(Lex.PubSub, "wiki:pages")
+  def subscribe(%Lex.Scope{space: %{id: space_id}}) do
+    Phoenix.PubSub.subscribe(Lex.PubSub, "wiki:pages:#{space_id}")
   end
 end

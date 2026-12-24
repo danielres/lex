@@ -24,7 +24,7 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def mount(params, session, socket) do
-    if connected?(socket), do: Lex.Wiki.subscribe()
+    if connected?(socket), do: Lex.Wiki.subscribe(socket.assigns.scope)
 
     connect_params = get_connect_params(socket) || %{}
 
@@ -389,8 +389,8 @@ defmodule LexWeb.PageLive do
   attr :module, :atom, required: true
   attr :scope, Lex.Scope, required: true
 
-  defp variant_crumbs(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_crumbs(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
       This.Member -> This.Member.crumbs(assigns)
@@ -406,8 +406,8 @@ defmodule LexWeb.PageLive do
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true
 
-  defp variant_info(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_info(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
       This.Member -> This.Member.info(assigns)
@@ -422,8 +422,8 @@ defmodule LexWeb.PageLive do
   attr :live_action, :atom, required: true
   slot :editor, required: true
 
-  defp variant_body(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_body(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
       This.Member -> This.Member.body(assigns)

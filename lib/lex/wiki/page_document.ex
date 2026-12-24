@@ -73,8 +73,8 @@ defmodule Lex.Wiki.PageDocument do
     name Lex.PubSub
     prefix "wiki"
 
-    publish :persist, "pages"
-    publish :save, "pages"
+    publish :persist, ["pages", :space_id]
+    publish :save, ["pages", :space_id]
   end
 
   multitenancy do

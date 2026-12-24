@@ -28,14 +28,8 @@ defmodule LexWeb.WikiLive.LinkGraph do
   end
 
   def handle_notification(
-        %{
-          assigns: %{
-            view: :graph,
-            link_graph: %{refresh_pending?: false},
-            scope: %{space: %{id: space_id}}
-          }
-        } = socket,
-        %Notification{resource: resource, action: %{name: action}, data: %{space_id: space_id}}
+        %{assigns: %{view: :graph, link_graph: %{refresh_pending?: false}}} = socket,
+        %Notification{resource: resource, action: %{name: action}}
       )
       when resource == Page and action in [:create, :rename, :destroy]
       when resource == PageLink and action in [:create, :destroy]
