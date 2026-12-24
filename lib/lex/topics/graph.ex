@@ -88,6 +88,10 @@ defmodule Lex.Topics.Graph do
     identity :unique_space, [:space_id]
   end
 
+  def subscribe(%Lex.Scope{} = scope) do
+    Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{scope.space.id}")
+  end
+
   def attach(parent_id, child_id, opts) do
     scope = Keyword.fetch!(opts, :scope)
 
