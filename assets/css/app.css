@@ -60,6 +60,7 @@
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
   --color-info: oklch(var(--l) var(--c) 241.966);
+  --color-link: oklch(from var(--color-info) calc(l + 0.2) calc(c + 0.1) h);
   --color-info-content: oklch(97% 0.013 236.62);
   --color-success: oklch(var(--l) var(--c) 184.704);
   --color-success-content: oklch(98% 0.014 180.72);
@@ -96,7 +97,8 @@
   --color-accent-content: oklch(100% 0 0);
   --color-neutral: var(--color-base-300);
   --color-neutral-content: var(--color-base-content);
-  --color-info: oklch(62% 0.214 259.815);
+  --color-info: oklch(62% 0.2 259.815);
+  --color-link: oklch(from var(--color-info) calc(l - 0.15) calc(c + 0.05) h);
   --color-info-content: oklch(97% 0.014 254.604);
   --color-success: oklch(70% 0.14 182.503);
   --color-success-content: oklch(98% 0.014 180.72);
@@ -212,4 +214,8 @@ html, body {
 }
 .editor-dev-button {
   @apply hidden;
+}
+
+@utility text-link {
+  color: var(--color-link);
 }
