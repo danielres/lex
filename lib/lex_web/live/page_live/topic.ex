@@ -13,7 +13,7 @@ defmodule LexWeb.PageLive.Topic do
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive
 
-  delegate(:taggings, This.Taggings, mount: false, info: false)
+  delegate(:taggings, This.Taggings, mount: false, info: :all)
 
   def resource, do: Topic
 
@@ -44,8 +44,6 @@ defmodule LexWeb.PageLive.Topic do
   def handle_info(%{resource: resource, action: %{name: action}}, socket)
       when resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy],
       do: {:noreply, reload_graph(socket)}
-
-  def handle_info(notification, socket), do: This.Taggings.handle_info(notification, socket)
 
   attr :scope, Lex.Scope, required: true
 

@@ -11,7 +11,7 @@ defmodule LexWeb.PageLive.Member do
   alias LexWeb.Router.Path
   alias Utils.Time
 
-  delegate(:taggings, This.Taggings, mount: false, info: false)
+  delegate(:taggings, This.Taggings, mount: false, info: :all)
 
   def resource, do: Membership
 
@@ -30,9 +30,6 @@ defmodule LexWeb.PageLive.Member do
 
     {:noreply, socket}
   end
-
-  def handle_info(%Notification{} = notification, socket),
-    do: This.Taggings.handle_info(notification, socket)
 
   def load(scope, slug, _local_settings) do
     with {:ok, %Membership{} = member} <-
