@@ -144,10 +144,10 @@ defmodule LexWeb.ItemTypesLive do
       <ul class="divide-y divide-base-content/10 border-y border-base-content/10">
         <li :for={type <- @types}>
           <.link
-            aria-label={"View #{type["name"]}"}
             class="flex items-center gap-4 py-3 clickable"
             navigate={Path.item_type(@scope, type["id"])}
           >
+            <span class="sr-only">View</span>
             <span class="grow font-semibold text-sm">{type["name"]}</span>
             <%= if Schema.Presets.fetch(type["id"]) do %>
               <span class="badge badge-sm text-base-content/80 badge-neutral">
