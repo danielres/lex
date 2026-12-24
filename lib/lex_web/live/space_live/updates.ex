@@ -4,10 +4,8 @@ defmodule LexWeb.SpaceLive.Updates do
 
   alias Lex.Accounts.MemberProfile
   alias Lex.Accounts.Membership
-  alias Lex.Items.Item
-  alias Lex.Topics.Topic
   alias Lex.Updates
-  alias Lex.Wiki.Page
+  alias LexWeb.Components.IconFor
   alias LexWeb.Router.Path
   alias Utils.Time
 
@@ -59,10 +57,11 @@ defmodule LexWeb.SpaceLive.Updates do
       "group"
     ]}>
       <div class="flex flex-wrap gap-1.5 items-baseline">
-        <.icon
-          name={icon_name(@entry.target)}
+        <IconFor.render
+          target={@entry.target}
           class="mr-1 self-center opacity-50 group-hover:opacity-80 transition"
         />
+
         <%= case @entry.kind do %>
           <% :joined -> %>
             <.actors identities={@entry.actors} scope={@scope} />
@@ -83,12 +82,6 @@ defmodule LexWeb.SpaceLive.Updates do
     </div>
     """
   end
-
-  defp icon_name(%Topic{}), do: "hero-tag-micro"
-  defp icon_name(%Page{}), do: "hero-book-open-micro"
-  defp icon_name(%Membership{}), do: "hero-user-micro"
-  defp icon_name(%Item{}), do: "hero-paper-clip-micro"
-  defp icon_name(_target), do: "hero-question-mark-circle-micro"
 
   slot :inner_block, required: true
 
