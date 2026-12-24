@@ -7,7 +7,7 @@ defmodule LexWeb.PageLive.Member do
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
-  alias LexWeb.PageLive
+  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Time
 
@@ -65,7 +65,7 @@ defmodule LexWeb.PageLive.Member do
 
   def info(assigns) do
     ~H"""
-    <PageLive.Backlinks.render backlinks={@backlinks} scope={@scope} />
+    <View.Backlinks.render backlinks={@backlinks} scope={@scope} />
 
     <div class="flex">
       <div data-testid="member-info" class="opacity-70 ml-auto">

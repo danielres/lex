@@ -9,7 +9,7 @@ defmodule LexWeb.PageLive.Topic do
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias LexWeb.Components.ResourceInfo
-  alias LexWeb.PageLive
+  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive
 
@@ -63,7 +63,7 @@ defmodule LexWeb.PageLive.Topic do
 
   def info(assigns) do
     ~H"""
-    <PageLive.Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
+    <View.Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
     <ResourceInfo.created_by
       :if={!@form}
       author={@author}
@@ -71,7 +71,7 @@ defmodule LexWeb.PageLive.Topic do
       inserted_at={@resource.inserted_at}
       scope={@scope}
     />
-    <PageLive.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
+    <View.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 

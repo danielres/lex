@@ -1,7 +1,7 @@
 defmodule LexWeb.ItemsLive.Form.Draft do
   alias Lex.Items
   alias Lex.Items.Schema
-  alias LexWeb.ItemsLive.Form
+  alias LexWeb.ItemsLive, as: View
 
   defstruct [
     :type,
@@ -88,7 +88,7 @@ defmodule LexWeb.ItemsLive.Form.Draft do
           Map.update(values, "fields", patch, &Map.merge(&1, patch))
       end)
 
-    %{form | values: Form.Automation.clear_changed_outputs(values, previous, form.type)}
+    %{form | values: View.Form.Automation.clear_changed_outputs(values, previous, form.type)}
   end
 
   def submit(form, original, types) do

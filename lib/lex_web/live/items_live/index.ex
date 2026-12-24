@@ -3,7 +3,7 @@ defmodule LexWeb.ItemsLive.Index do
   use LiveDelegate, path: [:index]
 
   alias Lex.Items
-  alias LexWeb.ItemsLive
+  alias LexWeb.ItemsLive, as: View
   alias LexWeb.Router.Path
 
   def on_mount(_params, _session, socket) do
@@ -18,7 +18,7 @@ defmodule LexWeb.ItemsLive.Index do
       {:ok, records} ->
         socket
         |> delegate_assign(:preview_ids, MapSet.new(records, & &1.id))
-        |> stream(:items, Enum.map(records, &ItemsLive.to_entry/1), reset: true)
+        |> stream(:items, Enum.map(records, &View.to_entry/1), reset: true)
 
       {:error, _error} ->
         put_flash(socket, :error, "Could not load items.")
@@ -34,7 +34,7 @@ defmodule LexWeb.ItemsLive.Index do
   def upsert(socket, item) do
     socket
     |> delegate_assign(:preview_ids, MapSet.put(socket.assigns.index.preview_ids, item.id))
-    |> stream_insert(:items, ItemsLive.to_entry(item), at: 0)
+    |> stream_insert(:items, View.to_entry(item), at: 0)
   end
 
   attr :scope, :map, required: true
@@ -62,7 +62,7 @@ defmodule LexWeb.ItemsLive.Index do
           <.item_row
             scope={@scope}
             item={item}
-            type={ItemsLive.Types.for_item(@types, item)}
+            type={View.Types.for_item(@types, item)}
           />
         </li>
       </ul>
@@ -108,10 +108,10 @@ defmodule LexWeb.ItemsLive.Index do
           :for={{label, type, value} <- @previews}
           class="shrink-[13] max-w-42 truncate text-xs opacity-60"
         >
-          <ItemsLive.Components.FieldValue.render label={label} type={type} value={value} />
+          <View.Components.FieldValue.render label={label} type={type} value={value} />
         </span>
       </div>
-      <ItemsLive.Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
+      <View.Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
     </.link>
     """
   end

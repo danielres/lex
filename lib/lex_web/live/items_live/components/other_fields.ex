@@ -1,7 +1,7 @@
 defmodule LexWeb.ItemsLive.Components.OtherFields do
   use LexWeb, :html
 
-  alias LexWeb.ItemsLive.Components
+  alias LexWeb.ItemsLive, as: View
 
   attr :fields, :map, required: true
   attr :remove_event, :string, default: nil
@@ -32,7 +32,7 @@ defmodule LexWeb.ItemsLive.Components.OtherFields do
           <dl class="min-w-0 grow break-words">
             <dt class="small-caps">{key}</dt>
             <dd class="text-sm opacity-80">
-              <Components.FieldValue.render label={key} type="multiline_text" value={value} />
+              <View.Components.FieldValue.render label={key} type="multiline_text" value={value} />
             </dd>
           </dl>
           <button

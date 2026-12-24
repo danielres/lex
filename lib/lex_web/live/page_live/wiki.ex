@@ -6,7 +6,7 @@ defmodule LexWeb.PageLive.Wiki do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
-  alias LexWeb.PageLive
+  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Slugify
 
@@ -172,8 +172,8 @@ defmodule LexWeb.PageLive.Wiki do
 
   def info(assigns) do
     ~H"""
-    <PageLive.Rename.render form={@form} label="Page name" resource={@resource} scope={@scope} />
-    <PageLive.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
+    <View.Rename.render form={@form} label="Page name" resource={@resource} scope={@scope} />
+    <View.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 
