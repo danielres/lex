@@ -4,8 +4,13 @@
     @apply text-link opacity-80 hover:opacity-100 transition;
   }
 
-  .wiki-link {
-    /* @apply cursor-pointer hover:bg-info/20 transition; */
+  .wiki-link  {
+    @apply badge badge-md text-[0.925rem] rounded-full gap-1 text-sm align-[-0.12em] pl-2 pr-2.5;
+    @apply border-none;
+  }
+
+  .wiki-link > span {
+    @apply opacity-60 align-[-0.1em] size-3.5;
   }
 
   .wiki-link-editor {

@@ -19,6 +19,7 @@ import type {EditorIntegration} from 'live_lexical/integration';
 import type {DocumentSnapshot} from 'live_lexical/mount';
 
 export interface WikiPageReference {
+  icon: string;
   id: string;
   kind: 'wiki' | 'topic' | 'member';
   path: string;
@@ -132,6 +133,7 @@ export function WikiPagesProvider({
       const currentPage = currentPages.get(page.id);
       if (
         currentPage?.kind === page.kind &&
+        currentPage.icon === page.icon &&
         currentPage.path === page.path &&
         currentPage.slug === page.slug &&
         currentPage.title === page.title

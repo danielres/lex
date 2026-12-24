@@ -4,6 +4,7 @@ defmodule LexWeb.PageReference do
   alias Lex.Accounts.Membership
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias LexWeb.Components.IconFor
   alias LexWeb.Router.Path
 
   def from_page(scope, %Page{topic_id: nil, membership_id: nil} = page),
@@ -18,8 +19,16 @@ defmodule LexWeb.PageReference do
   def from_page(_scope, %Page{}), do: nil
 
   defp build(scope, id, kind, %{slug: slug} = target, title)
-       when is_binary(slug) and is_binary(title),
-       do: %{id: id, kind: kind, path: Path.to(scope, target), slug: slug, title: title}
+       when is_binary(slug) and is_binary(title) do
+    %{
+      id: id,
+      kind: kind,
+      icon: IconFor.name_for(target),
+      path: Path.to(scope, target),
+      slug: slug,
+      title: title
+    }
+  end
 
   defp build(_scope, _id, _kind, _target, _title), do: nil
 end

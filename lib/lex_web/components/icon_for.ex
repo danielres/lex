@@ -18,16 +18,16 @@ defmodule LexWeb.Components.IconFor do
     """
   end
 
-  defp name_for(%Topic{}), do: name_for("topics")
-  defp name_for(%Page{}), do: name_for("wiki")
-  defp name_for(%Membership{}), do: name_for("members")
-  defp name_for(%Item{}), do: name_for("items")
+  def name_for(%Topic{}), do: name_for("topics")
+  def name_for(%Page{}), do: name_for("wiki")
+  def name_for(%Membership{}), do: name_for("members")
+  def name_for(%Item{}), do: name_for("items")
 
-  defp name_for("topics"), do: "hero-tag-micro"
-  defp name_for("wiki"), do: "hero-book-open-micro"
-  defp name_for("members"), do: "hero-user-micro"
-  defp name_for("items"), do: "hero-paper-clip-micro"
-  defp name_for("admin"), do: "hero-adjustments-horizontal-micro"
-  defp name_for("help"), do: "hero-question-mark-circle-micro"
-  defp name_for(_target), do: "hero-question-mark-circle-micro"
+  def name_for("topics"), do: "hero-tag-micro"
+  def name_for("wiki"), do: "hero-book-open-micro"
+  def name_for("members"), do: "hero-user-micro"
+  def name_for("items"), do: "hero-paper-clip-micro"
+  def name_for("admin"), do: "hero-adjustments-horizontal-micro"
+  def name_for("help"), do: "hero-question-mark-circle-micro"
+  def name_for(_target), do: "hero-question-mark-circle-micro"
 end
