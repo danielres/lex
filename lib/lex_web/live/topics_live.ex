@@ -2,13 +2,12 @@ defmodule LexWeb.TopicsLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias LexWeb.Layouts
-  alias LexWeb.TopicsLive.Creation
-  alias LexWeb.TopicsLive.Graph
   alias LexWeb.UI
 
-  delegate(:creation, Creation)
-  delegate(:graph, Graph, info: :all)
+  delegate(:creation, This.Creation)
+  delegate(:graph, This.Graph, info: :all)
   delegate(:ui, UI)
 
   @impl true
@@ -42,7 +41,7 @@ defmodule LexWeb.TopicsLive do
   def handle_event("add_children", %{"parent-id" => parent_id}, socket) do
     socket =
       socket
-      |> Creation.select_parent(parent_id)
+      |> This.Creation.select_parent(parent_id)
       |> assign(:mode, :creation)
 
     {:noreply, socket}
@@ -79,13 +78,13 @@ defmodule LexWeb.TopicsLive do
           <:title>Overview</:title>
           <:actions><.action_buttons /></:actions>
           <:dialog :if={dialog?(@mode)}>
-            <Creation.render_form creation={@creation} topics={@graph.topics} />
+            <This.Creation.render_form creation={@creation} topics={@graph.topics} />
           </:dialog>
         </Layouts.page_head>
       </:page_head>
 
       <div inert={dialog?(@mode)} class="sm:-ml-1">
-        <Graph.render
+        <This.Graph.render
           mode={if @mode == :edit, do: :edit, else: :view}
           focus_topic_id={@focus_topic_id}
           graph={@graph}

@@ -1,7 +1,7 @@
 defmodule LexWeb.Live.PageEditor do
   use LexWeb, :html
 
-  alias LexWeb.Live.PageEditor.Editing
+  alias __MODULE__, as: This
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
 
@@ -10,9 +10,9 @@ defmodule LexWeb.Live.PageEditor do
   alias Lex.Wiki.PageDocument
   alias Lex.Wiki.PageRevision
 
-  def transition(socket, next), do: Editing.transition(socket, next)
+  def transition(socket, next), do: This.Editing.transition(socket, next)
 
-  def start_editing(socket, prepare_page), do: Editing.start_editing(socket, prepare_page)
+  def start_editing(socket, prepare_page), do: This.Editing.start_editing(socket, prepare_page)
 
   def handle_notification(socket, notification) do
     socket
@@ -23,7 +23,7 @@ defmodule LexWeb.Live.PageEditor do
   attr :active?, :boolean, required: true
   attr :saving?, :boolean, required: true
 
-  def edit_button(assigns), do: Editing.button_toggle(assigns)
+  def edit_button(assigns), do: This.Editing.button_toggle(assigns)
 
   def done_event(:show), do: nil
   def done_event(:editing), do: "editing:done"
@@ -155,7 +155,7 @@ defmodule LexWeb.Live.PageEditor do
     <div
       class="lexical-editor"
       data-testid="page-editor"
-      data-save-event={Editing.save_event()}
+      data-save-event={This.Editing.save_event()}
       data-collaborator-display-name={@scope.membership.display_name}
       data-collaborator-hue={@scope.user.hue}
       data-document-id={@page.id}
@@ -169,7 +169,7 @@ defmodule LexWeb.Live.PageEditor do
       data-save-restored-event={Revisions.save_restored_event()}
       data-restore-preserve-event={Revisions.preserve_event()}
       data-restore-started-event={Revisions.restore_started_event()}
-      data-save-request-event={Editing.save_request_event()}
+      data-save-request-event={This.Editing.save_request_event()}
       data-space-id={@scope.space.id}
       id={"lexical-editor-#{@page.id}"}
       phx-hook="LexicalEditor"

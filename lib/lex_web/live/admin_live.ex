@@ -2,15 +2,14 @@ defmodule LexWeb.AdminLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias LexWeb.Components.Shortcut
   alias Lex.Scope
-  alias LexWeb.AdminLive.Invites
-  alias LexWeb.AdminLive.Memberships
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:invites, Invites, info: false)
-  delegate(:memberships, Memberships, info: false)
+  delegate(:invites, This.Invites, info: false)
+  delegate(:memberships, This.Memberships, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -46,18 +45,18 @@ defmodule LexWeb.AdminLive do
           <:title>Members</:title>
 
           <:dialog :if={@invites.open?}>
-            <Invites.render invites={@invites} />
+            <This.Invites.render invites={@invites} />
           </:dialog>
 
           <:actions>
             <Shortcut.render key="a">
-              <Invites.button_toggle invites={@invites} scope={@scope} />
+              <This.Invites.button_toggle invites={@invites} scope={@scope} />
             </Shortcut.render>
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
-      <Memberships.render memberships={@memberships} scope={@scope} />
+      <This.Memberships.render memberships={@memberships} scope={@scope} />
     </Layouts.app>
     """
   end

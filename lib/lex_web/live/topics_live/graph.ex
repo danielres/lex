@@ -4,6 +4,7 @@ defmodule LexWeb.TopicsLive.Graph do
 
   require Logger
 
+  alias __MODULE__, as: This
   alias Lex.Accounts.Membership
   alias Lex.Items
   alias Lex.Scope
@@ -11,9 +12,8 @@ defmodule LexWeb.TopicsLive.Graph do
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias LexWeb.Router.Path
-  alias LexWeb.TopicsLive.Graph.Attachment
 
-  delegate(:attachment, Attachment)
+  delegate(:attachment, This.Attachment)
 
   def on_mount(params, session, socket) do
     socket

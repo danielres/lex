@@ -2,15 +2,15 @@ defmodule LexWeb.WikiLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Wiki
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
   alias LexWeb.Router.Path
   alias LexWeb.UI
-  alias LexWeb.WikiLive.LinkGraph
 
-  delegate(:link_graph, LinkGraph)
+  delegate(:link_graph, This.LinkGraph)
   delegate(:ui, UI)
 
   @sort_fields %{
@@ -48,7 +48,7 @@ defmodule LexWeb.WikiLive do
 
   @impl true
   def handle_params(%{"view" => "graph"}, _uri, socket) do
-    {:noreply, socket |> assign(:view, :graph) |> LinkGraph.load()}
+    {:noreply, socket |> assign(:view, :graph) |> This.LinkGraph.load()}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :view, :list)}
@@ -64,7 +64,7 @@ defmodule LexWeb.WikiLive do
     scope = socket.assigns.scope
     pages = scope |> list_pages(sort_by, sort_direction)
 
-    socket = socket |> assign(pages: pages) |> LinkGraph.handle_notification(notification)
+    socket = socket |> assign(pages: pages) |> This.LinkGraph.handle_notification(notification)
 
     {:noreply, socket}
   end
@@ -82,7 +82,7 @@ defmodule LexWeb.WikiLive do
   end
 
   def handle_info(%Notification{} = notification, socket),
-    do: {:noreply, LinkGraph.handle_notification(socket, notification)}
+    do: {:noreply, This.LinkGraph.handle_notification(socket, notification)}
 
   def handle_event("sort", %{"sort-by" => sort_by_param}, socket) do
     sort_by = Map.fetch!(@sort_fields, sort_by_param)
@@ -143,7 +143,7 @@ defmodule LexWeb.WikiLive do
         </.link>
       </div>
 
-      <LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
+      <This.LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
 
       <div :if={@view == :list}>
         <table class="table max-sm:table-sm">

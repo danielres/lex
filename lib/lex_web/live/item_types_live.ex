@@ -6,7 +6,7 @@ defmodule LexWeb.ItemTypesLive do
   alias Lex.Items
   alias Lex.Items.Schema
   alias Lex.Scope
-  alias LexWeb.ItemTypeLive.Editor
+  alias LexWeb.ItemTypeLive
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -103,7 +103,7 @@ defmodule LexWeb.ItemTypesLive do
         scope={@scope}
         types={@types}
       />
-      <Editor.render
+      <ItemTypeLive.Editor.render
         :if={@form}
         class="max-w-2xl space-y-3"
         form={@form}
@@ -121,7 +121,7 @@ defmodule LexWeb.ItemTypesLive do
             value={@form.source}
           />
         </.form>
-      </Editor.render>
+      </ItemTypeLive.Editor.render>
     </Layouts.app>
     """
   end
