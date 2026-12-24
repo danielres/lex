@@ -2,7 +2,7 @@ defmodule LexWeb.ItemsLive.Show do
   use LexWeb, :html
 
   alias Lex.Items.Schema
-  alias LexWeb.ItemsLive.Components
+  alias LexWeb.ItemsLive, as: View
 
   attr :class, :string, default: ""
   attr :item, :map, required: true
@@ -26,7 +26,7 @@ defmodule LexWeb.ItemsLive.Show do
         <%= for entry <- @entries do %>
           <%= case entry do %>
             <% {:embed, key} -> %>
-              <Components.MediaEmbed.render url={Schema.embed_url(@type, @item, key)} />
+              <View.Components.MediaEmbed.render url={Schema.embed_url(@type, @item, key)} />
             <% %Schema.Field{} = field -> %>
               <% value = Schema.item_value(@item, field.key) %>
               <dl :if={value not in [nil, ""]}>
@@ -34,14 +34,18 @@ defmodule LexWeb.ItemsLive.Show do
                   {field.label}
                 </dt>
                 <dd class="text-sm opacity-80 break-words">
-                  <Components.FieldValue.render label={field.label} type={field.type} value={value} />
+                  <View.Components.FieldValue.render
+                    label={field.label}
+                    type={field.type}
+                    value={value}
+                  />
                 </dd>
               </dl>
           <% end %>
         <% end %>
-        <Components.OtherFields.render fields={@other_fields}>
+        <View.Components.OtherFields.render fields={@other_fields}>
           <:title><span class="small-caps">Other</span></:title>
-        </Components.OtherFields.render>
+        </View.Components.OtherFields.render>
       </div>
     </section>
     """

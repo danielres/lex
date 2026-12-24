@@ -62,8 +62,8 @@ defmodule Lex.Wiki.PageLink do
     name Lex.PubSub
     prefix "wiki"
 
-    publish :create, "pages"
-    publish :destroy, "pages"
+    publish :create, ["pages", :space_id]
+    publish :destroy, ["pages", :space_id]
   end
 
   multitenancy do

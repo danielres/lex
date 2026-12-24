@@ -4,7 +4,7 @@ defmodule LexWeb.ItemsLive.Form do
 
   alias __MODULE__, as: This
   alias Lex.Items
-  alias LexWeb.ItemsLive
+  alias LexWeb.ItemsLive, as: View
 
   require Logger
 
@@ -58,7 +58,7 @@ defmodule LexWeb.ItemsLive.Form do
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
     socket = change(socket, form_params(params))
-    original = ItemsLive.to_entry(socket.assigns.item)
+    original = View.to_entry(socket.assigns.item)
     draft = socket.assigns.form
 
     case This.Draft.submit(draft, original, socket.assigns.types) do
@@ -125,7 +125,7 @@ defmodule LexWeb.ItemsLive.Form do
 
     case Ash.destroy(item, scope: scope) do
       :ok ->
-        ItemsLive.deleted(socket, id)
+        View.deleted(socket, id)
 
       {:error, error} ->
         Logger.error("Could not delete item: #{Exception.format_banner(:error, error)}")
@@ -150,7 +150,7 @@ defmodule LexWeb.ItemsLive.Form do
 
     case result do
       {:ok, item} ->
-        ItemsLive.saved(socket, item)
+        View.saved(socket, item)
 
       {:error, %Ash.Error.Invalid{errors: [%Ash.Error.Changes.StaleRecord{} | _]}} ->
         Toast.put_toast(
@@ -281,7 +281,7 @@ defmodule LexWeb.ItemsLive.Form do
       <%= for entry <- step_fields do %>
         <%= case entry do %>
           <% {:embed, key} -> %>
-            <ItemsLive.Components.MediaEmbed.render url={
+            <View.Components.MediaEmbed.render url={
               Items.Schema.embed_url(@form.type, @form.values, key)
             } />
           <% %Items.Schema.Field{} = field -> %>
@@ -295,7 +295,7 @@ defmodule LexWeb.ItemsLive.Form do
         <% end %>
       <% end %>
 
-      <ItemsLive.Components.OtherFields.render
+      <View.Components.OtherFields.render
         :if={@mode == :edit_item}
         fields={This.Draft.other_fields(@form)}
         remove_event={delegate_event("remove-field")}
@@ -304,7 +304,7 @@ defmodule LexWeb.ItemsLive.Form do
           <span class="label">Other</span>
           <span class="text-xs opacity-60">(leftover from type conversion)</span>
         </:title>
-      </ItemsLive.Components.OtherFields.render>
+      </View.Components.OtherFields.render>
 
       <p
         :for={{_key, message} <- Map.drop(@form.errors, This.Draft.editable_field_keys(step_fields))}

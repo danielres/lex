@@ -2,15 +2,15 @@ defmodule LexWeb.WikiLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Wiki
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageDocument
   alias LexWeb.Router.Path
   alias LexWeb.UI
-  alias LexWeb.WikiLive.LinkGraph
 
-  delegate(:link_graph, LinkGraph)
+  delegate(:link_graph, This.LinkGraph, info: :all)
   delegate(:ui, UI)
 
   @sort_fields %{
@@ -25,7 +25,7 @@ defmodule LexWeb.WikiLive do
 
     scope = socket.assigns.scope
 
-    if connected?(socket), do: Wiki.subscribe()
+    if connected?(socket), do: Wiki.subscribe(scope)
 
     tz =
       case get_connect_params(socket) do
@@ -48,53 +48,33 @@ defmodule LexWeb.WikiLive do
 
   @impl true
   def handle_params(%{"view" => "graph"}, _uri, socket) do
-    {:noreply, socket |> assign(:view, :graph) |> LinkGraph.load()}
+    {:noreply, socket |> assign(:view, :graph) |> This.LinkGraph.load()}
   end
 
   def handle_params(_params, _uri, socket), do: {:noreply, assign(socket, :view, :list)}
 
-  def handle_info(
-        %Notification{resource: Page, action: %{name: action}, data: %{space_id: space_id}} =
-          notification,
-        %{assigns: %{scope: %{space: %{id: space_id}}}} = socket
-      )
+  @impl true
+  def handle_info(%Notification{resource: Page, action: %{name: action}}, socket)
       when action in [:create, :rename, :destroy] do
-    sort_by = socket.assigns.sort_by
-    sort_direction = socket.assigns.sort_direction
-    scope = socket.assigns.scope
-    pages = scope |> list_pages(sort_by, sort_direction)
-
-    socket = socket |> assign(pages: pages) |> LinkGraph.handle_notification(notification)
-
+    socket = socket |> reload_pages() |> This.LinkGraph.schedule_refresh()
     {:noreply, socket}
   end
 
   def handle_info(%Notification{resource: PageDocument, action: %{name: action}}, socket)
       when action in [:persist, :save] do
-    sort_by = socket.assigns.sort_by
-    sort_direction = socket.assigns.sort_direction
-    scope = socket.assigns.scope
-    pages = scope |> list_pages(sort_by, sort_direction)
-
-    socket = socket |> assign(pages: pages)
-
-    {:noreply, socket}
+    {:noreply, reload_pages(socket)}
   end
 
-  def handle_info(%Notification{} = notification, socket),
-    do: {:noreply, LinkGraph.handle_notification(socket, notification)}
-
+  @impl true
   def handle_event("sort", %{"sort-by" => sort_by_param}, socket) do
     sort_by = Map.fetch!(@sort_fields, sort_by_param)
     sort_direction = next_sort_direction(socket.assigns, sort_by)
-    scope = socket.assigns.scope
-    pages = scope |> list_pages(sort_by, sort_direction)
 
     socket =
       socket
-      |> assign(:pages, pages)
       |> assign(:sort_by, sort_by)
       |> assign(:sort_direction, sort_direction)
+      |> reload_pages()
 
     {:noreply, socket}
   end
@@ -143,7 +123,7 @@ defmodule LexWeb.WikiLive do
         </.link>
       </div>
 
-      <LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
+      <This.LinkGraph.render :if={@view == :graph} graph={@link_graph.graph} />
 
       <div :if={@view == :list}>
         <table class="table max-sm:table-sm">
@@ -254,6 +234,15 @@ defmodule LexWeb.WikiLive do
     else
       "none"
     end
+  end
+
+  defp reload_pages(socket) do
+    scope = socket.assigns.scope
+    sort_by = socket.assigns.sort_by
+    sort_direction = socket.assigns.sort_direction
+    pages = scope |> list_pages(sort_by, sort_direction)
+
+    assign(socket, pages: pages)
   end
 
   defp list_pages(scope, sort_by, sort_direction) do

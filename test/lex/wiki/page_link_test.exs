@@ -13,6 +13,26 @@ defmodule Lex.Wiki.PageLinkTest do
     {:ok, scope: create_scope()}
   end
 
+  test "wiki subscribers receive page and link updates only from their space", %{scope: scope} do
+    other_scope = create_scope("Other Space", create_user("Other Owner"))
+    :ok = Lex.Wiki.subscribe(scope)
+
+    for space_scope <- [other_scope, scope] do
+      source = Page.ensure!(space_scope, "Source")
+      target = Page.ensure!(space_scope, "Target")
+      assert :ok = save_links(space_scope, source, [target.id])
+    end
+
+    space_id = scope.space.id
+    other_space_id = other_scope.space.id
+
+    for resource <- [Page, PageDocument, PageRevision, PageLink] do
+      assert_receive %Ash.Notifier.Notification{resource: ^resource, data: %{space_id: ^space_id}}
+    end
+
+    refute_received %Ash.Notifier.Notification{data: %{space_id: ^other_space_id}}
+  end
+
   test "indexes distinct links to existing pages in the same space", %{scope: scope} do
     source = Page.ensure!(scope, "Source")
     target = Page.ensure!(scope, "Target")
@@ -116,7 +136,7 @@ defmodule Lex.Wiki.PageLinkTest do
     previous = Page.ensure!(scope, "Previous Target")
     current = Page.ensure!(scope, "Current Target")
     assert :ok = save_links(scope, source, [previous.id])
-    :ok = Lex.Wiki.subscribe()
+    :ok = Lex.Wiki.subscribe(scope)
 
     Repo.query!("ALTER TABLE page_links ADD CONSTRAINT reject_page_link CHECK (false) NOT VALID")
 

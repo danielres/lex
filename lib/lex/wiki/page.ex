@@ -137,9 +137,9 @@ defmodule Lex.Wiki.Page do
     name Lex.PubSub
     prefix "wiki"
 
-    publish :create, "pages"
-    publish :rename, "pages"
-    publish_all :destroy, "pages"
+    publish :create, ["pages", :space_id]
+    publish :rename, ["pages", :space_id]
+    publish_all :destroy, ["pages", :space_id]
   end
 
   multitenancy do

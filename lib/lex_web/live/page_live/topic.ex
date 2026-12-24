@@ -4,24 +4,23 @@ defmodule LexWeb.PageLive.Topic do
 
   require Ash.Query
 
+  alias __MODULE__, as: This
   alias Lex.Topics
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
   alias LexWeb.Components.ResourceInfo
-  alias LexWeb.PageLive.Backlinks
-  alias LexWeb.PageLive.Rename
-  alias LexWeb.PageLive.Topic.Taggings
+  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
-  alias LexWeb.TopicsLive.Graph
+  alias LexWeb.TopicsLive
 
-  delegate(:taggings, Taggings, mount: false, info: false)
+  delegate(:taggings, This.Taggings, mount: false, info: :all)
 
   def resource, do: Topic
 
   def after_load(socket) do
     socket
     |> subscribe_to_graph()
-    |> Taggings.after_load()
+    |> This.Taggings.after_load()
     |> reload_graph()
   end
 
@@ -46,8 +45,6 @@ defmodule LexWeb.PageLive.Topic do
       when resource in [Topic, Topics.Graph] and action in [:create, :update, :rename, :destroy],
       do: {:noreply, reload_graph(socket)}
 
-  def handle_info(notification, socket), do: Taggings.handle_info(notification, socket)
-
   attr :scope, Lex.Scope, required: true
 
   def crumbs(assigns) do
@@ -64,7 +61,7 @@ defmodule LexWeb.PageLive.Topic do
 
   def info(assigns) do
     ~H"""
-    <Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
+    <View.Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
     <ResourceInfo.created_by
       :if={!@form}
       author={@author}
@@ -72,7 +69,7 @@ defmodule LexWeb.PageLive.Topic do
       inserted_at={@resource.inserted_at}
       scope={@scope}
     />
-    <Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
+    <View.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 
@@ -99,11 +96,11 @@ defmodule LexWeb.PageLive.Topic do
           {render_slot(@editor)}
         </div>
 
-        <Taggings.render :if={!@editor_only?} scope={@scope} taggings={@variant_data.taggings} />
+        <This.Taggings.render :if={!@editor_only?} scope={@scope} taggings={@variant_data.taggings} />
       </div>
 
       <aside :if={!@editor_only?} class="min-w-32 max-w-48 text-sm max-md:hidden">
-        <Graph.render
+        <TopicsLive.Graph.render
           mode={:compact}
           focus_topic_id={@variant_data.resource.id}
           graph={@variant_data.graph}
@@ -117,7 +114,7 @@ defmodule LexWeb.PageLive.Topic do
 
   defp subscribe_to_graph(socket) do
     if connected?(socket) && !socket.assigns[:topic_graph_subscribed?] do
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
+      Topics.Graph.subscribe(socket.assigns.scope)
       assign(socket, :topic_graph_subscribed?, true)
     else
       socket

@@ -2,20 +2,20 @@ defmodule LexWeb.PageLive.Member do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
-  alias LexWeb.PageLive.Backlinks
-  alias LexWeb.PageLive.Member.Taggings
+  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Time
 
-  delegate(:taggings, Taggings, mount: false, info: false)
+  delegate(:taggings, This.Taggings, mount: false, info: :all)
 
   def resource, do: Membership
 
-  def after_load(socket), do: Taggings.after_load(socket)
+  def after_load(socket), do: This.Taggings.after_load(socket)
 
   @impl true
   def handle_info(
@@ -30,9 +30,6 @@ defmodule LexWeb.PageLive.Member do
 
     {:noreply, socket}
   end
-
-  def handle_info(%Notification{} = notification, socket),
-    do: Taggings.handle_info(notification, socket)
 
   def load(scope, slug, _local_settings) do
     with {:ok, %Membership{} = member} <-
@@ -65,7 +62,7 @@ defmodule LexWeb.PageLive.Member do
 
   def info(assigns) do
     ~H"""
-    <Backlinks.render backlinks={@backlinks} scope={@scope} />
+    <View.Backlinks.render backlinks={@backlinks} scope={@scope} />
 
     <div class="flex">
       <div data-testid="member-info" class="opacity-70 ml-auto">
@@ -108,7 +105,7 @@ defmodule LexWeb.PageLive.Member do
         </div>
 
         <div :if={!@editor_only?} class="md:-mt-9">
-          <Taggings.render
+          <This.Taggings.render
             member={@variant_data.resource}
             scope={@scope}
             taggings={@variant_data.taggings}

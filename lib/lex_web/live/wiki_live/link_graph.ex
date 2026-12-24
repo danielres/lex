@@ -27,32 +27,30 @@ defmodule LexWeb.WikiLive.LinkGraph do
     end
   end
 
-  def handle_notification(
-        %{
-          assigns: %{
-            view: :graph,
-            link_graph: %{refresh_pending?: false},
-            scope: %{space: %{id: space_id}}
-          }
-        } = socket,
-        %Notification{resource: resource, action: %{name: action}, data: %{space_id: space_id}}
-      )
-      when resource == Page and action in [:create, :rename, :destroy]
-      when resource == PageLink and action in [:create, :destroy]
-      when resource == Topic and action in [:rename, :destroy]
-      when resource == Membership and action in [:accept, :disable] do
+  def schedule_refresh(
+        %{assigns: %{view: :graph, link_graph: %{refresh_pending?: false}}} = socket
+      ) do
     Process.send_after(self(), {:link_graph, :refresh}, 60)
     delegate_assign(socket, :refresh_pending?, true)
   end
 
-  def handle_notification(socket, _notification), do: socket
+  def schedule_refresh(socket), do: socket
 
   @impl true
+  def handle_info(%Notification{resource: resource, action: %{name: action}}, socket)
+      when resource == PageLink and action in [:create, :destroy]
+      when resource == Topic and action in [:rename, :destroy]
+      when resource == Membership and action in [:accept, :disable] do
+    {:noreply, schedule_refresh(socket)}
+  end
+
   def handle_info(:refresh, socket) do
     socket = delegate_assign(socket, :refresh_pending?, false)
     socket = if socket.assigns.view == :graph, do: load(socket), else: socket
     {:noreply, socket}
   end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   @impl true
   def handle_event("open", %{"id" => id}, socket) do

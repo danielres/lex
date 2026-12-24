@@ -3,7 +3,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
 
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Combobox
-  alias LexWeb.ItemsLive.Taggings
+  alias LexWeb.ItemsLive, as: View
   alias LexWeb.Live.Tagging.Components
 
   def build(fixed_topic_id \\ nil, tagging \\ nil) do
@@ -47,8 +47,8 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
       id="item-tagging-form"
       data-testid="item-tagging-form"
       class="space-y-2"
-      phx-change={Taggings.event("change")}
-      phx-submit={Taggings.event("save")}
+      phx-change={View.Taggings.event("change")}
+      phx-submit={View.Taggings.event("save")}
     >
       <div :if={@show_picker?} class="max-w-64">
         <Combobox.field
@@ -83,7 +83,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
           :if={@form.tagging}
           type="button"
           class="btn btn-sm btn-ghost hover:btn-error clickable"
-          phx-click={Taggings.event("remove")}
+          phx-click={View.Taggings.event("remove")}
           data-testid="item-tagging-remove"
           data-confirm="Remove your rating?"
         >
@@ -94,7 +94,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
           type="button"
           class="btn btn-sm btn-ghost clickable ml-auto"
           data-testid="item-tagging-cancel"
-          phx-click={Taggings.event("cancel")}
+          phx-click={View.Taggings.event("cancel")}
         >
           Cancel
         </button>

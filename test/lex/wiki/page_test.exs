@@ -80,7 +80,7 @@ defmodule Lex.Wiki.PageTest do
     end
 
     test "publishes a notification after creating a page", %{scope: scope} do
-      Wiki.subscribe()
+      Wiki.subscribe(scope)
 
       page = scope |> Page.ensure!("Summer Activities")
 
@@ -184,7 +184,7 @@ defmodule Lex.Wiki.PageTest do
 
     test "publishes a notification after a successful rename", %{scope: scope} do
       page = scope |> Page.ensure!("Summer Activities")
-      Wiki.subscribe()
+      Wiki.subscribe(scope)
 
       renamed_page = Page.rename!(page, "Winter Activities", scope: scope)
 

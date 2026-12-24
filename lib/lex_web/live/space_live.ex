@@ -2,14 +2,13 @@ defmodule LexWeb.SpaceLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias LexWeb.Router.Path
-  alias LexWeb.SpaceLive.Stats
-  alias LexWeb.SpaceLive.Updates
   alias LexWeb.UI
 
-  delegate(:stats, Stats)
+  delegate(:stats, This.Stats)
   delegate(:ui, UI)
-  delegate(:updates, Updates)
+  delegate(:updates, This.Updates)
 
   def mount(params, session, socket) do
     socket = socket |> delegate_mount(params, session)
@@ -34,7 +33,7 @@ defmodule LexWeb.SpaceLive do
 
       <main class="space-y-8">
         <section class={["autogrid gap-3 sm:gap-3 [--autogrid-min:10rem]"]}>
-          <Stats.render stats={@stats} scope={@scope} />
+          <This.Stats.render stats={@stats} scope={@scope} />
         </section>
 
         <section class="space-y-2">
@@ -44,7 +43,7 @@ defmodule LexWeb.SpaceLive do
             "border-l-2 border-base-content/20 pl-4",
             "max-h-64 overflow-y-auto"
           ]}>
-            <Updates.render updates={@updates} scope={@scope} />
+            <This.Updates.render updates={@updates} scope={@scope} />
           </div>
         </section>
       </main>

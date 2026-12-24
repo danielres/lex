@@ -4,6 +4,7 @@ defmodule LexWeb.TopicsLive.Graph do
 
   require Logger
 
+  alias __MODULE__, as: This
   alias Lex.Accounts.Membership
   alias Lex.Items
   alias Lex.Scope
@@ -11,9 +12,8 @@ defmodule LexWeb.TopicsLive.Graph do
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
   alias LexWeb.Router.Path
-  alias LexWeb.TopicsLive.Graph.Attachment
 
-  delegate(:attachment, Attachment)
+  delegate(:attachment, This.Attachment)
 
   def on_mount(params, session, socket) do
     socket
@@ -389,12 +389,14 @@ defmodule LexWeb.TopicsLive.Graph do
 
   defp subscribe(socket) do
     if connected?(socket) do
-      Topic.subscribe(socket.assigns.scope)
-      Phoenix.PubSub.subscribe(Lex.PubSub, "topics:graphs:#{socket.assigns.scope.space.id}")
-      Tagging.subscribe_topic_counts(socket.assigns.scope)
+      scope = socket.assigns.scope
+
+      Topic.subscribe(scope)
+      Graph.subscribe(scope)
+      Tagging.subscribe_topic_counts(scope)
       # Deleting an item cascades to its taggings without individual notifications.
-      Items.subscribe(socket.assigns.scope.space.id)
-      Membership.subscribe_profiles(socket.assigns.scope)
+      Items.subscribe(scope.space.id)
+      Membership.subscribe_profiles(scope)
     end
 
     socket

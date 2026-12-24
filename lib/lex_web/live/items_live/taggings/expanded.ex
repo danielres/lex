@@ -2,7 +2,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
-  alias LexWeb.ItemsLive.Taggings
+  alias LexWeb.ItemsLive, as: View
   alias LexWeb.Live.Tagging.Components
 
   attr :groups, :list, required: true
@@ -25,7 +25,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
                   "w-full",
                   "flex gap-2 items-center justify-between"
                 ]}
-                phx-click={Taggings.event("rate")}
+                phx-click={View.Taggings.event("rate")}
                 phx-value-topic_id={group.topic.id}
                 data-testid="item-tagging-rate"
               >
@@ -44,7 +44,7 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
             data-testid={"item-topic-body-#{group.topic.id}"}
           >
             <%= if @form && @form.fixed_topic_id == group.topic.id do %>
-              <Taggings.Form.render form={@form} show_picker?={false} />
+              <View.Taggings.Form.render form={@form} show_picker?={false} />
             <% else %>
               <Components.member_rows>
                 <Components.member_row

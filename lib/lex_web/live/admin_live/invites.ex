@@ -6,7 +6,7 @@ defmodule LexWeb.AdminLive.Invites do
 
   alias Lex.Accounts.Membership
   alias LexWeb.Layouts
-  alias LexWeb.AdminLive.Memberships
+  alias LexWeb.AdminLive, as: View
 
   def on_mount(_params, _session, socket) do
     socket
@@ -41,7 +41,7 @@ defmodule LexWeb.AdminLive.Invites do
     with {:ok, _membership} <- scope |> Membership.invite(user_id) do
       socket =
         socket
-        |> Memberships.reload()
+        |> View.Memberships.reload()
         |> reload()
 
       {:noreply, socket}

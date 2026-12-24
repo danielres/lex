@@ -4,6 +4,7 @@ defmodule LexWeb.PageLive do
   use LexWeb, :live_view
   use LiveDelegate
 
+  alias __MODULE__, as: This
   alias Ash.Error.Query.NotFound
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
@@ -12,31 +13,26 @@ defmodule LexWeb.PageLive do
   alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
-  alias LexWeb.PageLive.Backlinks
-  alias LexWeb.PageLive.Member
-  alias LexWeb.PageLive.Rename
-  alias LexWeb.PageLive.Topic
-  alias LexWeb.PageLive.Wiki
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:editing, Editing, info: false)
   delegate(:page_repository, PageRepository, events: false, info: false)
-  delegate(:rename, Rename, mount: false, info: false)
+  delegate(:rename, This.Rename, mount: false, info: false)
   delegate(:revisions, Revisions, info: false)
   delegate(:ui, UI)
 
   @impl true
   def mount(params, session, socket) do
-    if connected?(socket), do: Lex.Wiki.subscribe()
+    if connected?(socket), do: Lex.Wiki.subscribe(socket.assigns.scope)
 
     connect_params = get_connect_params(socket) || %{}
 
     socket =
       socket
       |> delegate_mount(params, session)
-      |> Rename.reset()
-      |> Backlinks.reset()
+      |> This.Rename.reset()
+      |> This.Backlinks.reset()
       |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
@@ -52,8 +48,8 @@ defmodule LexWeb.PageLive do
     end
   end
 
-  defp canonicalize(Wiki, socket, slug, revision),
-    do: Wiki.canonicalize(socket, slug, revision)
+  defp canonicalize(This.Wiki, socket, slug, revision),
+    do: This.Wiki.canonicalize(socket, slug, revision)
 
   defp canonicalize(_variant, _socket, _slug, _revision), do: :canonical
 
@@ -119,8 +115,8 @@ defmodule LexWeb.PageLive do
         socket =
           socket
           |> assign(data)
-          |> Rename.reset()
-          |> Backlinks.reset()
+          |> This.Rename.reset()
+          |> This.Backlinks.reset()
           |> assign(:info_author, nil)
           |> variant.after_load()
           |> assign(:variant, variant)
@@ -172,7 +168,7 @@ defmodule LexWeb.PageLive do
   end
 
   def handle_event("backlinks:more", _params, %{assigns: %{live_action: :info}} = socket),
-    do: {:noreply, Backlinks.load_more(socket)}
+    do: {:noreply, This.Backlinks.load_more(socket)}
 
   def handle_event("backlinks:more", _params, socket), do: {:noreply, socket}
 
@@ -228,7 +224,7 @@ defmodule LexWeb.PageLive do
   def handle_info(%Ash.Notifier.Notification{} = notification, socket) do
     variant = socket.assigns.variant
 
-    case Rename.handle_notification(socket, notification) do
+    case This.Rename.handle_notification(socket, notification) do
       {:noreply, socket} ->
         {:noreply, socket}
 
@@ -236,7 +232,7 @@ defmodule LexWeb.PageLive do
         socket =
           socket
           |> PageEditor.handle_notification(notification)
-          |> Backlinks.handle_notification(notification)
+          |> This.Backlinks.handle_notification(notification)
 
         if function_exported?(variant, :handle_info, 2) do
           variant.handle_info(notification, socket)
@@ -372,7 +368,7 @@ defmodule LexWeb.PageLive do
 
     socket
     |> assign(info_author: author, live_action: :info)
-    |> Backlinks.load()
+    |> This.Backlinks.load()
   end
 
   defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
@@ -393,13 +389,13 @@ defmodule LexWeb.PageLive do
   attr :module, :atom, required: true
   attr :scope, Lex.Scope, required: true
 
-  defp variant_crumbs(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_crumbs(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
-      Member -> Member.crumbs(assigns)
-      Topic -> Topic.crumbs(assigns)
-      Wiki -> Wiki.crumbs(assigns)
+      This.Member -> This.Member.crumbs(assigns)
+      This.Topic -> This.Topic.crumbs(assigns)
+      This.Wiki -> This.Wiki.crumbs(assigns)
     end
   end
 
@@ -410,13 +406,13 @@ defmodule LexWeb.PageLive do
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true
 
-  defp variant_info(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_info(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
-      Member -> Member.info(assigns)
-      Topic -> Topic.info(assigns)
-      Wiki -> Wiki.info(assigns)
+      This.Member -> This.Member.info(assigns)
+      This.Topic -> This.Topic.info(assigns)
+      This.Wiki -> This.Wiki.info(assigns)
     end
   end
 
@@ -426,13 +422,13 @@ defmodule LexWeb.PageLive do
   attr :live_action, :atom, required: true
   slot :editor, required: true
 
-  defp variant_body(%{module: module} = assigns) do
-    assigns = Map.delete(assigns, :module)
+  defp variant_body(assigns) do
+    {module, assigns} = Map.pop!(assigns, :module)
 
     case module do
-      Member -> Member.body(assigns)
-      Topic -> Topic.body(assigns)
-      Wiki -> Wiki.body(assigns)
+      This.Member -> This.Member.body(assigns)
+      This.Topic -> This.Topic.body(assigns)
+      This.Wiki -> This.Wiki.body(assigns)
     end
   end
 end

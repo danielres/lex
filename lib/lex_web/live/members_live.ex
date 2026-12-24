@@ -2,10 +2,10 @@ defmodule LexWeb.MembersLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias LexWeb.MembersLive.Memberships
+  alias __MODULE__, as: This
   alias LexWeb.UI
 
-  delegate(:memberships, Memberships, info: false)
+  delegate(:memberships, This.Memberships, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -31,7 +31,7 @@ defmodule LexWeb.MembersLive do
         </Layouts.page_head>
       </:page_head>
 
-      <Memberships.render memberships={@memberships} scope={@scope} />
+      <This.Memberships.render memberships={@memberships} scope={@scope} />
     </Layouts.app>
     """
   end
