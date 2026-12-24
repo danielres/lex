@@ -2,6 +2,7 @@ defmodule LexWeb.Live.Revisions do
   use LexWeb, :live_view
   use LiveDelegate, path: [:revisions]
 
+  alias Ash.Notifier.Notification
   alias Lex.Accounts.MemberProfile
   alias Lex.Collaboration
   alias Lex.Wiki.Page
@@ -27,6 +28,28 @@ defmodule LexWeb.Live.Revisions do
       selected_number: nil
     })
   end
+
+  @impl true
+  def handle_info(
+        %Notification{
+          resource: PageRevision,
+          action: %{name: :create},
+          data: %PageRevision{page_id: id}
+        },
+        %{assigns: %{page: %Page{id: id}}} = socket
+      ) do
+    requested_number = socket.assigns.revisions.requested_number
+    message = socket.assigns[:page_saved_message] || "Saved"
+
+    socket =
+      socket
+      |> reload(requested_number)
+      |> Toast.put_toast(:success, message, duration: 3000)
+
+    {:noreply, socket}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   def reload(%{assigns: %{live_action: :revisions}} = socket, requested_number) do
     %{page: page, scope: scope} = socket.assigns

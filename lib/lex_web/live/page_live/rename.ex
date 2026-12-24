@@ -104,24 +104,16 @@ defmodule LexWeb.PageLive.Rename do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  def handle_notification(
-        %{assigns: %{variant_data: %{resource: %{__struct__: type, id: id}}}} = socket,
-        %Notification{resource: type, action: %{name: action}, data: %{id: id} = resource}
-      )
-      when action in [:rename, :destroy] do
-    case {rename_action?(resource), action} do
-      {true, :destroy} ->
-        {:noreply, deleted(socket, resource)}
-
-      {true, :rename} ->
-        {:continue, refresh(socket, type, id)}
-
-      {false, _action} ->
-        {:continue, socket}
-    end
+  @impl true
+  def handle_info(
+        %Notification{resource: type, action: %{name: :rename}, data: %{id: id} = resource},
+        %{assigns: %{variant_data: %{resource: %{__struct__: type, id: id}}}} = socket
+      ) do
+    socket = if rename_action?(resource), do: refresh(socket, type, id), else: socket
+    {:noreply, socket}
   end
 
-  def handle_notification(socket, _notification), do: {:continue, socket}
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   attr :form, Phoenix.HTML.Form, default: nil
   attr :label, :string, required: true
@@ -267,7 +259,7 @@ defmodule LexWeb.PageLive.Rename do
       else: socket
   end
 
-  defp deleted(socket, resource) do
+  def deleted(socket, resource) do
     path = Path.index(socket.assigns.scope, resource)
 
     socket

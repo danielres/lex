@@ -26,51 +26,51 @@ defmodule LexWeb.Live.PageRepository do
     socket |> delegate_assign(:pages, pages)
   end
 
-  def refresh(socket, %Notification{resource: Topic}), do: reload(socket)
+  @impl true
+  def handle_info(%Notification{resource: Topic}, socket), do: {:noreply, reload(socket)}
 
-  def refresh(
-        socket,
-        %Notification{resource: Membership, action: %{name: action}}
-      )
+  def handle_info(%Notification{resource: Membership, action: %{name: action}}, socket)
       when action in [:accept, :disable] do
-    socket |> reload()
+    {:noreply, reload(socket)}
   end
 
-  def refresh(
-        socket,
+  def handle_info(
         %Notification{
           resource: Page,
           action: %{name: action},
           data: %Page{topic_id: nil, membership_id: nil}
-        }
+        },
+        socket
       )
       when action in [:create, :rename, :destroy] do
-    socket |> reload()
+    {:noreply, reload(socket)}
   end
 
-  def refresh(
-        socket,
+  def handle_info(
         %Notification{
           resource: PageDocument,
           action: %{name: :save},
           data: %{document_key: "main"} = document
-        }
+        },
+        socket
       ) do
     page_repository = socket.assigns.page_repository
 
-    if page_repository |> includes_wiki_page?(document.page_id) do
-      socket
-      |> push_event(content_updated_event(), %{
-        content_hash: document.content_hash,
-        lexical_state: document.lexical_state,
-        page_id: document.page_id
-      })
-    else
-      socket
-    end
+    socket =
+      if includes_wiki_page?(page_repository, document.page_id) do
+        push_event(socket, content_updated_event(), %{
+          content_hash: document.content_hash,
+          lexical_state: document.lexical_state,
+          page_id: document.page_id
+        })
+      else
+        socket
+      end
+
+    {:noreply, socket}
   end
 
-  def refresh(socket, _notification), do: socket
+  def handle_info(_message, socket), do: {:noreply, socket}
 
   def encode(page_repository, scope) do
     page_repository.pages

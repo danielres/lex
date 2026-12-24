@@ -620,6 +620,17 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "h2", "Winter Activities")
   end
 
+  test "returns viewers to the wiki index when the open page is deleted", %{
+    conn: conn,
+    scope: scope
+  } do
+    page = Page.ensure!(scope, "Summer Activities")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+
+    assert :ok = Ash.destroy(page, scope: scope)
+    assert_redirect(view, ~p"/test-space/wiki")
+  end
+
   test "propagates a rename to other viewers of the same page", %{conn: conn, scope: scope} do
     scope |> Page.ensure!("Summer Activities")
     {:ok, first_view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
