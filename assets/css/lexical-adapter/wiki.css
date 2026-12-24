@@ -1,7 +1,11 @@
 /* Wiki-link integration. */
 .lexical-editor-surface {
+  a {
+    @apply text-link opacity-80 hover:opacity-100 transition;
+  }
+
   .wiki-link {
-    @apply cursor-pointer text-info hover:bg-info/20 transition;
+    /* @apply cursor-pointer hover:bg-info/20 transition; */
   }
 
   .wiki-link-editor {

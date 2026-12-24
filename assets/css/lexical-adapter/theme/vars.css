@@ -118,7 +118,7 @@
   /* Inputs and links */
   --lexical-input-background: var(--color-base-100);
   --lexical-input-label-color: color-mix(in oklab, var(--color-base-content) 70%, transparent);
-  --lexical-link-color: var(--color-info);
+  --lexical-link-color: var(--color-link);
   --lexical-link-editor-field-background: var(--color-base-200);
   --lexical-link-editor-select-background: color-mix(in oklab, var(--color-base-content) 7.5%, transparent);
   --lexical-link-hover-background: color-mix(in oklab, var(--color-info) 20%, transparent);

@@ -146,15 +146,15 @@
   border-bottom: 1px solid
     var(--lexical-hashtag-border-color, rgba(88, 144, 255, 0.3));
 }
-.PlaygroundEditorTheme__link {
-  color: var(--lexical-link-color, rgb(33, 111, 219));
-  text-decoration: none;
-}
-.PlaygroundEditorTheme__link:hover {
-  background: var(--lexical-link-hover-background, transparent);
-  text-decoration: underline;
-  cursor: pointer;
-}
+/* .PlaygroundEditorTheme__link { */
+/*   color: var(--lexical-link-color, rgb(33, 111, 219)); */
+/*   text-decoration: none; */
+/* } */
+/* .PlaygroundEditorTheme__link:hover { */
+/*   background: var(--lexical-link-hover-background, transparent); */
+/*   text-decoration: underline; */
+/*   cursor: pointer; */
+/* } */
 .PlaygroundEditorTheme__blockCursor {
   display: block;
   pointer-events: none;
