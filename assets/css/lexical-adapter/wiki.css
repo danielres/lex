@@ -5,14 +5,22 @@
   }
 
   .wiki-link  {
-    @apply badge badge-md rounded-box gap-1 text-sm align-[-0.12em] pl-2 pr-2.5;
+    @apply mx-0.5;
+    @apply badge badge-md rounded-box;
+    @apply bg-info/40 hover:bg-info transition;
     @apply border-none;
+    @apply gap-1.5;
+    @apply pl-2 pr-2.5;
+    @apply text-sm align-[-0.12em];
     @apply font-semibold;
-    @apply bg-base-100/60 hover:bg-base-100 transition;
+    @apply text-base-content/80;
+    @apply [&:span]:transition;
+    @apply [&:span]:text-base-content/60;
+    @apply [&:hover_span]:text-base-content;
   }
 
   .wiki-link > span {
-    @apply opacity-60 align-[-0.1em] size-3.5 text-base-content/80;
+    @apply align-[-0.1em] size-3.5;
   }
 
   .wiki-link-editor {
