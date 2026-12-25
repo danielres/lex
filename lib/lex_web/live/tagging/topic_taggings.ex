@@ -21,7 +21,7 @@ defmodule LexWeb.Live.Tagging.TopicTaggings do
             dimension={Dimensions.relevancy()}
             level={group.average_relevancy}
             class="w-24 h-2 shrink-0"
-            show_value?={false}
+            show_value?={true}
           />
           <span class="truncate text-sm">{group.page.name}</span>
         </.link>

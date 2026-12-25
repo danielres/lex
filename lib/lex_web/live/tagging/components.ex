@@ -150,11 +150,14 @@ defmodule LexWeb.Live.Tagging.Components do
         style={"background-color: #{@dimension.color}; width: #{100/@dimension.max*@level}%"}
       />
       <div :if={@show_value?} class="tooltip-content">
-        <span class="font-bold">{@dimension.label}:</span> {@level}/{@dimension.max}
+        <span class="font-bold">{@dimension.label}:</span> {format_level(@level)}/{@dimension.max}
       </div>
     </div>
     """
   end
+
+  defp format_level(level) when level == trunc(level), do: trunc(level)
+  defp format_level(level), do: level
 
   attr(:dimension, :map, required: true)
   attr(:field, Phoenix.HTML.FormField, required: true)
