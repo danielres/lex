@@ -82,62 +82,104 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     end
   end
 
+  slot :inner_block, required: true
+
+  def tabs(assigns) do
+    ~H"""
+    <div class="overflow-x-auto ">
+      <div class="tabs gap-1">
+        {render_slot(@inner_block)}
+      </div>
+    </div>
+    """
+  end
+
+  attr :name, :string, required: true
+  attr :class, :string, default: ""
+  attr :checked?, :boolean, default: false
+
+  slot :label, required: true do
+    attr :class, :string
+  end
+
+  slot :inner_block, required: true
+
+  def tab(assigns) do
+    ~H"""
+    <label class={[
+      "tab bg-transparent has-checked:bg-base-100/30 transition-colors",
+      @class
+    ]}>
+      <input type="radio" name={@name} checked={@checked?} />
+      <span :for={label <- @label} class={label[:class]}>
+        {render_slot(label)}
+      </span>
+    </label>
+
+    <div class="sticky start-0 tab-content p-0">
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
   attr :scope, Lex.Scope, required: true
   attr :taggings, :map, required: true
 
   @impl true
   def render(assigns) do
     ~H"""
-    <section :if={@taggings.members != []} class="space-y-2">
-      <div class="flex items-center justify-between">
-        <h3 class="small-caps">
+    <.tabs>
+      <.tab name="topic_taggings_tab" checked? class="pr-1">
+        <:label class="small-caps">
           <IconFor.render target="members" />
           <span>Members</span>
-        </h3>
-        <Components.sort_controls_dropdown
-          :if={length(@taggings.members) > 2}
-          alpha_label="Name"
-          sorting={@taggings.sorting}
-          taggings={@taggings.members}
-        />
-      </div>
-      <TopicTaggings.members members={@taggings.members} scope={@scope} />
-    </section>
 
-    <.relevancy_section
-      groups={@taggings.pages}
-      scope={@scope}
-      icon="wiki"
-      title="Pages"
-      testid="topic-pages"
-    />
-    <.relevancy_section
-      groups={@taggings.items}
-      scope={@scope}
-      icon="items"
-      title="Items"
-      testid="topic-items"
-    />
+          <Components.sort_controls_dropdown
+            :if={length(@taggings.members) > 2}
+            alpha_label="Name"
+            sorting={@taggings.sorting}
+            taggings={@taggings.members}
+          />
+        </:label>
+
+        <TopicTaggings.members members={@taggings.members} scope={@scope} />
+      </.tab>
+
+      <.tab name="topic_taggings_tab">
+        <:label class="small-caps">
+          <IconFor.render target="wiki" />
+          <span>Pages</span>
+        </:label>
+        <.relevancy_section
+          groups={@taggings.pages}
+          scope={@scope}
+          testid="topic-pages"
+        />
+      </.tab>
+
+      <.tab name="topic_taggings_tab">
+        <:label class="small-caps">
+          <IconFor.render target="items" />
+          <span>Items</span>
+        </:label>
+        <.relevancy_section
+          groups={@taggings.items}
+          scope={@scope}
+          testid="topic-items"
+        />
+      </.tab>
+    </.tabs>
     """
   end
 
   attr :groups, :list, required: true
   attr :scope, Lex.Scope, required: true
-  attr :icon, :string, required: true
-  attr :title, :string, required: true
   attr :testid, :string, required: true
 
   defp relevancy_section(assigns) do
     ~H"""
-    <section :if={@groups != []} class="space-y-2" data-testid={@testid}>
-      <h3 class="small-caps">
-        <IconFor.render target={@icon} />
-        <span>{@title}</span>
-      </h3>
-
-      <div class="bg-card p-4">
-        <TopicTaggings.relevancy_list groups={@groups} scope={@scope} />
-      </div>
+    <section :if={@groups != []} class="bg-card p-4" data-testid={@testid}>
+      <TopicTaggings.relevancy_list groups={@groups} scope={@scope} />
     </section>
     """
   end

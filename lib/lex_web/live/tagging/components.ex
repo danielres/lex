@@ -10,7 +10,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def cards(assigns) do
     ~H"""
-    <div id="taggings-list" class="space-y-2 relative" phx-hook="AutoAnimate">
+    <div id="taggings-list" class="space-y-1 relative" phx-hook="AutoAnimate">
       {render_slot(@inner_block)}
     </div>
     """
@@ -196,8 +196,8 @@ defmodule LexWeb.Live.Tagging.Components do
       content_class="dropdown-end"
       id={@id}
     >
-      <div class="btn btn-sm btn-circle hover:btn-info">
-        <.icon name="hero-arrows-up-down-micro" />
+      <div class="btn btn-sm btn-ghost btn-circle hover:btn-info clickable">
+        <.icon name="hero-chevron-up-down-micro"  />
       </div>
 
       <:content>
