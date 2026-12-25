@@ -2,6 +2,7 @@ defmodule LexWeb.Components.Tabs do
   use LexWeb, :html
 
   attr :class, :string, default: "space-y-1"
+  attr :id, :string, required: true
   attr :label_class, :string, default: ""
   attr :selected, :atom, required: true
   attr :on_select, :string, required: true
@@ -50,7 +51,16 @@ defmodule LexWeb.Components.Tabs do
         </div>
       </div>
 
-      {render_slot(@inner_block)}
+      <div
+        class="relative"
+        id={"#{@id}-content"}
+        phx-hook="AutoAnimate"
+        data-auto-animate-resize-only
+      >
+        <div id={"#{@id}-panel-#{@selected}"} class="top-0! left-0!">
+          {render_slot(@inner_block)}
+        </div>
+      </div>
     </div>
     """
   end

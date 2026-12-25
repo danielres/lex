@@ -117,6 +117,7 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     ~H"""
     <Tabs.render
       :if={@tabs != []}
+      id="topic-taggings-tabs"
       label_class="small-caps"
       selected={@taggings.selected_tab}
       on_select="variant:taggings:select_tab"
