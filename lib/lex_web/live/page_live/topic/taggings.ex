@@ -3,6 +3,7 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   use LiveDelegate, path: [:variant_data, :taggings]
 
   alias Ash.Notifier.Notification
+  alias Lex.Items
   alias Lex.Topics.Tagging
   alias Lex.Wiki.Page
   alias LexWeb.Components.IconFor
@@ -16,7 +17,8 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     socket = socket |> subscribe_to_taggings() |> delegate_assign(%{})
 
     with {:ok, socket} <- reload_members(socket, sorting),
-         {:ok, socket} <- reload_pages(socket) do
+         {:ok, socket} <- reload_relevancy(socket, :pages),
+         {:ok, socket} <- reload_relevancy(socket, :items) do
       socket
     else
       {:error, error} -> raise error
@@ -48,22 +50,37 @@ defmodule LexWeb.PageLive.Topic.Taggings do
 
   # A moved rating reaches both topics with the new topic_id.
   def handle_info(%Notification{resource: Tagging, data: %{taggable_type: "page"}}, socket) do
-    refresh(socket, reload_pages(socket))
+    refresh(socket, reload_relevancy(socket, :pages))
+  end
+
+  def handle_info(%Notification{resource: Tagging, data: %{taggable_type: "item"}}, socket) do
+    refresh(socket, reload_relevancy(socket, :items))
   end
 
   def handle_info(%Notification{resource: Page, action: %{name: action}} = notification, socket)
       when action in [:rename, :destroy] do
-    pages = socket.assigns.variant_data.taggings.pages
-    page_id = notification.data.id
+    refresh_if_listed(socket, :pages, notification.data.id)
+  end
 
-    if Enum.any?(pages, &(&1.page.id == page_id)) do
-      refresh(socket, reload_pages(socket))
+  def handle_info(
+        %Notification{resource: Items.Item, action: %{name: action}} = notification,
+        socket
+      )
+      when action in [:update, :destroy] do
+    refresh_if_listed(socket, :items, notification.data.id)
+  end
+
+  def handle_info(_notification, socket), do: {:noreply, socket}
+
+  defp refresh_if_listed(socket, kind, id) do
+    groups = socket.assigns.variant_data.taggings[kind]
+
+    if Enum.any?(groups, &(&1.target.id == id)) do
+      refresh(socket, reload_relevancy(socket, kind))
     else
       {:noreply, socket}
     end
   end
-
-  def handle_info(_notification, socket), do: {:noreply, socket}
 
   attr :scope, Lex.Scope, required: true
   attr :taggings, :map, required: true
@@ -87,14 +104,39 @@ defmodule LexWeb.PageLive.Topic.Taggings do
       <TopicTaggings.members members={@taggings.members} scope={@scope} />
     </section>
 
-    <section :if={@taggings.pages != []} class="space-y-2" data-testid="topic-pages">
+    <.relevancy_section
+      groups={@taggings.pages}
+      scope={@scope}
+      icon="wiki"
+      title="Pages"
+      testid="topic-pages"
+    />
+    <.relevancy_section
+      groups={@taggings.items}
+      scope={@scope}
+      icon="items"
+      title="Items"
+      testid="topic-items"
+    />
+    """
+  end
+
+  attr :groups, :list, required: true
+  attr :scope, Lex.Scope, required: true
+  attr :icon, :string, required: true
+  attr :title, :string, required: true
+  attr :testid, :string, required: true
+
+  defp relevancy_section(assigns) do
+    ~H"""
+    <section :if={@groups != []} class="space-y-2" data-testid={@testid}>
       <h3 class="small-caps">
-        <IconFor.render target="wiki" />
-        <span>Pages</span>
+        <IconFor.render target={@icon} />
+        <span>{@title}</span>
       </h3>
 
       <div class="bg-card p-4">
-        <TopicTaggings.pages pages={@taggings.pages} scope={@scope} />
+        <TopicTaggings.relevancy_list groups={@groups} scope={@scope} />
       </div>
     </section>
     """
@@ -105,7 +147,12 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     previous = socket.assigns[:topic_taggings_subscription]
 
     if connected?(socket) && subscription != previous do
-      if previous, do: Phoenix.PubSub.unsubscribe(Lex.PubSub, previous)
+      if previous do
+        Phoenix.PubSub.unsubscribe(Lex.PubSub, previous)
+      else
+        Items.subscribe(socket.assigns.scope.space.id)
+      end
+
       Phoenix.PubSub.subscribe(Lex.PubSub, subscription)
       assign(socket, :topic_taggings_subscription, subscription)
     else
@@ -123,12 +170,12 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     end
   end
 
-  defp reload_pages(socket) do
+  defp reload_relevancy(socket, kind) do
     topic = socket.assigns.variant_data.resource
     scope = socket.assigns.scope
 
-    with {:ok, pages} <- Tagging.Relevancy.pages_for_topic(topic, scope) do
-      {:ok, delegate_assign(socket, :pages, pages)}
+    with {:ok, groups} <- Tagging.Relevancy.for_topic(topic, kind, scope) do
+      {:ok, delegate_assign(socket, kind, groups)}
     end
   end
 

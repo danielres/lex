@@ -1,21 +1,23 @@
 defmodule LexWeb.Live.Tagging.TopicTaggings do
   use LexWeb, :html
 
+  alias Lex.Items.Item
   alias Lex.Topics.Dimensions
+  alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Router.Path
 
-  attr :pages, :list, required: true
+  attr :groups, :list, required: true
   attr :scope, Lex.Scope, required: true
 
-  def pages(assigns) do
+  def relevancy_list(assigns) do
     ~H"""
     <ul>
-      <li :for={group <- @pages}>
+      <li :for={group <- @groups}>
         <.link
           class="clickable flex items-center gap-4 py-1"
-          patch={Path.to(@scope, group.page)}
+          {link_attrs(@scope, group.target)}
         >
           <Components.dimension
             dimension={Dimensions.relevancy()}
@@ -23,12 +25,15 @@ defmodule LexWeb.Live.Tagging.TopicTaggings do
             class="w-24 h-2 shrink-0"
             show_value?={true}
           />
-          <span class="truncate text-sm">{group.page.name}</span>
+          <span class="truncate text-sm">{group.title}</span>
         </.link>
       </li>
     </ul>
     """
   end
+
+  defp link_attrs(scope, %Page{} = page), do: [patch: Path.to(scope, page)]
+  defp link_attrs(scope, %Item{} = item), do: [navigate: Path.item(scope, item.id)]
 
   attr :members, :list, required: true
   attr :scope, Lex.Scope, required: true

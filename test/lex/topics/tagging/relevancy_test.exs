@@ -135,7 +135,7 @@ defmodule Lex.Topics.Tagging.RelevancyTest do
     assert counts.() == {0, 0}
   end
 
-  test "topic pages are ranked by average relevancy with ties ordered by name" do
+  test "topic pages and items are ranked separately by average relevancy then title" do
     owner = create_scope()
     member = join_space(owner)
     topic = Ash.create!(Topic, %{name: "Cycling"}, scope: owner)
@@ -147,12 +147,19 @@ defmodule Lex.Topics.Tagging.RelevancyTest do
     assert {:ok, _} = Tagging.Relevancy.set(routes, topic.id, 3, member)
     assert {:ok, _} = Tagging.Relevancy.set(bikes, topic.id, 7, owner)
     assert {:ok, _} = Tagging.Relevancy.set(races, topic.id, 7, owner)
-    assert {:ok, _} = Tagging.Relevancy.set(create_target(:item, owner), topic.id, 9, owner)
+    alice = create_target(:item, owner)
+    bob = Ash.create!(Item, %{preset_key: "contact", title: "Bob"}, scope: owner)
+    assert {:ok, _} = Tagging.Relevancy.set(alice, topic.id, 9, owner)
+    assert {:ok, _} = Tagging.Relevancy.set(alice, topic.id, 2, member)
+    assert {:ok, _} = Tagging.Relevancy.set(bob, topic.id, 6, member)
 
-    assert {:ok, pages} = Tagging.Relevancy.pages_for_topic(topic, member)
+    assert {:ok, pages} = Tagging.Relevancy.for_topic(topic, :pages, member)
+    assert {:ok, items} = Tagging.Relevancy.for_topic(topic, :items, member)
 
-    assert Enum.map(pages, &{&1.page.name, &1.average_relevancy}) ==
+    assert Enum.map(pages, &{&1.title, &1.average_relevancy}) ==
              [{"Bikes", 7.0}, {"Races", 7.0}, {"Routes", 6.5}]
+
+    assert Enum.map(items, &{&1.title, &1.average_relevancy}) == [{"Bob", 6.0}, {"Alice", 5.5}]
   end
 
   test "a page counts once per topic even when members rate it separately" do

@@ -7,23 +7,38 @@ defmodule Lex.Topics.Tagging.Relevancy do
 
   require Ash.Query
 
-  def pages_for_topic(topic, scope) do
+  def for_topic(topic, kind, scope) do
     query =
       Tagging
       |> Ash.Query.for_read(:list, %{}, scope: scope)
-      |> Ash.Query.filter(topic_id == ^topic.id and taggable_type == "page")
-      |> Ash.Query.load(:tagged_page)
+      |> Ash.Query.filter(topic_id == ^topic.id)
+      |> load_targets(kind)
 
     with {:ok, taggings} <- Ash.read(query, scope: scope) do
-      pages =
-        for {%Page{topic_id: nil, membership_id: nil} = page, ratings} <-
-              Enum.group_by(taggings, & &1.tagged_page) do
-          %{page: page, average_relevancy: average_relevancy(ratings)}
+      groups =
+        for {target, ratings} when not is_nil(target) <- Enum.group_by(taggings, &target/1) do
+          %{target: target, title: title(target), average_relevancy: average_relevancy(ratings)}
         end
 
-      {:ok, Enum.sort_by(pages, &relevancy_order(&1.average_relevancy, &1.page))}
+      {:ok, Enum.sort_by(groups, &relevancy_order(&1.average_relevancy, &1.target))}
     end
   end
+
+  defp load_targets(query, :pages) do
+    pages = Ash.Query.select(Page, [:name, :slug])
+    query |> Ash.Query.filter(taggable_type == "page") |> Ash.Query.load(tagged_page: pages)
+  end
+
+  defp load_targets(query, :items) do
+    items = Ash.Query.select(Item, [:title])
+    query |> Ash.Query.filter(taggable_type == "item") |> Ash.Query.load(tagged_item: items)
+  end
+
+  defp target(%Tagging{taggable_type: "page"} = tagging), do: tagging.tagged_page
+  defp target(%Tagging{taggable_type: "item"} = tagging), do: tagging.tagged_item
+
+  defp title(%Item{} = item), do: item.title
+  defp title(resource), do: resource.name
 
   def list(%type{} = target, scope) when type in [Item, Page] do
     with {:ok, taggings} <- Tagging.for_target(target, scope: scope) do
@@ -45,7 +60,7 @@ defmodule Lex.Topics.Tagging.Relevancy do
   end
 
   defp relevancy_order(average, resource),
-    do: {-average, String.downcase(resource.name), resource.id}
+    do: {-average, String.downcase(title(resource)), resource.id}
 
   defp average_relevancy(ratings) do
     Enum.sum_by(ratings, & &1.dimensions["relevancy"]) / length(ratings)

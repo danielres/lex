@@ -238,6 +238,26 @@ defmodule LexWeb.PageLiveTest do
     refute has_element?(view, pages, "Routes")
   end
 
+  test "tagged items follow topic changes, title edits and deletions", %{conn: conn, scope: scope} do
+    cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
+    item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    items = "[data-testid='topic-items']"
+
+    assert {:ok, rating} = Tagging.Relevancy.set(item, cycling.id, 5, scope)
+    assert has_element?(view, items, "Alice")
+    assert {:ok, _} = Tagging.Relevancy.set(rating, hiking.id, 7, scope)
+    refute has_element?(view, items, "Alice")
+
+    render_patch(view, ~p"/test-space/topics/hiking")
+    assert has_element?(view, items, "Alice")
+    item = Ash.update!(item, %{title: "Alicia"}, scope: scope)
+    assert has_element?(view, items, "Alicia")
+    assert :ok = Ash.destroy(item, scope: scope)
+    refute has_element?(view, items, "Alicia")
+  end
+
   test "the topic overview shows live item and page counts", %{conn: conn, scope: scope} do
     topic = Ash.create!(Topic, %{name: "Hobbies"}, scope: scope)
     page = Page.ensure!(scope, "Plans")
