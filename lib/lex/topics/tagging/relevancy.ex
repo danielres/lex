@@ -1,10 +1,11 @@
 defmodule Lex.Topics.Tagging.Relevancy do
   alias Lex.Accounts.MemberProfile
-  alias Lex.Items
+  alias Lex.Items.Item
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias Lex.Wiki.Page
 
-  def list(%Items.Item{} = target, scope) do
+  def list(%type{} = target, scope) when type in [Item, Page] do
     with {:ok, taggings} <- Tagging.for_target(target, scope: scope) do
       author_ids = taggings |> Enum.map(& &1.tagged_by_membership_id) |> Enum.uniq()
       authors = scope |> MemberProfile.resolve_by_membership_ids(author_ids)
@@ -37,8 +38,8 @@ defmodule Lex.Topics.Tagging.Relevancy do
     end
   end
 
-  def set(%Items.Item{id: id}, topic_id, relevancy, scope) do
-    attrs = %{tagged_item_id: id, topic_id: topic_id, relevancy: relevancy}
+  def set(%type{} = target, topic_id, relevancy, scope) when type in [Item, Page] do
+    attrs = %{target_attribute(target) => target.id, topic_id: topic_id, relevancy: relevancy}
     Ash.create(Tagging, attrs, action: :set_relevancy, scope: scope)
   end
 
@@ -47,7 +48,14 @@ defmodule Lex.Topics.Tagging.Relevancy do
     Ash.update(tagging, attrs, action: :update_relevancy, scope: scope)
   end
 
-  def remove(%Items.Item{id: id}, %Tagging{tagged_item_id: id} = tagging, scope) do
-    Tagging.remove(tagging, scope: scope)
+  def remove(target, %Tagging{} = tagging, scope) do
+    if Map.fetch!(tagging, target_attribute(target)) == target.id do
+      Tagging.remove(tagging, scope: scope)
+    else
+      {:error, :wrong_target}
+    end
   end
+
+  defp target_attribute(%Item{}), do: :tagged_item_id
+  defp target_attribute(%Page{}), do: :tagged_page_id
 end

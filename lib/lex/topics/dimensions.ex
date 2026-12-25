@@ -9,6 +9,7 @@ defmodule Lex.Topics.Dimensions do
 
   @definitions %{
     "item" => %{"relevancy" => @relevancy},
+    "page" => %{"relevancy" => @relevancy},
     "membership" => %{
       "interest" => %{
         color: "oklch(63% 0.13 358)",
