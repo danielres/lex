@@ -257,35 +257,36 @@ defmodule LexWeb.Live.Tagging.Relevancy do
         id="relevancy-panel"
         class={[
           "relative",
-          "container",
-          "py-3"
+          "container"
         ]}
       >
         <%= if @data.expanded? do %>
-          <div id="relevancy-controls" class="relative" phx-hook="AutoAnimate">
-            <%= if @add_form do %>
-              <div
-                id="relevancy-add-form"
-                class={[
-                  "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
-                ]}
-              >
-                <This.Form.render form={@add_form} />
-              </div>
-            <% else %>
-              <div :if={@data.can_rate?} id="relevancy-add" class="flex justify-end -mt-1 mb-2">
-                <.button_add />
-              </div>
-            <% end %>
+          <div class="py-3">
+            <div id="relevancy-controls" class="relative" phx-hook="AutoAnimate">
+              <%= if @add_form do %>
+                <div
+                  id="relevancy-add-form"
+                  class={[
+                    "py-4 px-6 bg-base-300 mb-4 rounded border-2 border-info/50"
+                  ]}
+                >
+                  <This.Form.render form={@add_form} />
+                </div>
+              <% else %>
+                <div :if={@data.can_rate?} id="relevancy-add" class="flex justify-end -mt-1 mb-2">
+                  <.button_add />
+                </div>
+              <% end %>
+            </div>
+            <This.Expanded.render
+              :if={@data.groups != []}
+              groups={@data.groups}
+              authors={@data.authors}
+              can_rate?={@data.can_rate?}
+              form={@inline_form}
+              scope={@scope}
+            />
           </div>
-          <This.Expanded.render
-            :if={@data.groups != []}
-            groups={@data.groups}
-            authors={@data.authors}
-            can_rate?={@data.can_rate?}
-            form={@inline_form}
-            scope={@scope}
-          />
         <% else %>
           <This.Compact.render groups={@data.groups} scope={@scope} />
         <% end %>
