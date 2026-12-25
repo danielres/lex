@@ -112,35 +112,52 @@ defmodule LexWeb.PageLive.Topic.Taggings do
 
   @impl true
   def render(assigns) do
-    assigns = assign(assigns, :tabs, available_tabs(assigns.taggings))
+    assigns =
+      assigns
+      |> assign(:tabs, available_tabs(assigns.taggings))
+      |> assign(:tab_attrs, %{class: "small-caps", "phx-click": "variant:taggings:select_tab"})
 
     ~H"""
-    <Tabs.render
-      :if={@tabs != []}
-      id="topic-taggings-tabs"
-      label_class="small-caps"
-      selected={@taggings.selected_tab}
-      on_select="variant:taggings:select_tab"
-    >
-      <:tab :if={:members in @tabs} key={:members} testid="topic-tab-members">
-        <IconFor.render target="members" /> Members
-      </:tab>
+    <Tabs.render :if={@tabs != []} id="topic-taggings-tabs" selected={@taggings.selected_tab}>
+      <:tabs>
+        <Tabs.tab
+          :if={:members in @tabs}
+          active?={@taggings.selected_tab == :members}
+          data-testid="topic-tab-members"
+          phx-value-tab="members"
+          {@tab_attrs}
+        >
+          <IconFor.render target="members" /> Members
+          <:action :if={length(@taggings.members) > 2} id="topic-taggings-members-actions">
+            <Components.sort_controls_dropdown
+              :if={@taggings.selected_tab == :members}
+              alpha_label="Name"
+              sorting={@taggings.sorting}
+              taggings={@taggings.members}
+            />
+          </:action>
+        </Tabs.tab>
 
-      <:action :if={length(@taggings.members) > 2} key={:members}>
-        <Components.sort_controls_dropdown
-          alpha_label="Name"
-          sorting={@taggings.sorting}
-          taggings={@taggings.members}
-        />
-      </:action>
+        <Tabs.tab
+          :if={:pages in @tabs}
+          active?={@taggings.selected_tab == :pages}
+          data-testid="topic-tab-pages"
+          phx-value-tab="pages"
+          {@tab_attrs}
+        >
+          <IconFor.render target="wiki" /> Pages
+        </Tabs.tab>
 
-      <:tab :if={:pages in @tabs} key={:pages} testid="topic-tab-pages">
-        <IconFor.render target="wiki" /> Pages
-      </:tab>
-
-      <:tab :if={:items in @tabs} key={:items} testid="topic-tab-items">
-        <IconFor.render target="items" /> Items
-      </:tab>
+        <Tabs.tab
+          :if={:items in @tabs}
+          active?={@taggings.selected_tab == :items}
+          data-testid="topic-tab-items"
+          phx-value-tab="items"
+          {@tab_attrs}
+        >
+          <IconFor.render target="items" /> Items
+        </Tabs.tab>
+      </:tabs>
 
       <TopicTaggings.members
         :if={@taggings.selected_tab == :members}
