@@ -19,7 +19,6 @@ defmodule LexWeb.PageLive do
   delegate(:editing, Editing, info: false)
   delegate(:rename, This.Rename, mount: false, info: :all)
   delegate(:page_repository, PageRepository, events: false, info: :all)
-  delegate(:page_editor, PageEditor, mount: false, events: false, info: :all)
   delegate(:revisions, Revisions, info: :all)
   delegate(:backlinks, This.Backlinks, mount: false, events: false, info: :all)
   delegate(:variant, This.Variant, mount: false, info: :all)
