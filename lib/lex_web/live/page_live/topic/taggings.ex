@@ -7,6 +7,7 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   alias Lex.Topics.Tagging
   alias Lex.Wiki.Page
   alias LexWeb.Components.IconFor
+  alias LexWeb.Components.Tabs
   alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
   alias LexWeb.Live.Tagging.TopicTaggings
@@ -14,24 +15,33 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   def after_load(socket) do
     scope = socket.assigns.scope
     sorting = Sorting.load(scope, socket.assigns.local_settings, :topic_taggings)
-    socket = socket |> subscribe_to_taggings() |> delegate_assign(%{})
+    socket = socket |> subscribe_to_taggings() |> delegate_assign(%{selected_tab: nil})
 
     with {:ok, socket} <- reload_members(socket, sorting),
          {:ok, socket} <- reload_relevancy(socket, :pages),
          {:ok, socket} <- reload_relevancy(socket, :items) do
-      socket
+      ensure_selected_tab(socket)
     else
       {:error, error} -> raise error
     end
   end
 
   @impl true
+  def handle_event("select_tab", %{"tab" => key}, socket) do
+    tabs = available_tabs(socket.assigns.variant_data.taggings)
+
+    case Enum.find(tabs, &(to_string(&1) == key)) do
+      nil -> {:noreply, socket}
+      tab -> {:noreply, delegate_assign(socket, :selected_tab, tab)}
+    end
+  end
+
   def handle_event("sort", %{"by" => by}, socket) do
     current_sorting = socket.assigns.variant_data.taggings.sorting
 
     with {:ok, sorting} <- Sorting.change(current_sorting, by),
          {:ok, updated} <- reload_members(socket, sorting) do
-      {:noreply, Sorting.persist(updated, :topic_taggings, sorting)}
+      {:noreply, updated |> ensure_selected_tab() |> Sorting.persist(:topic_taggings, sorting)}
     else
       _error -> {:noreply, socket}
     end
@@ -82,44 +92,19 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     end
   end
 
-  slot :inner_block, required: true
-
-  def tabs(assigns) do
-    ~H"""
-    <div class="overflow-x-auto ">
-      <div class="tabs gap-1">
-        {render_slot(@inner_block)}
-      </div>
-    </div>
-    """
+  defp available_tabs(taggings) do
+    Enum.filter([:members, :pages, :items], &(taggings[&1] != []))
   end
 
-  attr :name, :string, required: true
-  attr :class, :string, default: ""
-  attr :checked?, :boolean, default: false
+  defp ensure_selected_tab(socket) do
+    taggings = socket.assigns.variant_data.taggings
+    tabs = available_tabs(taggings)
 
-  slot :label, required: true do
-    attr :class, :string
-  end
-
-  slot :inner_block, required: true
-
-  def tab(assigns) do
-    ~H"""
-    <label class={[
-      "tab bg-transparent has-checked:bg-base-100/30 transition-colors",
-      @class
-    ]}>
-      <input type="radio" name={@name} checked={@checked?} />
-      <span :for={label <- @label} class={label[:class]}>
-        {render_slot(label)}
-      </span>
-    </label>
-
-    <div class="sticky start-0 tab-content p-0">
-      {render_slot(@inner_block)}
-    </div>
-    """
+    if taggings.selected_tab in tabs do
+      socket
+    else
+      delegate_assign(socket, :selected_tab, List.first(tabs))
+    end
   end
 
   attr :scope, Lex.Scope, required: true
@@ -127,60 +112,49 @@ defmodule LexWeb.PageLive.Topic.Taggings do
 
   @impl true
   def render(assigns) do
+    assigns = assign(assigns, :tabs, available_tabs(assigns.taggings))
+
     ~H"""
-    <.tabs>
-      <.tab name="topic_taggings_tab" checked? class="pr-1">
-        <:label class="small-caps">
-          <IconFor.render target="members" />
-          <span>Members</span>
+    <Tabs.render
+      :if={@tabs != []}
+      label_class="small-caps"
+      selected={@taggings.selected_tab}
+      on_select="variant:taggings:select_tab"
+    >
+      <:tab :if={:members in @tabs} key={:members} testid="topic-tab-members">
+        <IconFor.render target="members" /> Members
+      </:tab>
 
-          <Components.sort_controls_dropdown
-            :if={length(@taggings.members) > 2}
-            alpha_label="Name"
-            sorting={@taggings.sorting}
-            taggings={@taggings.members}
-          />
-        </:label>
-
-        <TopicTaggings.members members={@taggings.members} scope={@scope} />
-      </.tab>
-
-      <.tab name="topic_taggings_tab">
-        <:label class="small-caps">
-          <IconFor.render target="wiki" />
-          <span>Pages</span>
-        </:label>
-        <.relevancy_section
-          groups={@taggings.pages}
-          scope={@scope}
-          testid="topic-pages"
+      <:action :if={length(@taggings.members) > 2} key={:members}>
+        <Components.sort_controls_dropdown
+          alpha_label="Name"
+          sorting={@taggings.sorting}
+          taggings={@taggings.members}
         />
-      </.tab>
+      </:action>
 
-      <.tab name="topic_taggings_tab">
-        <:label class="small-caps">
-          <IconFor.render target="items" />
-          <span>Items</span>
-        </:label>
-        <.relevancy_section
-          groups={@taggings.items}
-          scope={@scope}
-          testid="topic-items"
-        />
-      </.tab>
-    </.tabs>
-    """
-  end
+      <:tab :if={:pages in @tabs} key={:pages} testid="topic-tab-pages">
+        <IconFor.render target="wiki" /> Pages
+      </:tab>
 
-  attr :groups, :list, required: true
-  attr :scope, Lex.Scope, required: true
-  attr :testid, :string, required: true
+      <:tab :if={:items in @tabs} key={:items} testid="topic-tab-items">
+        <IconFor.render target="items" /> Items
+      </:tab>
 
-  defp relevancy_section(assigns) do
-    ~H"""
-    <section :if={@groups != []} class="bg-card p-4" data-testid={@testid}>
-      <TopicTaggings.relevancy_list groups={@groups} scope={@scope} />
-    </section>
+      <TopicTaggings.members
+        :if={@taggings.selected_tab == :members}
+        members={@taggings.members}
+        scope={@scope}
+      />
+
+      <section
+        :if={@taggings.selected_tab in [:pages, :items]}
+        class="bg-card p-4"
+        data-testid={"topic-#{@taggings.selected_tab}"}
+      >
+        <TopicTaggings.relevancy_list groups={@taggings[@taggings.selected_tab]} scope={@scope} />
+      </section>
+    </Tabs.render>
     """
   end
 
@@ -221,6 +195,6 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     end
   end
 
-  defp refresh(_socket, {:ok, updated}), do: {:noreply, updated}
+  defp refresh(_socket, {:ok, updated}), do: {:noreply, ensure_selected_tab(updated)}
   defp refresh(socket, {:error, _error}), do: {:noreply, socket}
 end

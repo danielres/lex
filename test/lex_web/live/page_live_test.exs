@@ -218,6 +218,33 @@ defmodule LexWeb.PageLiveTest do
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
   end
 
+  test "topic tabs keep the selection until the selected list becomes empty", %{
+    conn: conn,
+    scope: scope
+  } do
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    page = Page.ensure!(scope, "Plans")
+    item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    pages = "[data-testid='topic-pages']"
+    items = "[data-testid='topic-items']"
+    item_tab = "[data-testid='topic-tab-items']"
+
+    refute has_element?(view, item_tab)
+    assert {:ok, _} = Tagging.Relevancy.set(page, topic.id, 5, scope)
+    assert has_element?(view, pages, "Plans")
+    assert {:ok, rating} = Tagging.Relevancy.set(item, topic.id, 7, scope)
+    view |> element(item_tab) |> render_click()
+    refute has_element?(view, pages)
+    assert has_element?(view, items, "Alice")
+
+    Page.rename!(page, "Routes", scope: scope)
+    assert has_element?(view, items, "Alice")
+    assert {:ok, _} = Tagging.Relevancy.remove(item, rating, scope)
+    refute has_element?(view, item_tab)
+    assert has_element?(view, pages, "Routes")
+  end
+
   test "topic pages follow ratings, renames and deletions", %{conn: conn, scope: scope} do
     cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
     hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
