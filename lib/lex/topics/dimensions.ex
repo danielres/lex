@@ -1,6 +1,6 @@
 defmodule Lex.Topics.Dimensions do
   @relevancy %{
-    color: "var(--color-info)",
+    color: "oklch(65% 0.15 255)",
     field: :relevancy,
     key: "relevancy",
     label: "Relevancy",
