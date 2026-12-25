@@ -129,7 +129,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     if form do
       {topic_id, relevancy} = This.Form.values(form, params)
 
-      case Tagging.Item.set(form.tagging || item, topic_id, relevancy, scope) do
+      case Tagging.Relevancy.set(form.tagging || item, topic_id, relevancy, scope) do
         {:ok, _tagging} ->
           hide_controls(socket)
 
@@ -152,7 +152,7 @@ defmodule LexWeb.ItemsLive.Taggings do
 
     case form do
       %{tagging: %Tagging{} = tagging} ->
-        case Tagging.Item.remove(item, tagging, scope) do
+        case Tagging.Relevancy.remove(item, tagging, scope) do
           {:ok, _tagging} -> hide_controls(socket)
           {:error, _error} -> Toast.put_toast(socket, :error, "Could not remove your rating")
         end
@@ -168,9 +168,9 @@ defmodule LexWeb.ItemsLive.Taggings do
     item = socket.assigns.item
     scope = socket.assigns.scope
 
-    case Tagging.Item.list(item, scope) do
+    case Tagging.Relevancy.list(item, scope) do
       {:ok, %{groups: groups, authors: authors}} ->
-        can_rate? = Ash.can?({Tagging, :tag_item}, scope)
+        can_rate? = Ash.can?({Tagging, :set_relevancy}, scope)
 
         socket
         |> delegate_assign(:can_rate?, can_rate?)
@@ -228,7 +228,7 @@ defmodule LexWeb.ItemsLive.Taggings do
     groups = socket.assigns.taggings.groups
     scope = socket.assigns.scope
 
-    case Tagging.Item.available_topics(groups, scope) do
+    case Tagging.Relevancy.available_topics(groups, scope) do
       {:ok, topics} ->
         delegate_assign(socket, :form, This.Form.with_topics(form, topics))
 

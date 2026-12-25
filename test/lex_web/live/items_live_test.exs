@@ -130,7 +130,7 @@ defmodule LexWeb.ItemsLiveTest do
     {:ok, invitation} = Lex.Accounts.Membership.invite(scope, member.id)
     other = %{scope | user: member, membership: invitation}
     {:ok, membership} = Lex.Accounts.Membership.accept(other, invitation, member.display_name)
-    assert {:ok, _} = Tagging.Item.set(item, topic.id, 8, %{other | membership: membership})
+    assert {:ok, _} = Tagging.Relevancy.set(item, topic.id, 8, %{other | membership: membership})
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
     view |> element("[data-testid='item-taggings-toggle']") |> render_click()
@@ -144,14 +144,14 @@ defmodule LexWeb.ItemsLiveTest do
     refute has_element?(view, "[data-testid='item-tagging-remove']")
     view |> form("[data-testid='item-tagging-form']") |> render_submit()
 
-    assert {:ok, %{groups: [%{average_relevancy: 4.5}]}} = Tagging.Item.list(item, scope)
+    assert {:ok, %{groups: [%{average_relevancy: 4.5}]}} = Tagging.Relevancy.list(item, scope)
   end
 
   test "only the general add form shows a topic picker", %{conn: conn, current_user: user} do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
     topic = Ash.create!(Lex.Topics.Topic, %{name: "Cycling"}, scope: scope)
-    assert {:ok, _tagging} = Tagging.Item.set(item, topic.id, 5, scope)
+    assert {:ok, _tagging} = Tagging.Relevancy.set(item, topic.id, 5, scope)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
     refute has_element?(view, "[data-testid='item-taggings']")

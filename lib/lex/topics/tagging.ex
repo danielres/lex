@@ -80,7 +80,7 @@ defmodule Lex.Topics.Tagging do
       validate {Validations.RelationshipInSpace, relationship: :topic}
     end
 
-    create :tag_item do
+    create :set_relevancy do
       accept [:tagged_item_id, :topic_id]
       require_attributes [:tagged_item_id]
 
@@ -95,21 +95,14 @@ defmodule Lex.Topics.Tagging do
 
       change {Changes.RelateActorMembership, attribute: :tagged_by_membership_id}
 
-      change fn changeset, _context ->
-        item_id = Ash.Changeset.get_attribute(changeset, :tagged_item_id)
-        relevancy = Ash.Changeset.get_argument(changeset, :relevancy)
-
-        changeset
-        |> Ash.Changeset.force_change_attribute(:taggable_type, "item")
-        |> Ash.Changeset.force_change_attribute(:taggable_id, item_id)
-        |> Ash.Changeset.force_change_attribute(:dimensions, %{"relevancy" => relevancy})
-      end
+      change &set_relevancy_target/2
+      change &set_relevancy_dimension/2
 
       validate {Validations.RelationshipInSpace, relationship: :tagged_item}
       validate {Validations.RelationshipInSpace, relationship: :topic}
     end
 
-    update :update_item do
+    update :update_relevancy do
       accept [:topic_id]
       require_atomic? false
 
@@ -121,10 +114,7 @@ defmodule Lex.Topics.Tagging do
       validate attribute_equals(:taggable_type, "item")
       validate {Validations.RelationshipInSpace, relationship: :topic}
 
-      change fn changeset, _context ->
-        relevancy = Ash.Changeset.get_argument(changeset, :relevancy)
-        Ash.Changeset.force_change_attribute(changeset, :dimensions, %{"relevancy" => relevancy})
-      end
+      change &set_relevancy_dimension/2
     end
 
     update :update do
@@ -145,7 +135,7 @@ defmodule Lex.Topics.Tagging do
       authorize_if Membership.Checks.ActorOwnsSpace
     end
 
-    policy action(:tag_item), authorize_if: Membership.Checks.ActiveMember
+    policy action(:set_relevancy), authorize_if: Membership.Checks.ActiveMember
 
     policy action(:create) do
       forbid_unless Membership.Checks.ActiveMember
@@ -169,8 +159,8 @@ defmodule Lex.Topics.Tagging do
     name Lex.PubSub
     prefix "topics"
 
-    publish :tag_item, ["taggings", :taggable_type, :taggable_id]
-    publish :update_item, ["taggings", :taggable_type, :taggable_id]
+    publish :set_relevancy, ["taggings", :taggable_type, :taggable_id]
+    publish :update_relevancy, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", :taggable_type, :taggable_id]
     publish :create, ["taggings", "topic", :topic_id]
     publish :destroy, ["taggings", :taggable_type, :taggable_id]
@@ -178,10 +168,10 @@ defmodule Lex.Topics.Tagging do
     publish :update, ["taggings", :taggable_type, :taggable_id]
     publish :update, ["taggings", "topic", :topic_id]
 
-    publish :update_item, ["taggings", "space", :space_id],
+    publish :update_relevancy, ["taggings", "space", :space_id],
       transform: &__MODULE__.topic_counts_changed/1
 
-    publish :tag_item, ["taggings", "space", :space_id],
+    publish :set_relevancy, ["taggings", "space", :space_id],
       transform: &__MODULE__.topic_counts_changed/1
 
     publish :create, ["taggings", "space", :space_id],
@@ -403,6 +393,19 @@ defmodule Lex.Topics.Tagging do
         topic_id == ^topic.id
     )
     |> Ash.read_one(scope: scope)
+  end
+
+  defp set_relevancy_target(changeset, _context) do
+    item_id = Ash.Changeset.get_attribute(changeset, :tagged_item_id)
+
+    changeset
+    |> Ash.Changeset.force_change_attribute(:taggable_type, "item")
+    |> Ash.Changeset.force_change_attribute(:taggable_id, item_id)
+  end
+
+  defp set_relevancy_dimension(changeset, _context) do
+    relevancy = Ash.Changeset.get_argument(changeset, :relevancy)
+    Ash.Changeset.force_change_attribute(changeset, :dimensions, %{"relevancy" => relevancy})
   end
 
   defp target_ref(%Item{id: id}), do: {"item", id}
