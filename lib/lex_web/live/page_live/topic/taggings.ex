@@ -5,6 +5,8 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   alias Ash.Notifier.Notification
   alias Lex.Topics.Tagging
   alias Lex.Wiki.Page
+  alias LexWeb.Components.IconFor
+  alias LexWeb.Live.Tagging.Components
   alias LexWeb.Live.Tagging.Sorting
   alias LexWeb.Live.Tagging.TopicTaggings
 
@@ -69,14 +71,32 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   @impl true
   def render(assigns) do
     ~H"""
-    <TopicTaggings.pages :if={@taggings.pages != []} pages={@taggings.pages} scope={@scope} />
+    <section :if={@taggings.members != []} class="space-y-2">
+      <div class="flex items-center justify-between">
+        <h3 class="small-caps">
+          <IconFor.render target="members" />
+          <span>Members</span>
+        </h3>
+        <Components.sort_controls_dropdown
+          :if={length(@taggings.members) > 2}
+          alpha_label="Name"
+          sorting={@taggings.sorting}
+          taggings={@taggings.members}
+        />
+      </div>
+      <TopicTaggings.members members={@taggings.members} scope={@scope} />
+    </section>
 
-    <TopicTaggings.members
-      :if={@taggings.members != []}
-      members={@taggings.members}
-      sorting={@taggings.sorting}
-      scope={@scope}
-    />
+    <section :if={@taggings.pages != []} class="space-y-2" data-testid="topic-pages">
+      <h3 class="small-caps">
+        <IconFor.render target="wiki" />
+        <span>Pages</span>
+      </h3>
+
+      <div class="bg-card p-4">
+        <TopicTaggings.pages pages={@taggings.pages} scope={@scope} />
+      </div>
+    </section>
     """
   end
 
