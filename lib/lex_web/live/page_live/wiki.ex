@@ -6,6 +6,7 @@ defmodule LexWeb.PageLive.Wiki do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
+  alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Slugify
@@ -13,6 +14,10 @@ defmodule LexWeb.PageLive.Wiki do
   @creation_name_flash "page_creation_name"
 
   def resource, do: Page
+
+  def after_load(%{assigns: %{page: %Page{topic_id: nil, membership_id: nil}}} = socket) do
+    Relevancy.open(socket, socket.assigns.page)
+  end
 
   def after_load(
         %{
@@ -25,7 +30,7 @@ defmodule LexWeb.PageLive.Wiki do
       )
       when not is_nil(form) do
     page = Page.ensure!(socket.assigns.scope, "Home")
-    assign(socket, page_data(page))
+    socket |> assign(page_data(page)) |> after_load()
   end
 
   def after_load(
@@ -147,6 +152,7 @@ defmodule LexWeb.PageLive.Wiki do
     socket =
       socket
       |> assign(page_data(page))
+      |> after_load()
       |> assign(:page_path, Path.to(scope, page))
 
     {:noreply, socket}

@@ -13,6 +13,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.Live.PageEditor.Editing
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
+  alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -20,6 +21,7 @@ defmodule LexWeb.PageLive do
   delegate(:rename, This.Rename, mount: false, info: :all)
   delegate(:page_repository, PageRepository, events: false, info: :all)
   delegate(:revisions, Revisions, info: :all)
+  delegate(:relevancy, Relevancy, info: :all)
   delegate(:backlinks, This.Backlinks, mount: false, events: false, info: :all)
   delegate(:variant, This.Variant, mount: false, info: :all)
   delegate(:ui, UI)
@@ -119,6 +121,7 @@ defmodule LexWeb.PageLive do
           |> assign(data)
           |> This.Rename.reset()
           |> This.Backlinks.reset()
+          |> Relevancy.reset()
           |> assign(:info_author, nil)
           |> variant.after_load()
           |> assign(:variant, variant)
@@ -234,6 +237,7 @@ defmodule LexWeb.PageLive do
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, default: nil
   attr :page_repository, :map, required: true
+  attr :relevancy, :map, required: true
   attr :revisions, :map, required: true
   attr :scope, Lex.Scope, required: true
   attr :socket, Phoenix.LiveView.Socket, required: true
@@ -259,6 +263,7 @@ defmodule LexWeb.PageLive do
       assigns
       |> assign(:info?, info?)
       |> assign(:editing?, editing?)
+      |> assign(:show_relevancy?, live_action == :show and not is_nil(assigns.relevancy.target))
       |> assign(:can_edit?, can_edit?)
       |> assign(:done_event, done_event)
 
@@ -277,6 +282,7 @@ defmodule LexWeb.PageLive do
           <:title>{@title}</:title>
 
           <:actions :if={@variant_data.resource}>
+            <Relevancy.button_toggle :if={@show_relevancy?} data={@relevancy} class="ml-auto" />
             <Layouts.action_button
               data-testid="page-info-toggle"
               icon="hero-information-circle-micro"
@@ -314,6 +320,10 @@ defmodule LexWeb.PageLive do
           </:toolbar>
         </Layouts.page_head>
       </:page_head>
+
+      <:page_extras :if={@show_relevancy?}>
+        <Relevancy.render data={@relevancy} scope={@scope} />
+      </:page_extras>
 
       <.variant_body
         module={@variant}

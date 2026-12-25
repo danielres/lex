@@ -344,11 +344,27 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 
     assert has_element?(view, "[data-testid='missing-page']")
+    refute has_element?(view, "[data-testid='relevancy-toggle']")
 
     page = scope |> Page.ensure!("New Page")
 
     assert has_element?(view, "[data-testid='page-editor'][data-document-id='#{page.id}']")
     refute has_element?(view, "[data-testid='missing-page']")
+    assert has_element?(view, "[data-testid='relevancy-toggle']")
+  end
+
+  test "topic ratings follow the current wiki page", %{conn: conn, scope: scope} do
+    page = Page.ensure!(scope, "Plans")
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/plans")
+
+    assert {:ok, _} = Tagging.Relevancy.set(page, topic.id, 8, scope)
+    view |> element("[data-testid='relevancy-toggle']") |> render_click()
+    assert has_element?(view, "[data-testid='relevancy-rate']", topic.name)
+
+    render_patch(view, ~p"/test-space/topics/cycling")
+    refute has_element?(view, "[data-testid='relevancy-toggle']")
+    refute has_element?(view, "[data-testid='relevancy-rate']")
   end
 
   test "revisiting a slug reuses its page id", %{conn: conn, scope: scope} do
