@@ -106,17 +106,17 @@ defmodule LexWeb.ItemsLiveTest do
     scope = create_scope("Test Space", user)
     item = Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
-    toggle = element(view, "[data-testid='item-taggings-toggle']")
+    toggle = element(view, "[data-testid='relevancy-toggle']")
 
     render_click(toggle)
-    assert has_element?(view, "[data-testid='item-tagging-form']")
-    view |> element("[data-testid='item-tagging-cancel']") |> render_click()
-    refute has_element?(view, "[data-testid='item-tagging-form']")
+    assert has_element?(view, "[data-testid='relevancy-form']")
+    view |> element("[data-testid='relevancy-cancel']") |> render_click()
+    refute has_element?(view, "[data-testid='relevancy-form']")
 
     render_click(toggle)
-    assert has_element?(view, "[data-testid='item-tagging-form']")
+    assert has_element?(view, "[data-testid='relevancy-form']")
     render_click(toggle)
-    refute has_element?(view, "[data-testid='item-tagging-form']")
+    refute has_element?(view, "[data-testid='relevancy-form']")
   end
 
   test "selecting another member's rated topic starts my own rating", %{
@@ -133,16 +133,16 @@ defmodule LexWeb.ItemsLiveTest do
     assert {:ok, _} = Tagging.Relevancy.set(item, topic.id, 8, %{other | membership: membership})
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
-    view |> element("[data-testid='item-taggings-toggle']") |> render_click()
-    view |> element("[data-testid='item-tagging-rate']") |> render_click()
+    view |> element("[data-testid='relevancy-toggle']") |> render_click()
+    view |> element("[data-testid='relevancy-rate']") |> render_click()
 
     assert has_element?(
              view,
-             "[data-testid='item-topic-body-#{topic.id}'] [data-testid='item-tagging-form']"
+             "[data-testid='relevancy-topic-body-#{topic.id}'] [data-testid='relevancy-form']"
            )
 
-    refute has_element?(view, "[data-testid='item-tagging-remove']")
-    view |> form("[data-testid='item-tagging-form']") |> render_submit()
+    refute has_element?(view, "[data-testid='relevancy-remove']")
+    view |> form("[data-testid='relevancy-form']") |> render_submit()
 
     assert {:ok, %{groups: [%{average_relevancy: 4.5}]}} = Tagging.Relevancy.list(item, scope)
   end
@@ -154,23 +154,23 @@ defmodule LexWeb.ItemsLiveTest do
     assert {:ok, _tagging} = Tagging.Relevancy.set(item, topic.id, 5, scope)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
-    refute has_element?(view, "[data-testid='item-taggings']")
+    refute has_element?(view, "[data-testid='relevancy-expanded']")
 
-    view |> element("[data-testid='item-taggings-toggle']") |> render_click()
-    assert has_element?(view, "[data-testid='item-taggings']")
-    refute has_element?(view, "[data-testid='item-tagging-remove']")
+    view |> element("[data-testid='relevancy-toggle']") |> render_click()
+    assert has_element?(view, "[data-testid='relevancy-expanded']")
+    refute has_element?(view, "[data-testid='relevancy-remove']")
 
-    view |> element("[data-testid='item-tagging-rate']") |> render_click()
+    view |> element("[data-testid='relevancy-rate']") |> render_click()
 
     assert has_element?(
              view,
-             "[data-testid='item-topic-body-#{topic.id}'] [data-testid='item-tagging-remove']"
+             "[data-testid='relevancy-topic-body-#{topic.id}'] [data-testid='relevancy-remove']"
            )
 
-    refute has_element?(view, "[data-testid='item-tagging-picker']")
+    refute has_element?(view, "[data-testid='relevancy-picker']")
 
-    view |> element("[data-testid='item-tagging-cancel']") |> render_click()
-    view |> element("[data-testid='item-tagging-add']") |> render_click()
-    assert has_element?(view, "[data-testid='item-tagging-picker']")
+    view |> element("[data-testid='relevancy-cancel']") |> render_click()
+    view |> element("[data-testid='relevancy-add']") |> render_click()
+    assert has_element?(view, "[data-testid='relevancy-picker']")
   end
 end
