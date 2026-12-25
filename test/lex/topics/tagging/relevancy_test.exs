@@ -135,6 +135,26 @@ defmodule Lex.Topics.Tagging.RelevancyTest do
     assert counts.() == {0, 0}
   end
 
+  test "a page counts once per topic even when members rate it separately" do
+    owner = create_scope()
+    member = join_space(owner)
+    page = create_target(:page, owner)
+    cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: owner)
+    hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: owner)
+
+    counts = fn ->
+      Map.new(Topic.list_for_graph!(member), &{&1.name, &1.tagged_page_count})
+    end
+
+    assert {:ok, first} = Tagging.Relevancy.set(page, cycling.id, 4, owner)
+    assert {:ok, second} = Tagging.Relevancy.set(page, cycling.id, 7, member)
+    assert counts.() == %{"Cycling" => 1, "Hiking" => 0}
+    assert {:ok, _} = Tagging.Relevancy.set(first, hiking.id, 4, owner)
+    assert counts.() == %{"Cycling" => 1, "Hiking" => 1}
+    assert {:ok, _} = Tagging.Relevancy.remove(page, second, member)
+    assert counts.() == %{"Cycling" => 0, "Hiking" => 1}
+  end
+
   defp create_target(:item, scope),
     do: Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
 

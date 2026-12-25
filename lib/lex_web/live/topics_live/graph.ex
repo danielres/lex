@@ -11,6 +11,8 @@ defmodule LexWeb.TopicsLive.Graph do
   alias Lex.Topics.Graph
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
+  alias Lex.Wiki
+  alias LexWeb.Components.IconFor
   alias LexWeb.Router.Path
 
   delegate(:attachment, This.Attachment)
@@ -58,7 +60,7 @@ defmodule LexWeb.TopicsLive.Graph do
 
   def handle_info(%{resource: resource, action: %{name: action}}, socket)
       when resource in [Graph, Topic] and action in [:create, :update, :rename, :destroy]
-      when resource == Items.Item and action == :destroy
+      when resource in [Items.Item, Wiki.Page] and action == :destroy
       when resource == Membership and action in [:accept, :disable] do
     {:noreply, reload_data(socket)}
   end
@@ -236,6 +238,7 @@ defmodule LexWeb.TopicsLive.Graph do
           <.stats
             :if={show_stats?}
             item_count={@node.topic.tagged_item_count}
+            page_count={@node.topic.tagged_page_count}
             member_count={@node.topic.tagged_member_count}
           />
         </.link>
@@ -314,6 +317,7 @@ defmodule LexWeb.TopicsLive.Graph do
   end
 
   attr :item_count, :integer, required: true
+  attr :page_count, :integer, required: true
   attr :member_count, :integer, required: true
 
   defp stats(assigns) do
@@ -331,29 +335,32 @@ defmodule LexWeb.TopicsLive.Graph do
       "[&_sup]:font-bold",
       "[&_.icon]:size-4",
       "[&_.icon]:transition",
-      "[&_.icon]:opacity-40",
-      "[&_.icon]:group-hover:opacity-60"
+      "[&_.icon]:opacity-50",
+      "[&_.icon]:group-hover:opacity-70"
     ]}>
-      <span>
-        <.icon name="hero-paper-clip-micro" />
-        <sup
-          data-testid="topic-items-count"
-          class={[
-            @item_count == 0 && "opacity-50"
-          ]}
-        >{@item_count}</sup>
-        <span class="sr-only">tagged items</span>
-      </span>
-      <span>
-        <.icon name="hero-user-mini" />
-        <sup
-          data-testid="topic-member-count"
-          class={[
-            @member_count == 0 && "opacity-50"
-          ]}
-        >{@member_count}</sup>
-        <span class="sr-only">tagged members</span>
-      </span>
+      <.stat target="wiki" count={@page_count} label="tagged pages" testid="topic-pages-count" />
+      <.stat
+        target="members"
+        count={@member_count}
+        label="tagged members"
+        testid="topic-member-count"
+      />
+      <.stat target="items" count={@item_count} label="tagged items" testid="topic-items-count" />
+    </span>
+    """
+  end
+
+  attr :target, :string, required: true
+  attr :count, :integer, required: true
+  attr :label, :string, required: true
+  attr :testid, :string, required: true
+
+  defp stat(assigns) do
+    ~H"""
+    <span>
+      <IconFor.render target={@target} />
+      <sup data-testid={@testid} class={@count == 0 && "opacity-50"}>{@count}</sup>
+      <span class="sr-only">{@label}</span>
     </span>
     """
   end
@@ -394,8 +401,9 @@ defmodule LexWeb.TopicsLive.Graph do
       Topic.subscribe(scope)
       Graph.subscribe(scope)
       Tagging.subscribe_topic_counts(scope)
-      # Deleting an item cascades to its taggings without individual notifications.
+      # Cascaded tagging deletions do not publish individual notifications.
       Items.subscribe(scope.space.id)
+      Wiki.subscribe(scope)
       Membership.subscribe_profiles(scope)
     end
 

@@ -126,6 +126,10 @@ defmodule Lex.Topics.Topic do
       filter expr(taggable_type == "item")
     end
 
+    has_many :page_taggings, Tagging do
+      filter expr(taggable_type == "page")
+    end
+
     has_many :member_taggings, Tagging do
       filter expr(taggable_type == "membership")
     end
@@ -133,6 +137,12 @@ defmodule Lex.Topics.Topic do
 
   aggregates do
     count :tagged_item_count, :item_taggings do
+      read_action :list
+      field :taggable_id
+      uniq? true
+    end
+
+    count :tagged_page_count, :page_taggings do
       read_action :list
       field :taggable_id
       uniq? true
@@ -147,7 +157,7 @@ defmodule Lex.Topics.Topic do
 
   def list_for_graph!(scope) do
     __MODULE__
-    |> Ash.Query.load([:tagged_item_count, :tagged_member_count])
+    |> Ash.Query.load([:tagged_item_count, :tagged_page_count, :tagged_member_count])
     |> Ash.read!(scope: scope)
   end
 
