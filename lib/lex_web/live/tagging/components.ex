@@ -10,7 +10,7 @@ defmodule LexWeb.Live.Tagging.Components do
 
   def cards(assigns) do
     ~H"""
-    <div id="taggings-list" class="space-y-2 relative" phx-hook="AutoAnimate">
+    <div id="taggings-list" class="space-y-1 relative" phx-hook="AutoAnimate">
       {render_slot(@inner_block)}
     </div>
     """
@@ -150,11 +150,14 @@ defmodule LexWeb.Live.Tagging.Components do
         style={"background-color: #{@dimension.color}; width: #{100/@dimension.max*@level}%"}
       />
       <div :if={@show_value?} class="tooltip-content">
-        <span class="font-bold">{@dimension.label}:</span> {@level}/{@dimension.max}
+        <span class="font-bold">{@dimension.label}:</span> {format_level(@level)}/{@dimension.max}
       </div>
     </div>
     """
   end
+
+  defp format_level(level) when level == trunc(level), do: trunc(level)
+  defp format_level(level), do: level
 
   attr(:dimension, :map, required: true)
   attr(:field, Phoenix.HTML.FormField, required: true)
@@ -193,8 +196,8 @@ defmodule LexWeb.Live.Tagging.Components do
       content_class="dropdown-end"
       id={@id}
     >
-      <div class="btn btn-sm btn-circle hover:btn-info">
-        <.icon name="hero-arrows-up-down-micro" />
+      <div class="btn btn-sm btn-ghost btn-circle hover:btn-info clickable">
+        <.icon name="hero-chevron-up-down-micro"  />
       </div>
 
       <:content>

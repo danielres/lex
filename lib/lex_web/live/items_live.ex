@@ -7,18 +7,24 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items
   alias Lex.Scope
+  alias Lex.Topics.Topic
+  alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:index, This.Index, events: false, info: false)
   delegate(:form, This.Form, info: false)
-  delegate(:taggings, This.Taggings, info: :all)
+  delegate(:relevancy, Relevancy, info: :all)
   delegate(:types, This.Types, events: false, info: false)
   delegate(:ui, UI)
 
   @impl true
   def mount(params, session, socket) do
-    if connected?(socket), do: Items.subscribe(socket.assigns.scope.space.id)
+    if connected?(socket) do
+      scope = socket.assigns.scope
+      Items.subscribe(scope.space.id)
+      Topic.subscribe(scope)
+    end
 
     {:ok, delegate_mount(socket, params, session)}
   end
@@ -54,7 +60,7 @@ defmodule LexWeb.ItemsLive do
 
       socket =
         socket
-        |> This.Taggings.collapse()
+        |> Relevancy.reset()
         |> assign(:mode, :edit_item)
         |> This.Form.open(type, item)
 
@@ -108,7 +114,7 @@ defmodule LexWeb.ItemsLive do
   defp reset(socket) do
     socket
     |> This.Form.reset()
-    |> This.Taggings.reset()
+    |> Relevancy.reset()
     |> assign(mode: :list, item: nil)
   end
 
@@ -131,7 +137,7 @@ defmodule LexWeb.ItemsLive do
   defp show_item(socket, item) do
     socket
     |> assign(item: item, mode: :view)
-    |> This.Taggings.open(item)
+    |> Relevancy.open(item)
   end
 
   def deleted(%{assigns: %{item: %{id: id}}} = socket, id),
@@ -197,18 +203,14 @@ defmodule LexWeb.ItemsLive do
             />
           </:title>
           <:actions>
-            <This.Taggings.button_toggle
-              :if={@mode == :view and (@taggings.can_rate? or @taggings.groups != [])}
-              class="ml-auto"
-              expanded?={@taggings.expanded?}
-            />
+            <Relevancy.button_toggle :if={@mode == :view} data={@relevancy} class="ml-auto" />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>
       </:page_head>
 
       <:page_extras :if={@mode == :view}>
-        <This.Taggings.render data={@taggings} scope={@scope} />
+        <Relevancy.render data={@relevancy} scope={@scope} />
       </:page_extras>
 
       <This.Index.render

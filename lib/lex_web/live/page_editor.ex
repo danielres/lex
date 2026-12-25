@@ -5,20 +5,9 @@ defmodule LexWeb.Live.PageEditor do
   alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
 
-  alias Ash.Notifier.Notification
-  alias Lex.Wiki.Page
-  alias Lex.Wiki.PageDocument
-  alias Lex.Wiki.PageRevision
-
   def transition(socket, next), do: This.Editing.transition(socket, next)
 
   def start_editing(socket, prepare_page), do: This.Editing.start_editing(socket, prepare_page)
-
-  def handle_notification(socket, notification) do
-    socket
-    |> PageRepository.refresh(notification)
-    |> refresh_page(notification)
-  end
 
   attr :active?, :boolean, required: true
   attr :saving?, :boolean, required: true
@@ -29,57 +18,6 @@ defmodule LexWeb.Live.PageEditor do
   def done_event(:editing), do: "editing:done"
   def done_event(:revisions), do: "revisions:done"
   def done_event(_live_action), do: "close_dialog"
-
-  def load_description(socket) do
-    %{scope: scope, host: host} = socket.assigns
-    {:ok, page} = scope |> Page.description(host)
-
-    socket
-    |> assign(:page, page)
-    |> refresh_content()
-  end
-
-  def refresh_content(socket) do
-    %{page: page, scope: scope} = socket.assigns
-
-    has_content? =
-      case page && PageDocument.get_content(scope, page, "main") do
-        {:ok, %{lexical_state: state}} when is_map(state) -> true
-        _ -> false
-      end
-
-    socket |> assign(:has_description?, has_content?)
-  end
-
-  defp refresh_page(
-         %{assigns: %{page: %Page{id: id}, revisions: revisions}} = socket,
-         %Notification{
-           resource: PageRevision,
-           action: %{name: :create},
-           data: %PageRevision{page_id: id}
-         }
-       ) do
-    message = socket.assigns[:page_saved_message] || "Saved"
-
-    socket
-    |> Revisions.reload(revisions.requested_number)
-    |> Toast.put_toast(:success, message, duration: 3000)
-  end
-
-  defp refresh_page(
-         %{assigns: %{page: %Page{id: id, topic_id: topic_id, membership_id: membership_id}}} =
-           socket,
-         %Notification{
-           resource: PageDocument,
-           action: %{name: :save},
-           data: %{page_id: id, document_key: "main"}
-         }
-       )
-       when not is_nil(topic_id) or not is_nil(membership_id) do
-    socket |> refresh_content()
-  end
-
-  defp refresh_page(socket, _notification), do: socket
 
   attr :can_edit?, :boolean, required: true
   attr :class, :string, default: nil

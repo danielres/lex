@@ -19,36 +19,27 @@ defmodule LexWeb.PageLive.Backlinks do
 
   def load_more(socket), do: socket
 
-  def handle_notification(
-        %{assigns: %{live_action: mode, page: %Page{}}} = socket,
-        notification
+  def handle_info(
+        %Notification{resource: PageLink, action: %{name: action}, data: %{target_page_id: id}},
+        %{assigns: %{page: %Page{id: id}}} = socket
       )
-      when mode in [:info, :rename] do
-    page_id = socket.assigns.page.id
-
-    case notification do
-      %Notification{
-        resource: PageLink,
-        action: %{name: action},
-        data: %{target_page_id: ^page_id}
-      }
-      when action in [:create, :destroy] ->
-        load(socket)
-
-      %Notification{resource: resource, action: %{name: action}}
-      when resource in [Page, Topic] and action in [:rename, :destroy] ->
-        load(socket)
-
-      %Notification{resource: Membership, action: %{name: action}}
-      when action in [:accept, :disable] ->
-        load(socket)
-
-      _notification ->
-        socket
-    end
+      when action in [:create, :destroy] do
+    {:noreply, refresh_if_open(socket)}
   end
 
-  def handle_notification(socket, _notification), do: socket
+  def handle_info(%Notification{resource: resource, action: %{name: action}}, socket)
+      when resource in [Page, Topic] and action in [:rename, :destroy]
+      when resource == Membership and action in [:accept, :disable] do
+    {:noreply, refresh_if_open(socket)}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp refresh_if_open(%{assigns: %{live_action: mode, page: %Page{}}} = socket)
+       when mode in [:info, :rename],
+       do: load(socket)
+
+  defp refresh_if_open(socket), do: socket
 
   defp fetch(%{assigns: %{page: %Page{}}} = socket, after_id) do
     scope = socket.assigns.scope

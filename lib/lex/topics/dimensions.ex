@@ -1,14 +1,15 @@
 defmodule Lex.Topics.Dimensions do
+  @relevancy %{
+    color: "oklch(65% 0.15 255)",
+    field: :relevancy,
+    key: "relevancy",
+    label: "Relevancy",
+    max: 10
+  }
+
   @definitions %{
-    "item" => %{
-      "relevancy" => %{
-        color: "var(--color-info)",
-        field: :relevancy,
-        key: "relevancy",
-        label: "Relevancy",
-        max: 10
-      }
-    },
+    "item" => %{"relevancy" => @relevancy},
+    "page" => %{"relevancy" => @relevancy},
     "membership" => %{
       "interest" => %{
         color: "oklch(63% 0.13 358)",
@@ -29,7 +30,7 @@ defmodule Lex.Topics.Dimensions do
     }
   }
 
-  def relevancy, do: get!("item", "relevancy")
+  def relevancy, do: @relevancy
 
   def all_for(taggable_type) do
     @definitions

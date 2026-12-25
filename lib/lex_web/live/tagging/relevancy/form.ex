@@ -1,10 +1,9 @@
-defmodule LexWeb.ItemsLive.Taggings.Form do
+defmodule LexWeb.Live.Tagging.Relevancy.Form do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
   alias LexWeb.Components.Combobox
-  alias LexWeb.ItemsLive, as: View
-  alias LexWeb.Live.Tagging.Components
+  alias LexWeb.Live.Tagging
 
   def build(fixed_topic_id \\ nil, tagging \\ nil) do
     relevancy = if tagging, do: tagging.dimensions["relevancy"], else: "1"
@@ -17,7 +16,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
     params = form.data.params
     selected = Enum.find(topics, &(&1.id == params["topic_id"]))
     topic_id = if selected, do: selected.id, else: ""
-    {options, suggested} = Components.combobox_options(topics)
+    {options, suggested} = Tagging.Components.combobox_options(topics)
 
     form
     |> Map.merge(%{topics: topics, options: options, suggested: suggested})
@@ -44,19 +43,19 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
     ~H"""
     <.form
       for={@form.data}
-      id="item-tagging-form"
-      data-testid="item-tagging-form"
+      id="relevancy-form"
+      data-testid="relevancy-form"
       class="space-y-2"
-      phx-change={View.Taggings.event("change")}
-      phx-submit={View.Taggings.event("save")}
+      phx-change={Tagging.Relevancy.event("change")}
+      phx-submit={Tagging.Relevancy.event("save")}
     >
       <div :if={@show_picker?} class="max-w-64">
         <Combobox.field
           display_value={@selected && @selected.name}
           empty_message="No matching topic"
           field={@form.data[:topic_id]}
-          id="item-tagging-topic"
-          testid="item-tagging-picker"
+          id="relevancy-topic"
+          testid="relevancy-picker"
           label="Select topic"
           options_json={@form.options}
           placeholder="Search topics"
@@ -71,7 +70,7 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
           @needs_topic? && "saturate-0 opacity-50"
         ]}
       >
-        <Components.rating_input
+        <Tagging.Components.rating_input
           dimension={Dimensions.relevancy()}
           field={@form.data[:relevancy]}
           minimum={1}
@@ -83,8 +82,8 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
           :if={@form.tagging}
           type="button"
           class="btn btn-sm btn-ghost hover:btn-error clickable"
-          phx-click={View.Taggings.event("remove")}
-          data-testid="item-tagging-remove"
+          phx-click={Tagging.Relevancy.event("remove")}
+          data-testid="relevancy-remove"
           data-confirm="Remove your rating?"
         >
           Remove
@@ -93,8 +92,8 @@ defmodule LexWeb.ItemsLive.Taggings.Form do
         <button
           type="button"
           class="btn btn-sm btn-ghost clickable ml-auto"
-          data-testid="item-tagging-cancel"
-          phx-click={View.Taggings.event("cancel")}
+          data-testid="relevancy-cancel"
+          phx-click={Tagging.Relevancy.event("cancel")}
         >
           Cancel
         </button>

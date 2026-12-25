@@ -218,23 +218,98 @@ defmodule LexWeb.PageLiveTest do
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
   end
 
-  test "the topic overview shows live item counts", %{conn: conn, scope: scope} do
+  test "topic tabs keep the selection until the selected list becomes empty", %{
+    conn: conn,
+    scope: scope
+  } do
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    page = Page.ensure!(scope, "Plans")
+    item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    pages = "[data-testid='topic-pages']"
+    items = "[data-testid='topic-items']"
+    item_tab = "[data-testid='topic-tab-items']"
+
+    refute has_element?(view, item_tab)
+    assert {:ok, _} = Tagging.Relevancy.set(page, topic.id, 5, scope)
+    assert has_element?(view, pages, "Plans")
+    assert {:ok, rating} = Tagging.Relevancy.set(item, topic.id, 7, scope)
+    view |> element(item_tab) |> render_click()
+    refute has_element?(view, pages)
+    assert has_element?(view, items, "Alice")
+
+    Page.rename!(page, "Routes", scope: scope)
+    assert has_element?(view, items, "Alice")
+    assert {:ok, _} = Tagging.Relevancy.remove(item, rating, scope)
+    refute has_element?(view, item_tab)
+    assert has_element?(view, pages, "Routes")
+  end
+
+  test "topic pages follow ratings, renames and deletions", %{conn: conn, scope: scope} do
+    cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
+    page = Page.ensure!(scope, "Plans")
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    pages = "[data-testid='topic-pages']"
+
+    assert {:ok, rating} = Tagging.Relevancy.set(page, cycling.id, 5, scope)
+    assert has_element?(view, pages, "Plans")
+    assert {:ok, _} = Tagging.Relevancy.set(rating, hiking.id, 7, scope)
+    refute has_element?(view, pages, "Plans")
+
+    render_patch(view, ~p"/test-space/topics/hiking")
+    assert has_element?(view, pages, "Plans")
+    page = Page.rename!(page, "Routes", scope: scope)
+    assert has_element?(view, pages, "Routes")
+    assert :ok = Ash.destroy(page, scope: scope)
+    refute has_element?(view, pages, "Routes")
+  end
+
+  test "tagged items follow topic changes, title edits and deletions", %{conn: conn, scope: scope} do
+    cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
+    item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    items = "[data-testid='topic-items']"
+
+    assert {:ok, rating} = Tagging.Relevancy.set(item, cycling.id, 5, scope)
+    assert has_element?(view, items, "Alice")
+    assert {:ok, _} = Tagging.Relevancy.set(rating, hiking.id, 7, scope)
+    refute has_element?(view, items, "Alice")
+
+    render_patch(view, ~p"/test-space/topics/hiking")
+    assert has_element?(view, items, "Alice")
+    item = Ash.update!(item, %{title: "Alicia"}, scope: scope)
+    assert has_element?(view, items, "Alicia")
+    assert :ok = Ash.destroy(item, scope: scope)
+    refute has_element?(view, items, "Alicia")
+  end
+
+  test "the topic overview shows live item and page counts", %{conn: conn, scope: scope} do
     topic = Ash.create!(Topic, %{name: "Hobbies"}, scope: scope)
+    page = Page.ensure!(scope, "Plans")
     item = Ash.create!(Lex.Items.Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
     {:ok, overview, _html} = live(conn, ~p"/test-space/topics")
     {:ok, detail, _html} = live(conn, ~p"/test-space/topics/hobbies")
     counter = "[data-testid='topic-items-count']"
+    pages = "[data-testid='topic-pages-count']"
 
+    refute has_element?(detail, pages)
+    assert {:ok, _} = Tagging.Relevancy.set(page, topic.id, 5, scope)
+    assert has_element?(overview, pages, "1")
     assert has_element?(overview, counter, "0")
     refute has_element?(detail, counter)
-    assert {:ok, rating} = Tagging.Item.set(item, topic.id, 5, scope)
+    assert {:ok, rating} = Tagging.Relevancy.set(item, topic.id, 5, scope)
     assert has_element?(overview, counter, "1")
-    assert {:ok, _} = Tagging.Item.remove(item, rating, scope)
+    assert {:ok, _} = Tagging.Relevancy.remove(item, rating, scope)
     assert has_element?(overview, counter, "0")
-    assert {:ok, _} = Tagging.Item.set(item, topic.id, 5, scope)
+    assert {:ok, _} = Tagging.Relevancy.set(item, topic.id, 5, scope)
     assert has_element?(overview, counter, "1")
     assert :ok = Ash.destroy(item, scope: scope)
     assert has_element?(overview, counter, "0")
+    assert has_element?(overview, pages, "1")
+    assert :ok = Ash.destroy(page, scope: scope)
+    assert has_element?(overview, pages, "0")
   end
 
   test "only the topic overview graph shows the live tagged member count", %{
@@ -344,11 +419,27 @@ defmodule LexWeb.PageLiveTest do
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
 
     assert has_element?(view, "[data-testid='missing-page']")
+    refute has_element?(view, "[data-testid='relevancy-toggle']")
 
     page = scope |> Page.ensure!("New Page")
 
     assert has_element?(view, "[data-testid='page-editor'][data-document-id='#{page.id}']")
     refute has_element?(view, "[data-testid='missing-page']")
+    assert has_element?(view, "[data-testid='relevancy-toggle']")
+  end
+
+  test "topic ratings follow the current wiki page", %{conn: conn, scope: scope} do
+    page = Page.ensure!(scope, "Plans")
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/plans")
+
+    assert {:ok, _} = Tagging.Relevancy.set(page, topic.id, 8, scope)
+    view |> element("[data-testid='relevancy-toggle']") |> render_click()
+    assert has_element?(view, "[data-testid='relevancy-rate']", topic.name)
+
+    render_patch(view, ~p"/test-space/topics/cycling")
+    refute has_element?(view, "[data-testid='relevancy-toggle']")
+    refute has_element?(view, "[data-testid='relevancy-rate']")
   end
 
   test "revisiting a slug reuses its page id", %{conn: conn, scope: scope} do
@@ -618,6 +709,17 @@ defmodule LexWeb.PageLiveTest do
 
     refute has_element?(view, "[data-testid='rename-form']")
     assert has_element?(view, "h2", "Winter Activities")
+  end
+
+  test "returns viewers to the wiki index when the open page is deleted", %{
+    conn: conn,
+    scope: scope
+  } do
+    page = Page.ensure!(scope, "Summer Activities")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+
+    assert :ok = Ash.destroy(page, scope: scope)
+    assert_redirect(view, ~p"/test-space/wiki")
   end
 
   test "propagates a rename to other viewers of the same page", %{conn: conn, scope: scope} do

@@ -1,9 +1,8 @@
-defmodule LexWeb.ItemsLive.Taggings.Expanded do
+defmodule LexWeb.Live.Tagging.Relevancy.Expanded do
   use LexWeb, :html
 
   alias Lex.Topics.Dimensions
-  alias LexWeb.ItemsLive, as: View
-  alias LexWeb.Live.Tagging.Components
+  alias LexWeb.Live.Tagging
 
   attr :groups, :list, required: true
   attr :form, :map, required: true
@@ -13,9 +12,9 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
 
   def render(assigns) do
     ~H"""
-    <section id="item-taggings-expanded" data-testid="item-taggings">
-      <Components.cards>
-        <Components.card :for={group <- @groups} id={"item-topic-#{group.topic.id}"}>
+    <section id="relevancy-expanded" data-testid="relevancy-expanded">
+      <Tagging.Components.cards>
+        <Tagging.Components.card :for={group <- @groups} id={"relevancy-topic-#{group.topic.id}"}>
           <:title>
             <%= if @can_rate? do %>
               <button
@@ -25,9 +24,9 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
                   "w-full",
                   "flex gap-2 items-center justify-between"
                 ]}
-                phx-click={View.Taggings.event("rate")}
+                phx-click={Tagging.Relevancy.event("rate")}
                 phx-value-topic_id={group.topic.id}
-                data-testid="item-tagging-rate"
+                data-testid="relevancy-rate"
               >
                 <span>{group.topic.name}</span>
                 <.icon name="hero-pencil-micro" />
@@ -38,32 +37,32 @@ defmodule LexWeb.ItemsLive.Taggings.Expanded do
           </:title>
 
           <div
-            id={"item-topic-body-#{group.topic.id}"}
+            id={"relevancy-topic-body-#{group.topic.id}"}
             class="relative"
             phx-hook="AutoAnimate"
-            data-testid={"item-topic-body-#{group.topic.id}"}
+            data-testid={"relevancy-topic-body-#{group.topic.id}"}
           >
             <%= if @form && @form.fixed_topic_id == group.topic.id do %>
-              <View.Taggings.Form.render form={@form} show_picker?={false} />
+              <Tagging.Relevancy.Form.render form={@form} show_picker?={false} />
             <% else %>
-              <Components.member_rows>
-                <Components.member_row
+              <Tagging.Components.member_rows>
+                <Tagging.Components.member_row
                   :for={tagging <- group.taggings}
                   scope={@scope}
                   author={@authors[tagging.tagged_by_membership_id]}
                 >
-                  <Components.dimension
+                  <Tagging.Components.dimension
                     class="w-24 h-2 mt-1"
                     dimension={Dimensions.relevancy()}
                     level={tagging.dimensions["relevancy"]}
                     show_value?={false}
                   />
-                </Components.member_row>
-              </Components.member_rows>
+                </Tagging.Components.member_row>
+              </Tagging.Components.member_rows>
             <% end %>
           </div>
-        </Components.card>
-      </Components.cards>
+        </Tagging.Components.card>
+      </Tagging.Components.cards>
     </section>
     """
   end
