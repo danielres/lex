@@ -5,6 +5,26 @@ defmodule Lex.Topics.Tagging.Relevancy do
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
 
+  require Ash.Query
+
+  def pages_for_topic(topic, scope) do
+    query =
+      Tagging
+      |> Ash.Query.for_read(:list, %{}, scope: scope)
+      |> Ash.Query.filter(topic_id == ^topic.id and taggable_type == "page")
+      |> Ash.Query.load(:tagged_page)
+
+    with {:ok, taggings} <- Ash.read(query, scope: scope) do
+      pages =
+        for {%Page{topic_id: nil, membership_id: nil} = page, ratings} <-
+              Enum.group_by(taggings, & &1.tagged_page) do
+          %{page: page, average_relevancy: average_relevancy(ratings)}
+        end
+
+      {:ok, Enum.sort_by(pages, &relevancy_order(&1.average_relevancy, &1.page))}
+    end
+  end
+
   def list(%type{} = target, scope) when type in [Item, Page] do
     with {:ok, taggings} <- Tagging.for_target(target, scope: scope) do
       author_ids = taggings |> Enum.map(& &1.tagged_by_membership_id) |> Enum.uniq()
@@ -19,11 +39,16 @@ defmodule Lex.Topics.Tagging.Relevancy do
     |> Enum.group_by(& &1.topic)
     |> Enum.map(fn {topic, ratings} ->
       ratings = Enum.sort_by(ratings, &{-&1.dimensions["relevancy"], &1.id})
-      average = Enum.sum_by(ratings, & &1.dimensions["relevancy"]) / length(ratings)
-
-      %{topic: topic, taggings: ratings, average_relevancy: average}
+      %{topic: topic, taggings: ratings, average_relevancy: average_relevancy(ratings)}
     end)
-    |> Enum.sort_by(&{-&1.average_relevancy, String.downcase(&1.topic.name), &1.topic.id})
+    |> Enum.sort_by(&relevancy_order(&1.average_relevancy, &1.topic))
+  end
+
+  defp relevancy_order(average, resource),
+    do: {-average, String.downcase(resource.name), resource.id}
+
+  defp average_relevancy(ratings) do
+    Enum.sum_by(ratings, & &1.dimensions["relevancy"]) / length(ratings)
   end
 
   def available_topics(groups, scope) do

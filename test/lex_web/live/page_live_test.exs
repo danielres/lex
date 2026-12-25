@@ -218,6 +218,26 @@ defmodule LexWeb.PageLiveTest do
     assert Page.list!(scope: scope) |> Enum.any?(&(&1.name == "Winter Plans"))
   end
 
+  test "topic pages follow ratings, renames and deletions", %{conn: conn, scope: scope} do
+    cycling = Ash.create!(Topic, %{name: "Cycling"}, scope: scope)
+    hiking = Ash.create!(Topic, %{name: "Hiking"}, scope: scope)
+    page = Page.ensure!(scope, "Plans")
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/cycling")
+    pages = "[data-testid='topic-pages']"
+
+    assert {:ok, rating} = Tagging.Relevancy.set(page, cycling.id, 5, scope)
+    assert has_element?(view, pages, "Plans")
+    assert {:ok, _} = Tagging.Relevancy.set(rating, hiking.id, 7, scope)
+    refute has_element?(view, pages, "Plans")
+
+    render_patch(view, ~p"/test-space/topics/hiking")
+    assert has_element?(view, pages, "Plans")
+    page = Page.rename!(page, "Routes", scope: scope)
+    assert has_element?(view, pages, "Routes")
+    assert :ok = Ash.destroy(page, scope: scope)
+    refute has_element?(view, pages, "Routes")
+  end
+
   test "the topic overview shows live item and page counts", %{conn: conn, scope: scope} do
     topic = Ash.create!(Topic, %{name: "Hobbies"}, scope: scope)
     page = Page.ensure!(scope, "Plans")

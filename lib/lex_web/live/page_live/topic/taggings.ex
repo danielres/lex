@@ -4,18 +4,19 @@ defmodule LexWeb.PageLive.Topic.Taggings do
 
   alias Ash.Notifier.Notification
   alias Lex.Topics.Tagging
-  alias Lex.Topics.Topic
-  alias LexWeb.Live.Tagging.Components
+  alias Lex.Wiki.Page
   alias LexWeb.Live.Tagging.Sorting
   alias LexWeb.Live.Tagging.TopicTaggings
 
   def after_load(socket) do
     scope = socket.assigns.scope
     sorting = Sorting.load(scope, socket.assigns.local_settings, :topic_taggings)
-    socket = subscribe_to_taggings(socket)
+    socket = socket |> subscribe_to_taggings() |> delegate_assign(%{})
 
-    case reload(socket, sorting) do
-      {:ok, socket} -> socket
+    with {:ok, socket} <- reload_members(socket, sorting),
+         {:ok, socket} <- reload_pages(socket) do
+      socket
+    else
       {:error, error} -> raise error
     end
   end
@@ -25,7 +26,7 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     current_sorting = socket.assigns.variant_data.taggings.sorting
 
     with {:ok, sorting} <- Sorting.change(current_sorting, by),
-         {:ok, updated} <- reload(socket, sorting) do
+         {:ok, updated} <- reload_members(socket, sorting) do
       {:noreply, Sorting.persist(updated, :topic_taggings, sorting)}
     else
       _error -> {:noreply, socket}
@@ -36,13 +37,27 @@ defmodule LexWeb.PageLive.Topic.Taggings do
 
   @impl true
   def handle_info(
-        %Notification{resource: Tagging, data: %{topic_id: id}},
-        %{assigns: %{variant_data: %{resource: %Topic{id: id}, taggings: %{sorting: sorting}}}} =
-          socket
+        %Notification{resource: Tagging, data: %{taggable_type: "membership", topic_id: id}},
+        %{assigns: %{variant_data: %{resource: %{id: id}}}} = socket
       ) do
-    case reload(socket, sorting) do
-      {:ok, updated} -> {:noreply, updated}
-      {:error, _error} -> {:noreply, socket}
+    sorting = socket.assigns.variant_data.taggings.sorting
+    refresh(socket, reload_members(socket, sorting))
+  end
+
+  # A moved rating reaches both topics with the new topic_id.
+  def handle_info(%Notification{resource: Tagging, data: %{taggable_type: "page"}}, socket) do
+    refresh(socket, reload_pages(socket))
+  end
+
+  def handle_info(%Notification{resource: Page, action: %{name: action}} = notification, socket)
+      when action in [:rename, :destroy] do
+    pages = socket.assigns.variant_data.taggings.pages
+    page_id = notification.data.id
+
+    if Enum.any?(pages, &(&1.page.id == page_id)) do
+      refresh(socket, reload_pages(socket))
+    else
+      {:noreply, socket}
     end
   end
 
@@ -54,20 +69,14 @@ defmodule LexWeb.PageLive.Topic.Taggings do
   @impl true
   def render(assigns) do
     ~H"""
-    <section class="space-y-2">
-      <div
-        :if={@taggings.list |> length() > 2}
-        class="flex justify-end gap-1"
-      >
-        <Components.sort_controls_dropdown
-          alpha_label="Name"
-          sorting={@taggings.sorting}
-          taggings={@taggings.list}
-        />
-      </div>
+    <TopicTaggings.pages :if={@taggings.pages != []} pages={@taggings.pages} scope={@scope} />
 
-      <TopicTaggings.render member_taggings={@taggings.list} scope={@scope} />
-    </section>
+    <TopicTaggings.members
+      :if={@taggings.members != []}
+      members={@taggings.members}
+      sorting={@taggings.sorting}
+      scope={@scope}
+    />
     """
   end
 
@@ -84,12 +93,25 @@ defmodule LexWeb.PageLive.Topic.Taggings do
     end
   end
 
-  defp reload(socket, sorting) do
+  defp reload_members(socket, sorting) do
     scope = socket.assigns.scope
     data = socket.assigns.variant_data
 
     with {:ok, member_taggings} <- Tagging.present_for_topic(data.resource, sorting, scope: scope) do
-      {:ok, delegate_assign(socket, %{list: member_taggings, sorting: sorting})}
+      {:ok,
+       socket |> delegate_assign(:members, member_taggings) |> delegate_assign(:sorting, sorting)}
     end
   end
+
+  defp reload_pages(socket) do
+    topic = socket.assigns.variant_data.resource
+    scope = socket.assigns.scope
+
+    with {:ok, pages} <- Tagging.Relevancy.pages_for_topic(topic, scope) do
+      {:ok, delegate_assign(socket, :pages, pages)}
+    end
+  end
+
+  defp refresh(_socket, {:ok, updated}), do: {:noreply, updated}
+  defp refresh(socket, {:error, _error}), do: {:noreply, socket}
 end

@@ -91,7 +91,7 @@ defmodule LexWeb.PageLive.Topic do
         "grid-cols-[1fr_auto]"
       ]}
     >
-      <div class="space-y-4">
+      <div class="min-w-0 space-y-4">
         <div class="description-editor">
           {render_slot(@editor)}
         </div>

@@ -135,6 +135,26 @@ defmodule Lex.Topics.Tagging.RelevancyTest do
     assert counts.() == {0, 0}
   end
 
+  test "topic pages are ranked by average relevancy with ties ordered by name" do
+    owner = create_scope()
+    member = join_space(owner)
+    topic = Ash.create!(Topic, %{name: "Cycling"}, scope: owner)
+    routes = Page.ensure!(owner, "Routes")
+    bikes = Page.ensure!(owner, "Bikes")
+    races = Page.ensure!(owner, "Races")
+
+    assert {:ok, _} = Tagging.Relevancy.set(routes, topic.id, 10, owner)
+    assert {:ok, _} = Tagging.Relevancy.set(routes, topic.id, 3, member)
+    assert {:ok, _} = Tagging.Relevancy.set(bikes, topic.id, 7, owner)
+    assert {:ok, _} = Tagging.Relevancy.set(races, topic.id, 7, owner)
+    assert {:ok, _} = Tagging.Relevancy.set(create_target(:item, owner), topic.id, 9, owner)
+
+    assert {:ok, pages} = Tagging.Relevancy.pages_for_topic(topic, member)
+
+    assert Enum.map(pages, &{&1.page.name, &1.average_relevancy}) ==
+             [{"Bikes", 7.0}, {"Races", 7.0}, {"Routes", 6.5}]
+  end
+
   test "a page counts once per topic even when members rate it separately" do
     owner = create_scope()
     member = join_space(owner)
