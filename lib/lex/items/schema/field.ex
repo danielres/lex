@@ -7,6 +7,7 @@ defmodule Lex.Items.Schema.Field do
     :label,
     :type,
     :placeholder,
+    suggestions: [],
     required?: false,
     readonly?: false,
     label_hidden?: false
@@ -20,6 +21,7 @@ defmodule Lex.Items.Schema.Field do
       label: label || field["label"],
       type: field["type"],
       placeholder: field["placeholder"],
+      suggestions: Map.get(field, "suggestions", []),
       required?: field["required"] == true,
       readonly?: field["readonly"] == true or entry["readonly"] == true,
       label_hidden?: label == false

@@ -63,6 +63,12 @@ const liveSocket = new LiveSocket("/live", Socket, {
   },
 })
 
+window.addEventListener("fill-input", event => {
+  const input = event.target
+  input.value = event.detail.value
+  input.dispatchEvent(new Event("input", { bubbles: true }))
+})
+
 window.addEventListener("focus-at-end", event => {
   const input = event.target
   const end = input.value.length

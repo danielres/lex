@@ -3,6 +3,42 @@ defmodule Lex.Items.SchemaTest do
 
   alias Lex.Items.Schema
 
+  test "listing suggestions allow custom terms and an optional price" do
+    type = Schema.Presets.fetch("listing")
+    [fields] = Schema.form_steps(type, "create")
+    listing_type = Enum.find(fields, &(&1.key == "listing_type"))
+    assert "Sale" in listing_type.suggestions
+
+    assert Enum.map(Schema.presentation_fields(type, "preview"), & &1.key) ==
+             ~w(title listing_type price)
+
+    params = %{"title" => "Tent", "fields" => %{"listing_type" => "Available to borrow"}}
+    {values, errors} = Schema.validate_item(type, params)
+    assert errors == %{}
+    assert values["fields"]["listing_type"] == "Available to borrow"
+  end
+
+  test "suggestions are distinct, nonblank strings on text fields only" do
+    schema = Schema.payload(Schema.Presets.fetch("contact"))
+
+    for {type, suggestions} <- [
+          {"url", ["Sale"]},
+          {"text", [" "]},
+          {"text", ["Sale", "Sale"]},
+          {"text", [1]}
+        ] do
+      field = %{
+        "key" => "extra",
+        "type" => type,
+        "label" => "Extra",
+        "suggestions" => suggestions
+      }
+
+      assert {:error, _} =
+               Schema.validate(%{schema | "fields" => schema["fields"] ++ [field]}, nil)
+    end
+  end
+
   test "other fields exclude declared keys even when omitted from the view" do
     type = Schema.Presets.fetch("place")
     fields = %{"resolved_url" => "https://example.org", "notes" => "ok", "phone" => "123"}
