@@ -18,7 +18,7 @@ defmodule LexWeb.PageLive.Delete do
 
     case Ash.destroy(resource, action: :destroy, scope: scope) do
       :ok ->
-        {:noreply, deleted(socket, resource)}
+        {:noreply, after_delete(socket, resource)}
 
       {:error, _error} ->
         {:noreply, Toast.put_toast(socket, :error, ~s(Could not delete "#{resource.name}"))}
@@ -27,7 +27,7 @@ defmodule LexWeb.PageLive.Delete do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  def deleted(socket, resource) do
+  def after_delete(socket, resource) do
     path = Path.index(socket.assigns.scope, resource)
 
     socket
@@ -38,7 +38,6 @@ defmodule LexWeb.PageLive.Delete do
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true
 
-  @impl true
   def render_button(assigns) do
     ~H"""
     <button

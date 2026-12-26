@@ -8,7 +8,6 @@ defmodule LexWeb.PageLive.Topic do
   alias Lex.Topics
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
-  alias LexWeb.Components.ResourceInfo
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive
 
@@ -49,22 +48,6 @@ defmodule LexWeb.PageLive.Topic do
   def crumbs(assigns) do
     ~H"""
     <.link navigate={Path.topics(@scope)} class="clickable">Topics</.link>
-    """
-  end
-
-  attr :author, :map, default: nil
-  attr :resource, Topic, required: true
-  attr :scope, Lex.Scope, required: true
-
-  def info(assigns) do
-    ~H"""
-    <ResourceInfo.path_preview path={Path.to(@scope, @resource)} />
-    <ResourceInfo.created_by
-      author={@author}
-      data-testid="topic-author"
-      inserted_at={@resource.inserted_at}
-      scope={@scope}
-    />
     """
   end
 

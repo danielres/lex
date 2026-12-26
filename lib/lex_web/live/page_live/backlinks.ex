@@ -1,5 +1,8 @@
 defmodule LexWeb.PageLive.Backlinks do
   use LexWeb, :html
+  use LiveDelegate, path: [:backlinks]
+
+  require Logger
 
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
@@ -9,7 +12,7 @@ defmodule LexWeb.PageLive.Backlinks do
   alias LexWeb.Layouts
   alias LexWeb.PageReference
 
-  def reset(socket) do
+  def load(socket) do
     page = socket.assigns.page
     available? = not is_nil(page) and Page.has_backlinks?(socket.assigns.scope, page.id)
     assign(socket, :backlinks, %{available?: available?, pages: [], more?: false})
@@ -56,7 +59,7 @@ defmodule LexWeb.PageLive.Backlinks do
   def handle_info(_message, socket), do: {:noreply, socket}
 
   defp refresh(socket) do
-    if open?(socket.assigns.backlinks), do: fetch(socket, nil), else: reset(socket)
+    if open?(socket.assigns.backlinks), do: fetch(socket, nil), else: load(socket)
   end
 
   defp fetch(%{assigns: %{page: %Page{}}} = socket, after_id) do
@@ -68,7 +71,11 @@ defmodule LexWeb.PageLive.Backlinks do
         pages = if after_id, do: socket.assigns.backlinks.pages ++ pages, else: pages
         assign(socket, :backlinks, %{available?: pages != [], pages: pages, more?: more?})
 
-      {:error, _error} ->
+      {:error, error} ->
+        Logger.error(
+          "Failed to load backlinks for page #{page_id}: #{Exception.format(:error, error)}"
+        )
+
         socket
     end
   end
@@ -85,13 +92,14 @@ defmodule LexWeb.PageLive.Backlinks do
       data-testid="backlinks-toggle"
       disabled={!@backlinks.available?}
       icon="hero-link-mini"
-      phx-click="backlinks:toggle"
+      phx-click={delegate_event("toggle")}
       title="Backlinks"
     />
     """
   end
 
   attr :backlinks, :map, required: true
+  attr :class, :string, default: ""
   attr :scope, Lex.Scope, required: true
 
   def render(assigns) do
@@ -114,7 +122,7 @@ defmodule LexWeb.PageLive.Backlinks do
     <section
       :if={@groups != []}
       id="page-backlinks"
-      class="container space-y-1 py-3 border-b border-base-content/10"
+      class={["space-y-1", @class]}
       data-testid="page-backlinks"
     >
       <h3 class="small-caps">Backlinks</h3>
@@ -136,7 +144,7 @@ defmodule LexWeb.PageLive.Backlinks do
       <button
         :if={@backlinks.more?}
         class="btn btn-ghost btn-sm"
-        phx-click="backlinks:more"
+        phx-click={delegate_event("more")}
         type="button"
       >
         Load more

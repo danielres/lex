@@ -9,16 +9,15 @@ defmodule LexWeb.PageLive.Rename do
   alias Ash.Notifier.Notification
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
-  alias LexWeb.Components.ResourceRename
+  alias LexWeb.Live.Components
   alias LexWeb.Router.Path
 
   def reset(socket), do: socket |> assign(:rename_form, nil)
 
-  def can_rename?(nil, _scope), do: false
+  def can_rename?(%type{} = resource, scope) when type in [Page, Topic],
+    do: Ash.can?({resource, :rename}, scope)
 
-  def can_rename?(resource, scope) do
-    rename_action?(resource) && Ash.can?({resource, :rename}, scope)
-  end
+  def can_rename?(_resource, _scope), do: false
 
   def start(socket) do
     scope = socket.assigns.scope
@@ -56,9 +55,7 @@ defmodule LexWeb.PageLive.Rename do
     socket =
       case AshPhoenix.Form.submit(form, params: params) do
         {:ok, updated} ->
-          socket
-          |> close_form()
-          |> apply_rename(updated)
+          apply_rename(socket, updated, :submit)
 
         {:error, form} ->
           assign(socket, :rename_form, form)
@@ -71,59 +68,103 @@ defmodule LexWeb.PageLive.Rename do
 
   @impl true
   def handle_info(
-        %Notification{resource: type, action: %{name: :rename}, data: %{id: id} = resource},
+        %Notification{resource: type, action: %{name: :rename}, data: %{id: id}},
         %{assigns: %{variant_data: %{resource: %{__struct__: type, id: id}}}} = socket
-      ) do
-    socket = if rename_action?(resource), do: refresh(socket, type, id), else: socket
-    {:noreply, socket}
+      )
+      when type in [Page, Topic] do
+    {:noreply, refresh(socket, type, id)}
   end
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  attr :form, Phoenix.HTML.Form, required: true
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true
+  attr :rest, :global, include: ~w(popovertarget popovertargetaction)
+
+  def render_button(assigns) do
+    ~H"""
+    <button
+      :if={can_rename?(@resource, @scope)}
+      type="button"
+      class="clickable flex gap-3 items-center"
+      data-testid="rename-start"
+      phx-click={delegate_event("start")}
+      {@rest}
+    >
+      <.icon name="hero-pencil-square-mini" /> Rename
+    </button>
+    """
+  end
+
+  attr :form, Phoenix.HTML.Form, required: true
+  attr :resource, :map, required: true
 
   @impl true
   def render(assigns) do
-    resource = assigns.resource
-    scope = assigns.scope
-    path = Path.to(scope, resource)
-    [_, _space, relative_path] = String.split(path, "/", parts: 3)
-    path_prefix = "/" <> Elixir.Path.dirname(relative_path) <> "/"
-    assigns = assign(assigns, :path_prefix, path_prefix)
+    assigns = assign(assigns, :field, assigns.form[:name])
 
     ~H"""
-    <ResourceRename.render_form
-      cancel_event={delegate_event("cancel")}
-      cancel_testid="rename-cancel"
-      change_event={delegate_event("change")}
-      data-testid="rename-form"
-      field={@form[:name]}
-      form={@form}
+    <.form
+      for={@form}
       id="rename-form"
-      label={label(@resource)}
-      path_prefix={@path_prefix}
-      save_event={delegate_event("save")}
-    />
+      data-testid="rename-form"
+      phx-change={delegate_event("change")}
+      phx-key="Escape"
+      phx-submit={delegate_event("save")}
+      phx-window-keydown={delegate_event("cancel")}
+      tabindex="-1"
+      class="space-y-2"
+    >
+      <input
+        aria-label={label(@resource)}
+        autocomplete="off"
+        class={["input w-full", @field.errors != [] && "input-error"]}
+        id={@field.id}
+        name={@field.name}
+        phx-hook="CapitalizeFirstLetter"
+        value={@field.value}
+        phx-mounted={JS.focus() |> JS.dispatch("focus-at-end")}
+      />
+
+      <Components.slug_preview form={@form} prefix={Path.slug_prefix(@resource)} />
+
+      <p
+        :for={{message, _options} <- @field.errors}
+        class="mt-1.5 flex items-center gap-2 text-sm text-error"
+      >
+        <.icon name="hero-exclamation-circle" class="size-5" />
+        {message}
+      </p>
+
+      <div class="flex gap-2">
+        <button
+          class="btn btn-ghost ml-auto"
+          data-testid="rename-cancel"
+          phx-click={delegate_event("cancel")}
+          type="button"
+        >
+          Cancel
+        </button>
+
+        <button type="submit" phx-disable-with="Saving..." class="btn btn-info">
+          Rename
+        </button>
+      </div>
+    </.form>
     """
   end
 
   defp label(%Page{}), do: "Page name"
   defp label(%Topic{}), do: "Topic name"
 
-  defp rename_action?(%{__struct__: type}) do
-    Ash.Resource.Info.action(type, :rename, :update) != nil
-  end
-
   defp refresh(socket, type, id) do
     case Ash.get(type, id, scope: socket.assigns.scope) do
-      {:ok, updated} -> apply_rename(socket, updated)
+      {:ok, updated} -> apply_rename(socket, updated, :notification)
       {:error, _error} -> socket
     end
   end
 
-  defp apply_rename(socket, updated) do
+  defp apply_rename(socket, updated, source) do
     data = socket.assigns.variant_data
     previous = data.resource
     changed? = updated.name != previous.name or updated.slug != previous.slug
@@ -137,7 +178,7 @@ defmodule LexWeb.PageLive.Rename do
       |> Toast.put_toast(:success, "Renamed")
       |> sync_path(updated)
     else
-      socket
+      if source == :submit, do: close_form(socket), else: socket
     end
   end
 

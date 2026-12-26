@@ -80,11 +80,14 @@ defmodule LexWeb.Live.Tagging.Relevancy do
 
   defp hide_controls(socket), do: delegate_assign(socket, :form, nil)
 
-  @impl true
-  def handle_event("toggle", _params, %{assigns: %{relevancy: %{target: %{}}}} = socket) do
-    socket = if socket.assigns.relevancy.expanded?, do: collapse(socket), else: expand(socket)
-    {:noreply, socket}
+  def toggle(%{assigns: %{relevancy: %{target: nil}}} = socket), do: socket
+
+  def toggle(socket) do
+    if socket.assigns.relevancy.expanded?, do: collapse(socket), else: expand(socket)
   end
+
+  @impl true
+  def handle_event("toggle", _params, socket), do: {:noreply, toggle(socket)}
 
   def handle_event(
         event,

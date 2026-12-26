@@ -203,7 +203,7 @@ defmodule LexWeb.ItemsLive do
             />
           </:title>
           <:actions>
-            <Relevancy.button_toggle :if={@mode == :view} data={@relevancy} class="ml-auto" />
+            <Relevancy.render_button :if={@mode == :view} data={@relevancy} class="ml-auto" />
             <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
           </:actions>
         </Layouts.page_head>

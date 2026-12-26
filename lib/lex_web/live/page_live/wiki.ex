@@ -6,7 +6,6 @@ defmodule LexWeb.PageLive.Wiki do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
-  alias LexWeb.Components.ResourceInfo
   alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.Router.Path
   alias Utils.Slugify
@@ -165,15 +164,6 @@ defmodule LexWeb.PageLive.Wiki do
   def crumbs(assigns) do
     ~H"""
     <.link navigate={Path.wiki(@scope)} class="clickable">Wiki</.link>
-    """
-  end
-
-  attr :resource, Page, required: true
-  attr :scope, Lex.Scope, required: true
-
-  def info(assigns) do
-    ~H"""
-    <ResourceInfo.path_preview path={Path.to(@scope, @resource)} />
     """
   end
 

@@ -593,13 +593,13 @@ defmodule LexWeb.PageLiveTest do
     :ok = SharedDoc.observe(shared_doc)
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Edit']")
+    assert has_element?(view, "[data-testid='editing-toggle']")
 
     enable_editing(view)
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
     assert has_element?(view, "[data-testid='page-done']")
-    refute has_element?(view, "[data-testid='revisions-toggle']")
+    refute has_element?(view, "[data-testid='revisions-open']")
 
     view
     |> element("[data-testid='page-done']")
@@ -620,7 +620,7 @@ defmodule LexWeb.PageLiveTest do
     render_click(view, "editing:done")
     refute_patched(view)
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Edit']")
+    assert has_element?(view, "[data-testid='editing-toggle']")
     assert [page_document] = Ash.read!(PageDocument, scope: scope)
     assert page_document.search_text == "Home content"
     assert [revision] = Ash.read!(PageRevision, scope: scope)
@@ -693,26 +693,6 @@ defmodule LexWeb.PageLiveTest do
 
     assert_reply(view, %{ok: false})
     assert has_element?(view, "[data-testid='page-editor'][data-editable=true]")
-  end
-
-  test "topic info links to the author’s space identity", %{conn: conn, scope: scope} do
-    author = create_user("Private Account Name")
-    {:ok, invitation} = Membership.invite(scope, author.id)
-    author_scope = %{scope | user: author, membership: invitation}
-    {:ok, membership} = Membership.accept(author_scope, invitation, "Space Author")
-    author_scope = %{author_scope | membership: membership}
-    Ash.create!(Topic, %{name: "Shared Topic"}, action: :create, scope: author_scope)
-
-    {:ok, view, _html} = live(conn, ~p"/test-space/topics/shared-topic")
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
-
-    assert has_element?(
-             view,
-             "[data-testid='topic-author'] a[href='/test-space/members/space-author']",
-             "Space Author"
-           )
-
-    refute has_element?(view, "[data-testid='topic-author']", "Private Account Name")
   end
 
   test "renames a page from the actions dropdown", %{conn: conn, scope: scope} do
@@ -918,7 +898,7 @@ defmodule LexWeb.PageLiveTest do
     second_revision = scope |> create_revision(page, "Second version")
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
-    view |> element("[data-testid='revisions-toggle']") |> render_click()
+    view |> element("[data-testid='revisions-open']") |> render_click()
     assert_patch(view, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(view, "#revision-preview-#{second_revision.id}")
