@@ -31,7 +31,8 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def handle_params(params, _uri, %{assigns: %{live_action: :index}} = socket) do
-    {:noreply, socket |> reset() |> This.Index.filter(params["filter"])}
+    socket = if socket.assigns[:mode] == :add_item, do: socket, else: reset(socket)
+    {:noreply, This.Index.filter(socket, params["filter"])}
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
@@ -79,11 +80,13 @@ defmodule LexWeb.ItemsLive do
 
   @impl true
   def handle_info(%Notification{resource: Items.Type}, socket) do
+    previous_types = socket.assigns.types
+
     socket =
       socket
       |> This.Types.load()
       |> This.Form.refresh_type()
-      |> This.Index.refresh_previews()
+      |> This.Index.refresh_previews(previous_types)
 
     {:noreply, socket}
   end
@@ -92,8 +95,7 @@ defmodule LexWeb.ItemsLive do
         %Notification{resource: Items.Item, action: %{type: :destroy}, data: %{id: id}},
         socket
       ) do
-    socket = socket |> This.Index.remove(id) |> deleted(id)
-    {:noreply, socket}
+    {:noreply, deleted(socket, id)}
   end
 
   def handle_info(%Notification{resource: Items.Item, data: %{id: id}}, socket) do
@@ -140,10 +142,13 @@ defmodule LexWeb.ItemsLive do
     |> Relevancy.open(item)
   end
 
-  def deleted(%{assigns: %{item: %{id: id}}} = socket, id),
-    do: push_patch(socket, to: This.Index.path(socket.assigns), replace: true)
+  def deleted(socket, id) do
+    socket = This.Index.remove(socket, id)
 
-  def deleted(socket, _id), do: socket
+    if match?(%{id: ^id}, socket.assigns.item),
+      do: push_patch(socket, to: This.Index.path(socket.assigns), replace: true),
+      else: socket
+  end
 
   defp refresh_selected(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
     do: assign(socket, :item, item)
@@ -181,6 +186,7 @@ defmodule LexWeb.ItemsLive do
     assigns =
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
+      |> assign(:index_path, This.Index.path(assigns))
       |> assign(:selected, selected)
       |> assign(:selected_type, selected_type)
 
@@ -194,7 +200,7 @@ defmodule LexWeb.ItemsLive do
               :if={@live_action == :show}
               class="clickable"
               data-testid="items-return"
-              patch={This.Index.path(%{scope: @scope, index: @index, types: @types})}
+              patch={@index_path}
             >
               Items
             </.link>

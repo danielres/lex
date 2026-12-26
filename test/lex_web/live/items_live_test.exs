@@ -37,6 +37,46 @@ defmodule LexWeb.ItemsLiveTest do
     assert has_element?(view, preview, "Bob")
   end
 
+  test "renaming the active type updates its filter URL", %{conn: conn, current_user: user} do
+    scope = create_scope("Test Space", user)
+
+    schema =
+      Lex.Items.Schema.Presets.fetch("contact")
+      |> Lex.Items.Schema.payload()
+      |> Map.put("name", "Client")
+
+    type = Ash.create!(Lex.Items.Type, %{schema: schema}, scope: scope)
+    {:ok, _} = Lex.Items.create(type.id, %{"title" => "Alice"}, scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=client")
+    Ash.update!(type, %{schema: Map.put(schema, "name", "Customer")}, scope: scope)
+    assert_patch(view, ~p"/test-space/items?filter=customer")
+    assert has_element?(view, "[data-testid='item-preview']", "Alice")
+  end
+
+  test "live changes update counts and clear the last active filter", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    {:ok, first} = Lex.Items.create("contact", %{"title" => "Alice"}, scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=contact")
+    {:ok, second} = Lex.Items.create("contact", %{"title" => "Bob"}, scope)
+    filter = "[data-testid='item-filter']"
+    assert has_element?(view, filter, ~r/Contact\s*2/)
+    assert has_element?(view, "[data-testid='item-preview']", "Bob")
+
+    Ash.update!(first, %{type_key: "video", fields: %{"url" => "https://youtu.be/eQxrcCr6UAc"}},
+      scope: scope
+    )
+
+    assert has_element?(view, filter, ~r/Video\s*1/)
+    refute has_element?(view, "[data-testid='item-preview']", "Alice")
+    Ash.destroy!(second, scope: scope)
+    assert_patch(view, ~p"/test-space/items")
+    assert has_element?(view, "[data-testid='item-preview']", "Alice")
+    refute has_element?(view, filter, "Contact")
+  end
+
   test "item detail can be opened directly and edited at the same URL", %{
     conn: conn,
     current_user: user

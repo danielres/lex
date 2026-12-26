@@ -41,7 +41,37 @@ defmodule LexWeb.ItemsLive.Index do
     end
   end
 
-  def refresh_previews(socket), do: load(socket, socket.assigns.index.filter_key)
+  def refresh_previews(socket, previous_types) do
+    key = socket.assigns.index.filter_key
+    old_type = Items.find_type_schema(previous_types, key)
+    new_type = Items.find_type_schema(socket.assigns.types, key)
+
+    cond do
+      is_nil(key) ->
+        load(socket, nil)
+
+      is_nil(new_type) ->
+        clear_filter(socket)
+
+      old_type == new_type ->
+        socket
+
+      true ->
+        socket = load(socket, key)
+
+        if socket.assigns.index.filter_key &&
+             Items.Schema.slug(old_type) != Items.Schema.slug(new_type),
+           do: replace_index_url(socket),
+           else: socket
+    end
+  end
+
+  defp clear_filter(socket), do: socket |> load(nil) |> replace_index_url()
+
+  defp replace_index_url(%{assigns: %{live_action: :index}} = socket),
+    do: push_patch(socket, to: path(socket.assigns), replace: true)
+
+  defp replace_index_url(socket), do: socket
 
   defp load(socket, key) do
     scope = socket.assigns.scope
@@ -49,7 +79,7 @@ defmodule LexWeb.ItemsLive.Index do
     with {:ok, records} <- Items.list_by_type(scope, key),
          {:ok, type_keys} <- type_keys(socket, key, records) do
       if key && records == [] do
-        push_patch(socket, to: Path.items(scope), replace: true)
+        clear_filter(socket)
       else
         socket
         |> delegate_assign(:filter_key, key)
@@ -72,19 +102,40 @@ defmodule LexWeb.ItemsLive.Index do
   end
 
   def remove(socket, id) do
-    keys = socket.assigns.index.type_keys || %{}
+    keys = Map.delete(socket.assigns.index.type_keys || %{}, id)
 
     socket
-    |> delegate_assign(:type_keys, Map.delete(keys, id))
     |> stream_delete(:items, %{"id" => id})
+    |> update_type_keys(keys)
   end
 
   def upsert(socket, item) do
-    keys = socket.assigns.index.type_keys || %{}
+    index = socket.assigns.index
+    key = Items.Item.type_key(item)
+    keys = Map.put(index.type_keys || %{}, item.id, key)
 
-    socket
-    |> delegate_assign(:type_keys, Map.put(keys, item.id, Items.Item.type_key(item)))
-    |> stream_insert(:items, View.to_entry(item), at: 0)
+    socket =
+      cond do
+        is_nil(index.filter_key) or key == index.filter_key ->
+          stream_insert(socket, :items, View.to_entry(item), at: 0)
+
+        index.type_keys[item.id] == index.filter_key ->
+          stream_delete(socket, :items, %{"id" => item.id})
+
+        true ->
+          socket
+      end
+
+    update_type_keys(socket, keys)
+  end
+
+  defp update_type_keys(socket, keys) do
+    key = socket.assigns.index.filter_key
+    socket = delegate_assign(socket, :type_keys, keys)
+
+    if key && not Enum.any?(keys, fn {_id, type_key} -> type_key == key end),
+      do: clear_filter(socket),
+      else: socket
   end
 
   attr :scope, :map, required: true
