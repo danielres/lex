@@ -54,6 +54,25 @@ defmodule Lex.ItemsTest do
              Ash.update(edited, %{author_id: member.membership.id}, scope: member)
   end
 
+  test "lists and type keys respect the space and filter by preset or custom type" do
+    scope = create_scope()
+    other = create_scope("Other Space", scope.user)
+    schema = Presets.fetch("contact") |> Items.Schema.payload() |> Map.put("name", "Client")
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
+    {:ok, contact} = Items.create("contact", %{"title" => "Contact"}, scope)
+    {:ok, client} = Items.create(type.id, %{"title" => "Client"}, scope)
+    {:ok, _} = Items.create("contact", %{"title" => "Other"}, other)
+
+    assert {:ok, [preset]} = Items.list_by_type(scope, "contact")
+    assert preset.id == contact.id
+    assert {:ok, [custom]} = Items.list_by_type(scope, type.id)
+    assert custom.id == client.id
+    assert {:ok, []} = Items.list_by_type(other, type.id)
+
+    assert Items.type_keys_by_item_id(scope) ==
+             {:ok, %{contact.id => "contact", client.id => type.id}}
+  end
+
   test "type slugs are unique within a space, including presets" do
     scope = create_scope()
     other = create_scope("Other Space", scope.user)
