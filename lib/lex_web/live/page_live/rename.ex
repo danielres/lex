@@ -1,64 +1,49 @@
 defmodule LexWeb.PageLive.Rename do
   @moduledoc """
-  Handles the rename and delete lifecycle for PageLive resources.
-
-  Variants compose `render/1` into their info panels. The shared lifecycle
-  expects `:rename` and `:destroy` actions, a name, a slug, and routes through
-  `Path.to/2` and `Path.index/2`.
+  Handles the rename lifecycle for PageLive resources.
   """
 
   use LexWeb, :live_view
   use LiveDelegate, path: [:rename]
 
   alias Ash.Notifier.Notification
+  alias Lex.Topics.Topic
   alias Lex.Wiki.Page
-  alias LexWeb.Components.ResourceInfo
   alias LexWeb.Components.ResourceRename
   alias LexWeb.Router.Path
 
-  def reset(socket), do: socket |> assign(:info_form, nil)
+  def reset(socket), do: socket |> assign(:rename_form, nil)
 
-  @impl true
-  def handle_event("start", _params, %{assigns: %{live_action: :info}} = socket) do
+  def can_rename?(nil, _scope), do: false
+
+  def can_rename?(resource, scope) do
+    rename_action?(resource) && Ash.can?({resource, :rename}, scope)
+  end
+
+  def start(socket) do
     scope = socket.assigns.scope
     resource = socket.assigns.variant_data.resource
 
-    socket =
-      if rename_action?(resource) && Ash.can?({resource, :rename}, scope) do
-        form =
-          resource
-          |> AshPhoenix.Form.for_update(:rename, as: "rename", scope: scope)
-          |> to_form()
+    form =
+      resource
+      |> AshPhoenix.Form.for_update(:rename, as: "rename", scope: scope)
+      |> to_form()
 
-        socket
-        |> assign(:info_form, form)
-        |> assign(:live_action, :rename)
-      else
-        socket
-      end
-
-    {:noreply, socket}
+    assign(socket, rename_form: form, live_action: :rename)
   end
 
-  def handle_event("cancel", _params, %{assigns: %{live_action: :rename}} = socket) do
-    socket = socket |> reset() |> assign(:live_action, :info)
-
-    {:noreply, socket}
-  end
-
-  def handle_event("done", _params, %{assigns: %{live_action: :rename}} = socket) do
-    socket = socket |> reset() |> assign(:live_action, :show)
-
-    {:noreply, socket}
+  @impl true
+  def handle_event(event, _params, socket) when event in ["cancel", "done"] do
+    {:noreply, close_form(socket)}
   end
 
   def handle_event(
         "change",
         %{"rename" => params},
-        %{assigns: %{live_action: :rename, info_form: %Phoenix.HTML.Form{} = form}} = socket
+        %{assigns: %{live_action: :rename, rename_form: %Phoenix.HTML.Form{} = form}} = socket
       ) do
     form = AshPhoenix.Form.validate(form, params)
-    socket = socket |> assign(info_form: form)
+    socket = socket |> assign(rename_form: form)
 
     {:noreply, socket}
   end
@@ -66,7 +51,7 @@ defmodule LexWeb.PageLive.Rename do
   def handle_event(
         "save",
         %{"rename" => params},
-        %{assigns: %{live_action: :rename, info_form: %Phoenix.HTML.Form{} = form}} = socket
+        %{assigns: %{live_action: :rename, rename_form: %Phoenix.HTML.Form{} = form}} = socket
       ) do
     socket =
       case AshPhoenix.Form.submit(form, params: params) do
@@ -76,27 +61,7 @@ defmodule LexWeb.PageLive.Rename do
           |> apply_rename(updated)
 
         {:error, form} ->
-          assign(socket, :info_form, form)
-      end
-
-    {:noreply, socket}
-  end
-
-  def handle_event(
-        "delete",
-        _params,
-        %{assigns: %{live_action: :rename, info_form: %Phoenix.HTML.Form{}}} = socket
-      ) do
-    scope = socket.assigns.scope
-    resource = socket.assigns.variant_data.resource
-
-    socket =
-      case Ash.destroy(resource, action: :destroy, scope: scope) do
-        :ok ->
-          deleted(socket, resource)
-
-        {:error, _error} ->
-          Toast.put_toast(socket, :error, ~s(Could not delete "#{resource.name}"))
+          assign(socket, :rename_form, form)
       end
 
     {:noreply, socket}
@@ -115,66 +80,18 @@ defmodule LexWeb.PageLive.Rename do
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  attr :form, Phoenix.HTML.Form, default: nil
-  attr :label, :string, required: true
+  attr :form, Phoenix.HTML.Form, required: true
   attr :resource, :map, required: true
   attr :scope, Lex.Scope, required: true
 
   @impl true
   def render(assigns) do
-    assigns = assigns |> assign(path: Path.to(assigns.scope, assigns.resource))
-
-    ~H"""
-    <%= if @form do %>
-      <.render_form
-        deletable?={Ash.can?({@resource, :destroy}, @scope)}
-        form={@form}
-        label={@label}
-        path={@path}
-      />
-    <% else %>
-      <div class="flex items-center gap-2">
-        <ResourceInfo.path_preview path={@path} />
-        <.start_button
-          :if={Ash.can?({@resource, :rename}, @scope)}
-          label={"Edit #{String.downcase(@label)}"}
-        />
-      </div>
-    <% end %>
-    """
-  end
-
-  attr :label, :string, required: true
-
-  defp start_button(assigns) do
-    ~H"""
-    <button
-      aria-label={@label}
-      class="clickable"
-      data-testid="rename-start"
-      phx-click={delegate_event("start")}
-      type="button"
-    >
-      <.icon name="hero-pencil-micro" />
-    </button>
-    """
-  end
-
-  attr :deletable?, :boolean, required: true
-  attr :form, Phoenix.HTML.Form, required: true
-  attr :label, :string, required: true
-  attr :path, :string, required: true
-
-  defp render_form(assigns) do
-    [_, _space, relative_path] = String.split(assigns.path, "/", parts: 3)
+    resource = assigns.resource
+    scope = assigns.scope
+    path = Path.to(scope, resource)
+    [_, _space, relative_path] = String.split(path, "/", parts: 3)
     path_prefix = "/" <> Elixir.Path.dirname(relative_path) <> "/"
-    delete_event = if assigns.deletable?, do: delegate_event("delete")
-
-    assigns =
-      assigns
-      |> assign(:delete_event, delete_event)
-      |> assign(:field, assigns.form[:name])
-      |> assign(:path_prefix, path_prefix)
+    assigns = assign(assigns, :path_prefix, path_prefix)
 
     ~H"""
     <ResourceRename.render_form
@@ -182,16 +99,18 @@ defmodule LexWeb.PageLive.Rename do
       cancel_testid="rename-cancel"
       change_event={delegate_event("change")}
       data-testid="rename-form"
-      delete_event={@delete_event}
-      field={@field}
+      field={@form[:name]}
       form={@form}
       id="rename-form"
-      label={@label}
+      label={label(@resource)}
       path_prefix={@path_prefix}
       save_event={delegate_event("save")}
     />
     """
   end
+
+  defp label(%Page{}), do: "Page name"
+  defp label(%Topic{}), do: "Topic name"
 
   defp rename_action?(%{__struct__: type}) do
     Ash.Resource.Info.action(type, :rename, :update) != nil
@@ -257,13 +176,5 @@ defmodule LexWeb.PageLive.Rename do
     if socket.assigns.live_action == :rename,
       do: socket |> reset() |> assign(:live_action, :show),
       else: socket
-  end
-
-  def deleted(socket, resource) do
-    path = Path.index(socket.assigns.scope, resource)
-
-    socket
-    |> Toast.put_toast(:info, "#{resource.name} was deleted")
-    |> push_navigate(to: path, replace: true)
   end
 end

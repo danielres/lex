@@ -51,12 +51,15 @@ defmodule Lex.Wiki.PageLinkTest do
 
     assert [%Page{id: id}] = Ash.load!(source, :outgoing_links, scope: scope).outgoing_links
     assert id == target.id
+    assert Page.has_backlinks?(scope, target.id)
+    refute Page.has_backlinks?(other_scope, target.id)
     assert {:ok, [%Page{id: id}], false} = Page.backlinks(scope, target.id)
     assert id == source.id
     assert Ash.load!(other_page, :backlinks, scope: other_scope).backlinks == []
     assert {:error, _error} = Page.backlinks(other_scope, target.id)
 
     assert :ok = save_links(scope, source, [])
+    refute Page.has_backlinks?(scope, target.id)
     assert {:ok, [], false} = Page.backlinks(scope, target.id)
   end
 
@@ -102,6 +105,8 @@ defmodule Lex.Wiki.PageLinkTest do
              Page.backlinks(scope, target.id)
 
     assert Ash.load!(target, :outgoing_links, scope: scope).outgoing_links == []
+    assert :ok = save_links(scope, topic_page, [])
+    refute Page.has_backlinks?(scope, target.id)
   end
 
   test "deleting either endpoint removes its links", %{scope: scope} do

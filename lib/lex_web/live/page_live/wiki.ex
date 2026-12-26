@@ -6,8 +6,8 @@ defmodule LexWeb.PageLive.Wiki do
   alias Lex.Wiki.Page
   alias Lex.Wiki.PageName
   alias Lex.Wiki.PageSlug
+  alias LexWeb.Components.ResourceInfo
   alias LexWeb.Live.Tagging.Relevancy
-  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Slugify
 
@@ -168,15 +168,12 @@ defmodule LexWeb.PageLive.Wiki do
     """
   end
 
-  attr :form, Phoenix.HTML.Form, default: nil
-  attr :backlinks, :map, required: true
   attr :resource, Page, required: true
   attr :scope, Lex.Scope, required: true
 
   def info(assigns) do
     ~H"""
-    <View.Rename.render form={@form} label="Page name" resource={@resource} scope={@scope} />
-    <View.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
+    <ResourceInfo.path_preview path={Path.to(@scope, @resource)} />
     """
   end
 

@@ -147,9 +147,14 @@ defmodule Lex.Wiki.PageRevision do
     |> Ash.read!(scope: scope)
   end
 
+  def latest_number!(scope, page) do
+    __MODULE__
+    |> Ash.Query.filter(page_id == ^page.id)
+    |> Ash.max!(:number, scope: scope)
+  end
+
   def selection!(scope, page, requested_number) do
-    query = __MODULE__ |> Ash.Query.filter(page_id == ^page.id)
-    latest_number = query |> Ash.max!(:number, scope: scope)
+    latest_number = latest_number!(scope, page)
     selected_number = requested_number || latest_number
     previous_number = if selected_number, do: selected_number - 1
 
@@ -159,8 +164,8 @@ defmodule Lex.Wiki.PageRevision do
       |> Enum.filter(&(&1 > 0))
 
     revisions =
-      query
-      |> Ash.Query.filter(number in ^numbers)
+      __MODULE__
+      |> Ash.Query.filter(page_id == ^page.id and number in ^numbers)
       |> Ash.read!(scope: scope)
 
     selected = Enum.find(revisions, &(&1.number == selected_number))

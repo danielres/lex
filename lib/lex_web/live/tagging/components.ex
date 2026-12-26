@@ -197,7 +197,7 @@ defmodule LexWeb.Live.Tagging.Components do
       id={@id}
     >
       <div class="btn btn-sm btn-ghost btn-circle hover:btn-info clickable">
-        <.icon name="hero-chevron-up-down-micro"  />
+        <.icon name="hero-chevron-up-down-micro" />
       </div>
 
       <:content>

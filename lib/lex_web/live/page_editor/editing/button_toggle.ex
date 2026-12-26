@@ -25,5 +25,5 @@ defmodule LexWeb.Live.PageEditor.Editing.ButtonToggle do
 
   defp button_label(_, true), do: "Saving document"
   defp button_label(true, false), do: "End editing"
-  defp button_label(_, false), do: "Enable editing"
+  defp button_label(_, false), do: "Edit"
 end

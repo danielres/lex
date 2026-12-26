@@ -119,11 +119,11 @@ defmodule LexWeb.PageLiveTest do
     refute has_element?(view, "[data-testid='editing-toggle']")
     assert has_element?(view, "[data-testid='page-editor'][data-editable='false']")
 
-    view
-    |> element("[data-testid='page-info-toggle']")
-    |> render_click()
-
     refute has_element?(view, "[data-testid='rename-start']")
+    refute has_element?(view, "[data-testid='page-delete']")
+    render_click(view, "delete:confirm", %{"id" => page.id})
+    render_click(view, "rename:start")
+    refute has_element?(view, "[data-testid='rename-form']")
 
     render_hook(view, "rename:change", %{
       "rename" => %{"name" => "Forbidden Rename"}
@@ -373,21 +373,48 @@ defmodule LexWeb.PageLiveTest do
     end
   end
 
-  test "updates an open Info panel when links are added and removed", %{conn: conn, scope: scope} do
+  test "the first and last backlink update the button and panel", %{conn: conn, scope: scope} do
     target = Page.ensure!(scope, "Target")
     source = Page.ensure!(scope, "Source")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
-    refute has_element?(view, "[data-testid='page-backlinks']")
+    toggle = "[data-testid='backlinks-toggle']"
+    assert has_element?(view, toggle <> "[disabled]")
 
     assert :ok = save_backlinks(scope, source, [target])
+    refute has_element?(view, toggle <> "[disabled]")
+    refute has_element?(view, "[data-testid='page-backlinks']")
+    view |> element(toggle) |> render_click()
     assert has_element?(view, "[data-testid='page-backlinks']", "Source")
 
     assert :ok = save_backlinks(scope, source, [])
+    assert has_element?(view, toggle <> "[disabled]")
     refute has_element?(view, "[data-testid='page-backlinks']")
   end
 
-  test "updates an open Info panel when backlink sources change", %{conn: conn, scope: scope} do
+  test "backlinks and topic ratings share the same panel", %{conn: conn, scope: scope} do
+    target = Page.ensure!(scope, "Target")
+    source = Page.ensure!(scope, "Source")
+    assert :ok = save_backlinks(scope, source, [target])
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
+    backlinks = element(view, "[data-testid='backlinks-toggle']")
+    ratings = element(view, "[data-testid='relevancy-toggle']")
+
+    render_click(ratings)
+    assert has_element?(view, "[data-testid='relevancy-form']")
+    render_click(backlinks)
+    assert has_element?(view, "[data-testid='page-backlinks']")
+    refute has_element?(view, "[data-testid='relevancy-form']")
+    render_click(backlinks)
+    refute has_element?(view, "[data-testid='page-backlinks']")
+    refute has_element?(view, "[data-testid='relevancy-form']")
+
+    render_click(backlinks)
+    render_click(ratings)
+    refute has_element?(view, "[data-testid='page-backlinks']")
+    assert has_element?(view, "[data-testid='relevancy-form']")
+  end
+
+  test "updates open backlinks when sources change", %{conn: conn, scope: scope} do
     target = Page.ensure!(scope, "Target")
     source = Page.ensure!(scope, "Source")
     profile = add_member(scope, create_user("Profile Account"), "Active Profile")
@@ -396,7 +423,7 @@ defmodule LexWeb.PageLiveTest do
     assert :ok = save_backlinks(profile, member_page, [target])
 
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
+    view |> element("[data-testid='backlinks-toggle']") |> render_click()
     assert has_element?(view, "[data-testid='page-backlinks']", "Source")
     assert has_element?(view, "[data-testid='page-backlinks']", "Active Profile")
 
@@ -566,7 +593,7 @@ defmodule LexWeb.PageLiveTest do
     :ok = SharedDoc.observe(shared_doc)
 
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Enable editing']")
+    assert has_element?(view, "button[aria-label='Edit']")
 
     enable_editing(view)
 
@@ -593,7 +620,7 @@ defmodule LexWeb.PageLiveTest do
     render_click(view, "editing:done")
     refute_patched(view)
     assert has_element?(view, "[data-testid='page-editor'][data-editable=false]")
-    assert has_element?(view, "button[aria-label='Enable editing']")
+    assert has_element?(view, "button[aria-label='Edit']")
     assert [page_document] = Ash.read!(PageDocument, scope: scope)
     assert page_document.search_text == "Home content"
     assert [revision] = Ash.read!(PageRevision, scope: scope)
@@ -688,7 +715,7 @@ defmodule LexWeb.PageLiveTest do
     refute has_element?(view, "[data-testid='topic-author']", "Private Account Name")
   end
 
-  test "renames a page from page info", %{conn: conn, scope: scope} do
+  test "renames a page from the actions dropdown", %{conn: conn, scope: scope} do
     page = scope |> Page.ensure!("Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
 
@@ -715,11 +742,14 @@ defmodule LexWeb.PageLiveTest do
     conn: conn,
     scope: scope
   } do
-    page = Page.ensure!(scope, "Summer Activities")
+    Page.ensure!(scope, "Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
+    second_conn = conn |> recycle() |> log_in_user(scope.user)
+    {:ok, other, _html} = live(second_conn, ~p"/test-space/wiki/summer-activities")
 
-    assert :ok = Ash.destroy(page, scope: scope)
+    view |> element("[data-testid='page-delete']") |> render_click()
     assert_redirect(view, ~p"/test-space/wiki")
+    assert_redirect(other, ~p"/test-space/wiki")
   end
 
   test "propagates a rename to other viewers of the same page", %{conn: conn, scope: scope} do
@@ -796,7 +826,7 @@ defmodule LexWeb.PageLiveTest do
     assert has_element?(view, "[data-testid='page-editor'][data-pages*='Summer Activities']")
   end
 
-  test "Done closes the rename dialog and discards the draft", %{conn: conn, scope: scope} do
+  test "Done closes the rename panel and discards the draft", %{conn: conn, scope: scope} do
     page = Page.ensure!(scope, "Summer Activities")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/summer-activities")
 
@@ -808,7 +838,7 @@ defmodule LexWeb.PageLiveTest do
     view |> element("[data-testid='page-done']") |> render_click()
 
     refute has_element?(view, "[data-testid='rename-form']")
-    assert has_element?(view, "[data-testid='page-info-toggle']")
+    assert has_element?(view, "[data-testid='rename-start']")
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
@@ -865,6 +895,20 @@ defmodule LexWeb.PageLiveTest do
     assert Page.get!(page.id, scope: scope).name == "Summer Activities"
   end
 
+  test "the version count follows saves and page navigation", %{conn: conn, scope: scope} do
+    home = Page.ensure!(scope, "Home")
+    Page.ensure!(scope, "Plans")
+    create_revision(scope, home, "First version")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
+    count = "[data-testid='page-versions-count']"
+
+    assert has_element?(view, count, "1")
+    create_revision(scope, home, "Second version")
+    assert has_element?(view, count, "2")
+    render_patch(view, ~p"/test-space/wiki/plans")
+    assert has_element?(view, count, "0")
+  end
+
   test "browses revisions with URL-backed previous and next navigation", %{
     conn: conn,
     scope: scope
@@ -873,7 +917,9 @@ defmodule LexWeb.PageLiveTest do
     first_revision = scope |> create_revision(page, "First version")
     second_revision = scope |> create_revision(page, "Second version")
 
-    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home/versions")
+    {:ok, view, _html} = live(conn, ~p"/test-space/wiki/home")
+    view |> element("[data-testid='revisions-toggle']") |> render_click()
+    assert_patch(view, ~p"/test-space/wiki/home/versions")
 
     assert has_element?(view, "#revision-preview-#{second_revision.id}")
     assert render(view) =~ "First version"
@@ -1066,10 +1112,6 @@ defmodule LexWeb.PageLiveTest do
   end
 
   defp open_rename(view) do
-    view
-    |> element("[data-testid='page-info-toggle']")
-    |> render_click()
-
     view
     |> element("[data-testid='rename-start']")
     |> render_click()

@@ -326,7 +326,6 @@ defmodule LexWeb.PageLiveFlowsTest do
     second_conn = conn |> recycle() |> log_in_user(user)
     {:ok, second, _html} = live(second_conn, ~p"/test-space/topics/summer-plans/versions")
 
-    render_click(first, "info:open")
     first |> element("[data-testid='rename-start']") |> render_click()
 
     first

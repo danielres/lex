@@ -65,7 +65,11 @@ defmodule LexWeb.Live.Revisions do
     |> delegate_assign(:selected_number, selection.selected_number)
   end
 
-  def reload(socket, _requested_number), do: socket
+  def reload(socket, _requested_number) do
+    page = socket.assigns.page
+    latest_number = if page, do: PageRevision.latest_number!(socket.assigns.scope, page)
+    delegate_assign(socket, :latest_number, latest_number)
+  end
 
   defp selection!(_scope, nil, nil),
     do: %{latest_number: nil, previous_lexical_state: nil, selected: nil, selected_number: nil}
