@@ -8,38 +8,139 @@ defmodule LexWeb.ItemsLive.Index do
 
   def on_mount(_params, _session, socket) do
     socket
-    |> delegate_assign(%{preview_ids: MapSet.new()})
+    |> delegate_assign(%{filter_key: nil, type_keys: nil})
     |> stream(:items, [], dom_id: &"item-#{&1["id"]}")
-    |> refresh_previews()
   end
 
-  def refresh_previews(socket) do
-    case Items.list(socket.assigns.scope) do
-      {:ok, records} ->
-        socket
-        |> delegate_assign(:preview_ids, MapSet.new(records, & &1.id))
-        |> stream(:items, Enum.map(records, &View.to_entry/1), reset: true)
+  def ensure_loaded(%{assigns: %{index: %{type_keys: nil}}} = socket), do: load(socket, nil)
+  def ensure_loaded(socket), do: socket
 
-      {:error, _error} ->
-        put_flash(socket, :error, "Could not load items.")
+  def path(%{scope: scope, index: %{filter_key: nil}}), do: Path.items(scope)
+
+  def path(assigns) do
+    key = assigns.index.filter_key
+    type = Items.find_type_schema(assigns.types, key)
+    slug = if type, do: Items.Schema.slug(type)
+    Path.items(assigns.scope, slug)
+  end
+
+  def filter(socket, slug) do
+    type = if slug, do: View.Types.by_slug(socket.assigns.types)[slug]
+    key = type["id"]
+    index = socket.assigns.index
+
+    cond do
+      not is_nil(slug) and is_nil(key) ->
+        push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
+
+      index.type_keys != nil and index.filter_key == key ->
+        socket
+
+      true ->
+        load(socket, key)
+    end
+  end
+
+  def refresh_previews(socket, previous_types) do
+    key = socket.assigns.index.filter_key
+    old_type = Items.find_type_schema(previous_types, key)
+    new_type = Items.find_type_schema(socket.assigns.types, key)
+
+    cond do
+      is_nil(key) ->
+        load(socket, nil)
+
+      is_nil(new_type) ->
+        clear_filter(socket)
+
+      old_type == new_type ->
+        socket
+
+      true ->
+        socket = load(socket, key)
+
+        if socket.assigns.index.filter_key &&
+             Items.Schema.slug(old_type) != Items.Schema.slug(new_type),
+           do: replace_index_url(socket),
+           else: socket
+    end
+  end
+
+  defp clear_filter(socket), do: socket |> load(nil) |> replace_index_url()
+
+  defp replace_index_url(%{assigns: %{live_action: :index}} = socket),
+    do: push_patch(socket, to: path(socket.assigns), replace: true)
+
+  defp replace_index_url(socket), do: socket
+
+  defp load(socket, key) do
+    scope = socket.assigns.scope
+
+    with {:ok, records} <- Items.list_by_type(scope, key),
+         {:ok, type_keys} <- type_keys(socket, key, records) do
+      if key && records == [] do
+        clear_filter(socket)
+      else
+        socket
+        |> delegate_assign(:filter_key, key)
+        |> delegate_assign(:type_keys, type_keys)
+        |> stream(:items, Enum.map(records, &View.to_entry/1), reset: true)
+      end
+    else
+      {:error, _error} -> put_flash(socket, :error, "Could not load items.")
+    end
+  end
+
+  defp type_keys(_socket, nil, records),
+    do: {:ok, Map.new(records, &{&1.id, Items.Item.type_key(&1)})}
+
+  defp type_keys(socket, _key, _records) do
+    case socket.assigns.index.type_keys do
+      nil -> Items.type_keys_by_item_id(socket.assigns.scope)
+      keys -> {:ok, keys}
     end
   end
 
   def remove(socket, id) do
+    keys = Map.delete(socket.assigns.index.type_keys || %{}, id)
+
     socket
-    |> delegate_assign(:preview_ids, MapSet.delete(socket.assigns.index.preview_ids, id))
     |> stream_delete(:items, %{"id" => id})
+    |> update_type_keys(keys)
   end
 
   def upsert(socket, item) do
-    socket
-    |> delegate_assign(:preview_ids, MapSet.put(socket.assigns.index.preview_ids, item.id))
-    |> stream_insert(:items, View.to_entry(item), at: 0)
+    index = socket.assigns.index
+    key = Items.Item.type_key(item)
+    keys = Map.put(index.type_keys || %{}, item.id, key)
+
+    socket =
+      cond do
+        is_nil(index.filter_key) or key == index.filter_key ->
+          stream_insert(socket, :items, View.to_entry(item), at: 0)
+
+        index.type_keys[item.id] == index.filter_key ->
+          stream_delete(socket, :items, %{"id" => item.id})
+
+        true ->
+          socket
+      end
+
+    update_type_keys(socket, keys)
+  end
+
+  defp update_type_keys(socket, keys) do
+    key = socket.assigns.index.filter_key
+    socket = delegate_assign(socket, :type_keys, keys)
+
+    if key && not Enum.any?(keys, fn {_id, type_key} -> type_key == key end),
+      do: clear_filter(socket),
+      else: socket
   end
 
   attr :scope, :map, required: true
-  attr :class, :string, default: ""
-  attr :empty?, :boolean, required: true
+  attr :class, :any, default: ""
+  attr :index, :map, required: true
   attr :item_stream, :any, required: true
   attr :types, :list, required: true
 
@@ -47,7 +148,7 @@ defmodule LexWeb.ItemsLive.Index do
   def render(assigns) do
     ~H"""
     <section class={@class}>
-      <p :if={@empty?} class="text-sm opacity-70">No items yet.</p>
+      <p :if={@index.type_keys == %{}} class="text-sm opacity-70">No items yet.</p>
 
       <ul
         id="items"
@@ -68,6 +169,19 @@ defmodule LexWeb.ItemsLive.Index do
       </ul>
     </section>
     """
+  end
+
+  def type_counts(index),
+    do: Enum.frequencies_by(index.type_keys || %{}, fn {_id, key} -> key end)
+
+  def filters(index, types, scope) do
+    counts = type_counts(index)
+
+    for {slug, type} <- View.Types.by_slug(types), count = counts[type["id"]] do
+      active? = index.filter_key == type["id"]
+      path = Path.items(scope, unless(active?, do: slug))
+      %{id: type["id"], name: type["name"], count: count, active?: active?, patch: path}
+    end
   end
 
   attr :scope, :map, required: true
@@ -91,6 +205,7 @@ defmodule LexWeb.ItemsLive.Index do
 
     ~H"""
     <.link
+      data-testid="item-preview"
       patch={Path.item(@scope, @item["id"])}
       class={[
         "[&>*]:opacity-80",

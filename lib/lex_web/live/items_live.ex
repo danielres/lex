@@ -30,12 +30,13 @@ defmodule LexWeb.ItemsLive do
   end
 
   @impl true
-  def handle_params(_params, _uri, %{assigns: %{live_action: :index}} = socket) do
-    {:noreply, reset(socket)}
+  def handle_params(params, _uri, %{assigns: %{live_action: :index}} = socket) do
+    socket = if socket.assigns[:mode] == :add_item, do: socket, else: reset(socket)
+    {:noreply, This.Index.filter(socket, params["filter"])}
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, socket |> reset() |> open(id)}
+    {:noreply, socket |> reset() |> This.Index.ensure_loaded() |> open(id)}
   end
 
   @impl true
@@ -44,8 +45,10 @@ defmodule LexWeb.ItemsLive do
   end
 
   def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
-    if Access.can?(socket.assigns.scope, :author_shared_content) do
-      [type | _] = socket.assigns.types
+    types = This.Types.listed(socket.assigns.types, socket.assigns.visibility)
+
+    if types != [] and Access.can?(socket.assigns.scope, :author_shared_content) do
+      type = Items.find_type_schema(types, socket.assigns.index.filter_key)
       socket = socket |> assign(:mode, :add_item) |> This.Form.open(type, nil)
       {:noreply, socket}
     else
@@ -78,12 +81,17 @@ defmodule LexWeb.ItemsLive do
     do: {:noreply, socket}
 
   @impl true
+  def handle_info(%Notification{resource: Items.TypeVisibility}, socket),
+    do: {:noreply, This.Types.load_visibility(socket)}
+
   def handle_info(%Notification{resource: Items.Type}, socket) do
+    previous_types = socket.assigns.types
+
     socket =
       socket
       |> This.Types.load()
       |> This.Form.refresh_type()
-      |> This.Index.refresh_previews()
+      |> This.Index.refresh_previews(previous_types)
 
     {:noreply, socket}
   end
@@ -92,8 +100,7 @@ defmodule LexWeb.ItemsLive do
         %Notification{resource: Items.Item, action: %{type: :destroy}, data: %{id: id}},
         socket
       ) do
-    socket = socket |> This.Index.remove(id) |> deleted(id)
-    {:noreply, socket}
+    {:noreply, deleted(socket, id)}
   end
 
   def handle_info(%Notification{resource: Items.Item, data: %{id: id}}, socket) do
@@ -130,7 +137,7 @@ defmodule LexWeb.ItemsLive do
       _unavailable ->
         socket
         |> put_flash(:error, "Item not found.")
-        |> push_navigate(to: Path.items(socket.assigns.scope), replace: true)
+        |> push_navigate(to: This.Index.path(socket.assigns), replace: true)
     end
   end
 
@@ -140,10 +147,13 @@ defmodule LexWeb.ItemsLive do
     |> Relevancy.open(item)
   end
 
-  def deleted(%{assigns: %{item: %{id: id}}} = socket, id),
-    do: push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
+  def deleted(socket, id) do
+    socket = This.Index.remove(socket, id)
 
-  def deleted(socket, _id), do: socket
+    if match?(%{id: ^id}, socket.assigns.item),
+      do: push_patch(socket, to: This.Index.path(socket.assigns), replace: true),
+      else: socket
+  end
 
   defp refresh_selected(%{assigns: %{mode: :view, item: %{id: id}}} = socket, %{id: id} = item),
     do: assign(socket, :item, item)
@@ -181,6 +191,8 @@ defmodule LexWeb.ItemsLive do
     assigns =
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
+      |> assign(:index_path, This.Index.path(assigns))
+      |> assign(:listed_types, This.Types.listed(assigns.types, assigns.visibility))
       |> assign(:selected, selected)
       |> assign(:selected_type, selected_type)
 
@@ -190,7 +202,12 @@ defmodule LexWeb.ItemsLive do
         <Layouts.page_head done_event={done_event(@mode)}>
           <:crumb>
             <span :if={@live_action == :index} class="opacity-80">Items</span>
-            <.link :if={@live_action == :show} class="clickable" patch={Path.items(@scope)}>
+            <.link
+              :if={@live_action == :show}
+              class="clickable"
+              data-testid="items-return"
+              patch={@index_path}
+            >
               Items
             </.link>
           </:crumb>
@@ -204,7 +221,12 @@ defmodule LexWeb.ItemsLive do
           </:title>
           <:actions>
             <Relevancy.render_button :if={@mode == :view} data={@relevancy} class="ml-auto" />
-            <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
+            <.action_buttons
+              listed_types={@listed_types}
+              can_author?={@can_author?}
+              mode={@mode}
+              scope={@scope}
+            />
           </:actions>
         </Layouts.page_head>
       </:page_head>
@@ -213,10 +235,24 @@ defmodule LexWeb.ItemsLive do
         <Relevancy.render data={@relevancy} scope={@scope} />
       </:page_extras>
 
+      <This.Components.type_buttons
+        :if={@mode in [:list, :add_item] or @form.choosing_type?}
+        class={[
+          "flex gap-2 pb-3",
+          if(@mode == :list, do: "sm:flex-wrap max-sm:overflow-x-auto", else: "flex-wrap")
+        ]}
+        on_select={if @mode != :list, do: This.Form.choose_type_event()}
+        options={
+          if @mode == :list,
+            do: This.Index.filters(@index, @types, @scope),
+            else: This.Form.type_options(@form, @listed_types, This.Index.type_counts(@index))
+        }
+      />
+
       <This.Index.render
         class={@mode != :list && "hidden"}
         scope={@scope}
-        empty?={MapSet.size(@index.preview_ids) == 0}
+        index={@index}
         item_stream={@streams.items}
         types={@types}
       />
@@ -233,12 +269,13 @@ defmodule LexWeb.ItemsLive do
         class="space-y-3"
         form={@form}
         mode={@mode}
-        types={@types}
+        types={@listed_types}
       />
     </Layouts.app>
     """
   end
 
+  attr :listed_types, :list, required: true
   attr :can_author?, :boolean, required: true
   attr :mode, :atom, required: true
   attr :scope, :map, required: true
@@ -252,7 +289,7 @@ defmodule LexWeb.ItemsLive do
       title="Types"
     />
     <Layouts.action_button
-      :if={@can_author?}
+      :if={@can_author? and @listed_types != []}
       icon="hero-plus-micro"
       phx-click="add"
       title="Add item"

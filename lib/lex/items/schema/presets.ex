@@ -130,9 +130,34 @@ defmodule Lex.Items.Schema.Presets do
   }
   """
 
+  @listing ~S"""
+  {
+    "name": "Listing",
+    "fields": [
+      {"key": "title", "label": "Title", "type": "text", "required": true},
+      {
+        "key": "listing_type",
+        "label": "Listing type",
+        "type": "text",
+        "required": true,
+        "suggestions": ["Free", "Sale", "Exchange", "Looking for"]
+      },
+      {"key": "price", "label": "Price", "type": "text", "placeholder": "€50, negotiable, €10/day…"},
+      {"key": "description", "label": "Description", "type": "multiline_text"},
+      {"key": "contact", "label": "Contact", "type": "text"}
+    ],
+    "preview": [
+      {"field": "title"},
+      {"field": "listing_type"},
+      {"field": "price"}
+    ]
+  }
+  """
+
   @presets (for {id, json} <- [
                   {"video", @video},
                   {"contact", @contact},
+                  {"listing", @listing},
                   {"place", @place}
                 ] do
               {:ok, type} = Schema.parse(json, id)

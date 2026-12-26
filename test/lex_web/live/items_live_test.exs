@@ -8,6 +8,75 @@ defmodule LexWeb.ItemsLiveTest do
 
   setup :authenticate
 
+  test "type filters switch and clear through URL patches", %{conn: conn, current_user: user} do
+    scope = create_scope("Test Space", user)
+    Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+
+    schema =
+      Lex.Items.Schema.Presets.fetch("contact")
+      |> Lex.Items.Schema.payload()
+      |> Map.put("name", "Family Doctor")
+
+    type = Ash.create!(Lex.Items.Type, %{schema: schema}, scope: scope)
+    Ash.create!(Item, %{item_type_id: type.id, title: "Bob"}, scope: scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=family-doctor")
+    preview = "[data-testid='item-preview']"
+    filter = "[data-testid='item-filter']"
+    assert has_element?(view, preview, "Bob")
+    refute has_element?(view, preview, "Alice")
+    view |> element(preview, "Bob") |> render_click()
+    view |> element("[data-testid='items-return']") |> render_click()
+    assert_patch(view, ~p"/test-space/items?filter=family-doctor")
+    refute has_element?(view, preview, "Alice")
+    view |> element(filter, "Contact") |> render_click()
+    assert_patch(view, ~p"/test-space/items?filter=contact")
+    assert has_element?(view, preview, "Alice")
+    refute has_element?(view, preview, "Bob")
+    view |> element(filter, "Contact") |> render_click()
+    assert_patch(view, ~p"/test-space/items")
+    assert has_element?(view, preview, "Bob")
+  end
+
+  test "renaming the active type updates its filter URL", %{conn: conn, current_user: user} do
+    scope = create_scope("Test Space", user)
+
+    schema =
+      Lex.Items.Schema.Presets.fetch("contact")
+      |> Lex.Items.Schema.payload()
+      |> Map.put("name", "Client")
+
+    type = Ash.create!(Lex.Items.Type, %{schema: schema}, scope: scope)
+    {:ok, _} = Lex.Items.create(type.id, %{"title" => "Alice"}, scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=client")
+    Ash.update!(type, %{schema: Map.put(schema, "name", "Customer")}, scope: scope)
+    assert_patch(view, ~p"/test-space/items?filter=customer")
+    assert has_element?(view, "[data-testid='item-preview']", "Alice")
+  end
+
+  test "live changes update counts and clear the last active filter", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    {:ok, first} = Lex.Items.create("contact", %{"title" => "Alice"}, scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=contact")
+    {:ok, second} = Lex.Items.create("contact", %{"title" => "Bob"}, scope)
+    filter = "[data-testid='item-filter']"
+    assert has_element?(view, filter, ~r/Contact\s*2/)
+    assert has_element?(view, "[data-testid='item-preview']", "Bob")
+
+    Ash.update!(first, %{type_key: "video", fields: %{"url" => "https://youtu.be/eQxrcCr6UAc"}},
+      scope: scope
+    )
+
+    assert has_element?(view, filter, ~r/Video\s*1/)
+    refute has_element?(view, "[data-testid='item-preview']", "Alice")
+    Ash.destroy!(second, scope: scope)
+    assert_patch(view, ~p"/test-space/items")
+    assert has_element?(view, "[data-testid='item-preview']", "Alice")
+    refute has_element?(view, filter, "Contact")
+  end
+
   test "item detail can be opened directly and edited at the same URL", %{
     conn: conn,
     current_user: user
@@ -47,8 +116,8 @@ defmodule LexWeb.ItemsLiveTest do
       view |> element("[data-testid='item-change-type']") |> render_click()
 
       view
-      |> form("[data-testid='item-type-selector']", item: %{type_id: "contact"})
-      |> render_change()
+      |> element("[data-testid='item-type-option']", "Contact")
+      |> render_click()
 
       assert has_element?(view, "[data-testid='item-other-fields']")
       view |> element("[data-testid='item-remove-field']") |> render_click()
@@ -89,8 +158,8 @@ defmodule LexWeb.ItemsLiveTest do
     view |> element("[data-testid='item-change-type']") |> render_click()
 
     view
-    |> form("[data-testid='item-type-selector']", item: %{type_id: "contact"})
-    |> render_change()
+    |> element("[data-testid='item-type-option']", "Contact")
+    |> render_click()
 
     view |> form("[data-testid='item-form']") |> render_submit()
 

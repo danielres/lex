@@ -20,12 +20,17 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event(
         "choose-type",
-        %{"item" => %{"type_id" => id}},
+        %{"id" => id},
         %{assigns: %{mode: mode}} = socket
       )
       when mode in [:add_item, :edit_item] do
-    case Items.find_type_schema(socket.assigns.types, id) do
+    listed = View.Types.listed(socket.assigns.types, socket.assigns.visibility)
+
+    current = socket.assigns.form.type
+
+    case Items.find_type_schema(listed, id) do
       nil -> {:noreply, socket}
+      ^current -> {:noreply, socket}
       type -> {:noreply, switch_type(socket, type)}
     end
   end
@@ -77,14 +82,16 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  def open(socket, nil, original) do
-    put_form(socket, type: nil, values: original, choosing_type?: true)
-  end
-
   def open(socket, type, original) do
     socket
     |> clear_lookup()
-    |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
+    |> put_form(
+      type: type,
+      values: original || %{},
+      choosing_type?: is_nil(type),
+      errors: %{},
+      step: 0
+    )
   end
 
   defp switch_type(socket, type) do
@@ -227,6 +234,15 @@ defmodule LexWeb.ItemsLive.Form do
 
   def finish_lookup(socket, _result), do: socket
 
+  def type_options(form, types, counts) do
+    for type <- types do
+      id = type["id"]
+      %{id: id, name: type["name"], count: Map.get(counts, id, 0), active?: form.type["id"] == id}
+    end
+  end
+
+  def choose_type_event, do: delegate_event("choose-type")
+
   attr :can_author?, :boolean, required: true
   attr :class, :string, default: ""
   attr :form, :map, required: true
@@ -235,27 +251,29 @@ defmodule LexWeb.ItemsLive.Form do
 
   @impl true
   def render(assigns) do
+    key = assigns.form.type["id"]
+    listed? = Enum.any?(assigns.types, &(&1["id"] == key))
+    existing? = assigns.mode == :edit_item and not This.Draft.converting?(assigns.form)
+    can_convert? = Enum.any?(assigns.types, &(&1["id"] != key))
+
+    assigns =
+      assign(assigns,
+        available?: listed? or existing?,
+        can_convert?: can_convert?
+      )
+
     ~H"""
     <section class={@class} data-testid="item-editor">
-      <.form
-        :if={@mode == :add_item or @form.choosing_type?}
-        data-testid="item-type-selector"
-        for={%{}}
-        as={:item}
-        phx-change={delegate_event("choose-type")}
-      >
-        <.input
-          id="item-type"
-          label="Type"
-          name="item[type_id]"
-          options={Enum.map(@types, &{&1["name"], &1["id"]})}
-          prompt={if is_nil(@form.type), do: "Choose a type"}
-          type="select"
-          value={@form.type["id"]}
-        />
-      </.form>
-
-      <.item_fields :if={@form.type} form={@form} mode={@mode} can_author?={@can_author?} />
+      <p :if={@form.type && !@available?} role="alert">
+        This type is no longer listed. Choose another type or cancel.
+      </p>
+      <.item_fields
+        :if={@form.type && @available?}
+        form={@form}
+        mode={@mode}
+        can_author?={@can_author?}
+        can_convert?={@can_convert?}
+      />
     </section>
     """
   end
@@ -263,6 +281,8 @@ defmodule LexWeb.ItemsLive.Form do
   attr :form, :map, required: true
   attr :mode, :atom, required: true
   attr :can_author?, :boolean, required: true
+
+  attr :can_convert?, :boolean, required: true
 
   defp item_fields(assigns) do
     ~H"""
@@ -341,7 +361,7 @@ defmodule LexWeb.ItemsLive.Form do
 
         <div class="ml-auto flex gap-2">
           <button
-            :if={@mode == :edit_item and not @form.choosing_type?}
+            :if={@mode == :edit_item and @can_convert? and not @form.choosing_type?}
             class="btn btn-ghost btn-sm hover:btn-secondary"
             type="button"
             phx-click={delegate_event("change-type")}

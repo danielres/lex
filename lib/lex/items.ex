@@ -1,15 +1,19 @@
 defmodule Lex.Items do
   use Ash.Domain
 
+  require Ash.Query
+
   alias Lex.Accounts.Membership.Access
   alias Lex.Items.Automations
   alias Lex.Items.Item
-  alias Lex.Items.Type
   alias Lex.Items.Schema
+  alias Lex.Items.Type
+  alias Lex.Items.TypeVisibility
 
   resources do
     resource Item
     resource Type
+    resource TypeVisibility
   end
 
   def create(type_key, attrs, scope) do
@@ -17,8 +21,30 @@ defmodule Lex.Items do
     Ash.create(Item, Map.put(attrs, reference, type_key), scope: scope)
   end
 
-  def list(scope),
-    do: Item |> Ash.Query.sort(inserted_at: :desc, id: :desc) |> Ash.read(scope: scope)
+  def list(scope), do: list_by_type(scope, nil)
+
+  def list_by_type(scope, type_key) do
+    Item
+    |> filter_type(type_key)
+    |> Ash.Query.sort(inserted_at: :desc, id: :desc)
+    |> Ash.read(scope: scope)
+  end
+
+  defp filter_type(query, nil), do: query
+
+  defp filter_type(query, key) do
+    if Schema.Presets.fetch(key),
+      do: Ash.Query.filter(query, preset_key == ^key),
+      else: Ash.Query.filter(query, item_type_id == ^key)
+  end
+
+  def type_keys_by_item_id(scope) do
+    query = Ash.Query.select(Item, [:id, :preset_key, :item_type_id])
+
+    with {:ok, items} <- Ash.read(query, scope: scope) do
+      {:ok, Map.new(items, &{&1.id, Item.type_key(&1)})}
+    end
+  end
 
   def list_types(scope),
     do: Type |> Ash.Query.sort(inserted_at: :asc) |> Ash.read(scope: scope)

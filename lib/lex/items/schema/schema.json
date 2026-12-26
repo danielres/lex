@@ -36,9 +36,25 @@
           "readonly": {
             "type": "boolean"
           },
+          "suggestions": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 32,
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "pattern": "\\S",
+              "maxLength": 120
+            }
+          },
           "placeholder": {
             "type": "string",
             "maxLength": 240
+          }
+        },
+        "dependentSchemas": {
+          "suggestions": {
+            "properties": {"type": {"const": "text"}}
           }
         },
         "required": [

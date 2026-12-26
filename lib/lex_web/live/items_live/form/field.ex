@@ -48,6 +48,17 @@ defmodule LexWeb.ItemsLive.Form.Field do
         type={field_input_type(@field.type)}
         value={@value}
       />
+      <div :if={!@field.readonly? and @field.suggestions != []} class="flex flex-wrap gap-1 mt-1">
+        <button
+          :for={suggestion <- @field.suggestions}
+          type="button"
+          class={["btn btn-sm bg-base-300/30 clickable", @value == suggestion && "btn-active"]}
+          aria-pressed={to_string(@value == suggestion)}
+          phx-click={JS.dispatch("fill-input", to: "##{@id}", detail: %{value: suggestion})}
+        >
+          {suggestion}
+        </button>
+      </div>
       <.attribution credit={@credit} />
     </div>
     """

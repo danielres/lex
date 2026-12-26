@@ -68,13 +68,44 @@ defmodule Lex.Items.Type do
 
   def to_schema(type), do: Map.put(type.schema, "id", type.id)
 
-  defp validate_schema(changeset, _context) do
+  defp validate_schema(changeset, %{actor: actor}) do
     case Schema.validate(Ash.Changeset.get_attribute(changeset, :schema), nil) do
       {:ok, schema} ->
-        Ash.Changeset.change_attribute(changeset, :schema, Schema.payload(schema))
+        changeset
+        |> Ash.Changeset.change_attribute(:schema, Schema.payload(schema))
+        |> Ash.Changeset.before_action(&check_name(&1, schema, actor))
 
       {:error, message} ->
         Ash.Changeset.add_error(changeset, field: :schema, message: message)
+    end
+  end
+
+  defp check_name(changeset, schema, actor) do
+    slug = Schema.slug(schema)
+
+    if slug == "" do
+      Ash.Changeset.add_error(changeset,
+        field: :schema,
+        message: "Include a letter or number in the type name."
+      )
+    else
+      with {:ok, types} <- Ash.read(__MODULE__, actor: actor, tenant: changeset.tenant) do
+        schemas = Schema.Presets.all() ++ Enum.map(types, &to_schema/1)
+        id = changeset.data.id
+        conflict = Enum.find(schemas, &(&1["id"] != id and Schema.slug(&1) == slug))
+
+        if conflict do
+          Ash.Changeset.add_error(changeset,
+            field: :schema,
+            message:
+              ~s(This name conflicts with the item type "#{conflict["name"]}". Choose a different name.)
+          )
+        else
+          changeset
+        end
+      else
+        {:error, error} -> Ash.Changeset.add_error(changeset, error)
+      end
     end
   end
 end

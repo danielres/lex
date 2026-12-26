@@ -91,6 +91,12 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/items"
   end
 
+  def items(scope, nil), do: items(scope)
+
+  def items(%Scope{} = scope, slug) do
+    ~p"/#{scope.space.slug}/items?filter=#{slug}"
+  end
+
   def item(%Scope{} = scope, id) do
     ~p"/#{scope.space.slug}/items/#{id}"
   end

@@ -46,27 +46,33 @@ defmodule Lex.Items.Item.Changes.SetValues do
     removals = Ash.Changeset.get_argument(changeset, :remove_fields) || []
     other_fields = Schema.other_fields(type, previous)
 
-    if Enum.all?(removals, &Map.has_key?(other_fields, &1)) do
-      title = Ash.Changeset.get_attribute(changeset, :title)
-      retained = Map.drop(previous, removals)
+    converting? =
+      changeset.action_type == :update and type["id"] != Items.Item.type_key(changeset.data)
 
-      patch = Map.drop(field_patch(changeset), removals)
+    selecting_type? = changeset.action_type == :create or converting?
 
-      converting? =
-        changeset.action_type == :update and type["id"] != Items.Item.type_key(changeset.data)
+    cond do
+      selecting_type? and Items.TypeVisibility.unlisted?(type["id"], opts) ->
+        Ash.Changeset.add_error(changeset, field: :item_type_id, message: "choose a listed type")
 
-      validate_all? = changeset.action_type == :create or converting?
+      not Enum.all?(removals, &Map.has_key?(other_fields, &1)) ->
+        Ash.Changeset.add_error(changeset,
+          field: :remove_fields,
+          message: "only other fields can be removed"
+        )
 
-      type = if converting?, do: conversion_schema(type, changeset.data, patch, opts), else: type
+      true ->
+        title = Ash.Changeset.get_attribute(changeset, :title)
+        retained = Map.drop(previous, removals)
 
-      type
-      |> prepare_values(title, patch, retained, validate_all?)
-      |> apply_values(changeset)
-    else
-      Ash.Changeset.add_error(changeset,
-        field: :remove_fields,
-        message: "only other fields can be removed"
-      )
+        patch = Map.drop(field_patch(changeset), removals)
+
+        type =
+          if converting?, do: conversion_schema(type, changeset.data, patch, opts), else: type
+
+        type
+        |> prepare_values(title, patch, retained, selecting_type?)
+        |> apply_values(changeset)
     end
   end
 
