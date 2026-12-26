@@ -2,16 +2,28 @@ defmodule LexWeb.Live.PageEditor.Items do
   use LexWeb, :live_view
   use LiveDelegate, path: [:item_picker]
 
-  alias LexWeb.Live.Item.Picker
+  alias LexWeb.Live.Item
 
   def on_mount(_params, _session, socket), do: reset(socket)
   def reset(socket), do: delegate_assign(socket, nil)
 
   def open_event, do: delegate_event("open")
 
+  def preview_event, do: delegate_event("preview")
+
   @impl true
+  def handle_event("preview", %{"id" => id}, socket) do
+    html =
+      case Item.load(id, socket.assigns.scope) do
+        {:ok, data} -> Item.Preview.to_html(data)
+        :unavailable -> nil
+      end
+
+    {:reply, %{html: html}, socket}
+  end
+
   def handle_event("open", _params, socket) do
-    case Picker.load(socket.assigns.scope) do
+    case Item.Picker.load(socket.assigns.scope) do
       {:ok, picker} ->
         {:noreply, delegate_assign(socket, picker)}
 
@@ -22,7 +34,7 @@ defmodule LexWeb.Live.PageEditor.Items do
   end
 
   def handle_event("filter", %{"id" => id}, socket) do
-    picker = Picker.toggle_filter(socket.assigns.item_picker, id)
+    picker = Item.Picker.toggle_filter(socket.assigns.item_picker, id)
     {:noreply, delegate_assign(socket, picker)}
   end
 
@@ -58,7 +70,7 @@ defmodule LexWeb.Live.PageEditor.Items do
             <.icon name="hero-x-mark" />
           </button>
         </div>
-        <Picker.render
+        <Item.Picker.render
           picker={@picker}
           on_filter={delegate_event("filter")}
           on_select={delegate_event("select")}

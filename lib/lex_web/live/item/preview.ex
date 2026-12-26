@@ -4,6 +4,12 @@ defmodule LexWeb.Live.Item.Preview do
   alias Lex.Items
   alias LexWeb.Live.Item.Components
 
+  def to_html(%{item: item, type: type}) do
+    render(%{__changed__: nil, item: item, type: type})
+    |> Phoenix.HTML.Safe.to_iodata()
+    |> IO.iodata_to_binary()
+  end
+
   attr :item, :map, required: true
   attr :type, :map, required: true
 

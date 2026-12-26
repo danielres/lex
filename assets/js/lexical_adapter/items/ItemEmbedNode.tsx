@@ -8,12 +8,24 @@ import {
   stringValue,
   withAccessors,
 } from 'lexical';
+import {useEffect, useRef, useState} from 'react';
 
 const itemSchema = nodeSchema<ItemEmbedNode>()({
   itemId: withAccessors(stringValue(), {getter: {field: '__itemId'}}),
 });
 
 function ItemEmbed({itemId, nodeKey}: {itemId: string; nodeKey: NodeKey}) {
+  const root = useRef<HTMLDivElement>(null);
+  const [html, setHtml] = useState<string | null>();
+  useEffect(() => {
+    root.current?.dispatchEvent(
+      new CustomEvent('lexical:item-preview', {
+        bubbles: true,
+        detail: {id: itemId, render: setHtml},
+      }),
+    );
+  }, [itemId]);
+
   const editable = useLexicalEditable();
   const [selected, setSelected, clearSelection] =
     useLexicalNodeSelection(nodeKey);
@@ -21,6 +33,7 @@ function ItemEmbed({itemId, nodeKey}: {itemId: string; nodeKey: NodeKey}) {
   return (
     <div
       className={`rounded border p-2 text-sm ${selected ? 'border-info' : 'border-base-content/20'}`}
+      ref={root}
       data-item-id={itemId}
       onClick={(event) => {
         if (!editable) return;
@@ -29,7 +42,16 @@ function ItemEmbed({itemId, nodeKey}: {itemId: string; nodeKey: NodeKey}) {
         setSelected(true);
       }}
     >
-      Item · {itemId}
+      {html ? (
+        <div
+          className="grid grid-cols-[1fr_auto] items-baseline gap-x-4"
+          dangerouslySetInnerHTML={{__html: html}}
+        />
+      ) : (
+        <span className="opacity-60">
+          {html === null ? 'Item unavailable' : 'Loading item…'}
+        </span>
+      )}
     </div>
   );
 }
@@ -68,6 +90,12 @@ export class ItemEmbedNode extends DecoratorBlockNode {
   }
 
   decorate() {
-    return <ItemEmbed itemId={this.getItemId()} nodeKey={this.getKey()} />;
+    return (
+      <ItemEmbed
+        key={this.getItemId()}
+        itemId={this.getItemId()}
+        nodeKey={this.getKey()}
+      />
+    );
   }
 }

@@ -34,7 +34,12 @@ defmodule LexWeb.Live.PageEditor do
     assigns = assigns |> assign(editable?: editable?)
 
     ~H"""
-    <div class={["stacked", @class]}>
+    <div
+      class={["stacked", @class]}
+      data-item-preview-event={This.Items.preview_event()}
+      id={"editor-items-#{@page.id}"}
+      phx-hook="EditorItems"
+    >
       <section
         class={["flex min-w-0 flex-col", @live_action == :revisions && "invisible"]}
         id="current-page-editor"

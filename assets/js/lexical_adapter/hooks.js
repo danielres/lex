@@ -17,6 +17,14 @@ const collaboratorFromElement = (element) => {
 }
 
 export const createLexicalHooks = (csrfToken) => ({
+  EditorItems: {
+    mounted() {
+      this.el.addEventListener('lexical:item-preview', ({detail: {id, render}}) => {
+        this.pushEvent(this.el.dataset.itemPreviewEvent, {id}, ({html}) => render(html))
+      })
+    },
+  },
+
   ItemPicker: {
     mounted() {
       this.el.addEventListener('cancel', (event) => {
