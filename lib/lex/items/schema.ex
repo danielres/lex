@@ -6,6 +6,8 @@ defmodule Lex.Items.Schema do
   @schema_keys ~w(name fields automations) ++ @layouts
   @title_field %{"key" => "title", "label" => "Title", "type" => "text", "required" => true}
 
+  def slug(schema), do: Utils.Slugify.generate(schema["name"])
+
   def blank_json, do: to_json(%{"name" => "", "fields" => [@title_field]})
 
   @external_resource Path.join(__DIR__, "schema/schema.json")

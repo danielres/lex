@@ -54,9 +54,27 @@ defmodule Lex.ItemsTest do
              Ash.update(edited, %{author_id: member.membership.id}, scope: member)
   end
 
+  test "type slugs are unique within a space, including presets" do
+    scope = create_scope()
+    other = create_scope("Other Space", scope.user)
+
+    schema =
+      Presets.fetch("contact") |> Items.Schema.payload() |> Map.put("name", "Médecin général")
+
+    assert Items.Schema.slug(schema) == "médecin-général"
+    type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
+    assert {:ok, _} = Ash.update(type, %{schema: schema}, scope: scope)
+    assert {:ok, _} = Ash.create(Items.Type, %{schema: schema}, scope: other)
+
+    for name <- ["...", "CONTACT", "Médecin-Général"] do
+      assert {:error, _} =
+               Ash.create(Items.Type, %{schema: Map.put(schema, "name", name)}, scope: scope)
+    end
+  end
+
   test "a stale schema edit cannot overwrite a newer version" do
     scope = create_scope()
-    schema = Presets.fetch("contact") |> Items.Schema.payload()
+    schema = Presets.fetch("contact") |> Items.Schema.payload() |> Map.put("name", "Client")
     type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
     latest = Map.put(schema, "name", "Person")
     Ash.update!(type, %{schema: latest}, scope: scope)
@@ -77,7 +95,7 @@ defmodule Lex.ItemsTest do
     assert {:ok, _membership} =
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
-    schema = Presets.fetch("contact") |> Map.delete("id")
+    schema = Presets.fetch("contact") |> Map.delete("id") |> Map.put("name", "Client")
     type = Ash.create!(Items.Type, %{schema: schema}, scope: owner)
     attrs = %{title: "Contact", item_type_id: type.id}
     item = Ash.create!(Items.Item, attrs, scope: member)
@@ -104,7 +122,7 @@ defmodule Lex.ItemsTest do
 
   test "writes validate fields and preserve omitted values after a schema edit" do
     scope = create_scope()
-    schema = Presets.fetch("contact") |> Map.delete("id")
+    schema = Presets.fetch("contact") |> Map.delete("id") |> Map.put("name", "Client")
     type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
     attrs = %{item_type_id: type.id, title: "Alice", fields: %{"phone" => "123"}}
     item = Ash.create!(Items.Item, attrs, scope: scope)
@@ -184,7 +202,7 @@ defmodule Lex.ItemsTest do
     scope = create_scope()
     member = join_space(scope)
     other = create_scope("Other Space", scope.user)
-    schema = Presets.fetch("contact") |> Items.Schema.payload()
+    schema = Presets.fetch("contact") |> Items.Schema.payload() |> Map.put("name", "Client")
     foreign = Ash.create!(Items.Type, %{schema: schema}, scope: other)
     item = Ash.create!(Items.Item, %{preset_key: "contact", title: "Test"}, scope: scope)
     assert {:error, _} = Ash.update(item, %{type_key: foreign.id}, scope: scope)

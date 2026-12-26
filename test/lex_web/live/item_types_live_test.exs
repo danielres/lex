@@ -13,7 +13,7 @@ defmodule LexWeb.ItemTypesLiveTest do
     current_user: user
   } do
     scope = create_scope("Test Space", user)
-    schema = Schema.Presets.fetch("contact") |> Schema.payload()
+    schema = Schema.Presets.fetch("contact") |> Schema.payload() |> Map.put("name", "Client")
     type = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/types/#{type.id}")
