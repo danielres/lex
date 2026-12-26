@@ -90,7 +90,6 @@ defmodule LexWeb.PageLive.Backlinks do
       active?={open?(@backlinks)}
       aria-expanded={to_string(open?(@backlinks))}
       data-testid="backlinks-toggle"
-      disabled={!@backlinks.available?}
       icon="hero-link-mini"
       phx-click={delegate_event("toggle")}
       title="Backlinks"

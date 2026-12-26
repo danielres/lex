@@ -315,7 +315,11 @@ defmodule LexWeb.PageLive do
               </:content>
             </Dropdown.render>
 
-            <This.Backlinks.render_button :if={@live_action == :show} backlinks={@backlinks} />
+            <This.Backlinks.render_button
+              :if={@live_action == :show && @backlinks.available?}
+              backlinks={@backlinks}
+            />
+
             <Relevancy.render_button :if={@show_relevancy?} data={@relevancy} class="ml-auto" />
             <PageEditor.render_button :if={@can_edit?} active?={false} saving?={false} />
           </:actions>
