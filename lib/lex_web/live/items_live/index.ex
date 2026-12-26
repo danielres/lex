@@ -171,6 +171,9 @@ defmodule LexWeb.ItemsLive.Index do
     """
   end
 
+  def type_counts(index),
+    do: Enum.frequencies_by(index.type_keys || %{}, fn {_id, key} -> key end)
+
   attr :class, :any, default: ""
   attr :index, :map, required: true
   attr :types, :list, required: true
@@ -178,7 +181,7 @@ defmodule LexWeb.ItemsLive.Index do
 
   def render_filters(assigns) do
     index = assigns.index
-    counts = Enum.frequencies_by(index.type_keys || %{}, fn {_id, key} -> key end)
+    counts = type_counts(index)
 
     filters =
       for {slug, type} <- View.Types.by_slug(assigns.types), count = counts[type["id"]] do
@@ -191,21 +194,15 @@ defmodule LexWeb.ItemsLive.Index do
 
     ~H"""
     <div :if={@filters != []} class={[@class]}>
-      <.link
+      <View.Components.type_button
         :for={filter <- @filters}
-        patch={filter.path}
+        active?={filter.active?}
+        count={filter.count}
         data-testid="item-filter"
-        aria-current={filter.active? && "true"}
-        class={[
-          "btn btn-sm small-caps pr-1 border-none",
-          if(filter.active?,
-            do: "btn-info",
-            else: "bg-base-100/80 opacity-60 hover:opacity-100 transition"
-          )
-        ]}
+        patch={filter.path}
       >
-        {filter.name} <sup class="opacity-80 font-bold">{filter.count}</sup>
-      </.link>
+        {filter.name}
+      </View.Components.type_button>
     </div>
     """
   end

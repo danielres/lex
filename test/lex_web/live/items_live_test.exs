@@ -116,8 +116,8 @@ defmodule LexWeb.ItemsLiveTest do
       view |> element("[data-testid='item-change-type']") |> render_click()
 
       view
-      |> form("[data-testid='item-type-selector']", item: %{type_id: "contact"})
-      |> render_change()
+      |> element("[data-testid='item-type-option']", "Contact")
+      |> render_click()
 
       assert has_element?(view, "[data-testid='item-other-fields']")
       view |> element("[data-testid='item-remove-field']") |> render_click()
@@ -158,8 +158,8 @@ defmodule LexWeb.ItemsLiveTest do
     view |> element("[data-testid='item-change-type']") |> render_click()
 
     view
-    |> form("[data-testid='item-type-selector']", item: %{type_id: "contact"})
-    |> render_change()
+    |> element("[data-testid='item-type-option']", "Contact")
+    |> render_click()
 
     view |> form("[data-testid='item-form']") |> render_submit()
 

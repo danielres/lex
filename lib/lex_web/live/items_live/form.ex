@@ -20,14 +20,17 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event(
         "choose-type",
-        %{"item" => %{"type_id" => id}},
+        %{"id" => id},
         %{assigns: %{mode: mode}} = socket
       )
       when mode in [:add_item, :edit_item] do
     listed = View.Types.listed(socket.assigns.types, socket.assigns.visibility)
 
+    current = socket.assigns.form.type
+
     case Items.find_type_schema(listed, id) do
       nil -> {:noreply, socket}
+      ^current -> {:noreply, socket}
       type -> {:noreply, switch_type(socket, type)}
     end
   end
@@ -79,14 +82,16 @@ defmodule LexWeb.ItemsLive.Form do
 
   def handle_event(_event, _params, socket), do: {:noreply, socket}
 
-  def open(socket, nil, original) do
-    put_form(socket, type: nil, values: original, choosing_type?: true)
-  end
-
   def open(socket, type, original) do
     socket
     |> clear_lookup()
-    |> put_form(type: type, values: original || %{}, errors: %{}, step: 0)
+    |> put_form(
+      type: type,
+      values: original || %{},
+      choosing_type?: is_nil(type),
+      errors: %{},
+      step: 0
+    )
   end
 
   defp switch_type(socket, type) do
@@ -233,10 +238,12 @@ defmodule LexWeb.ItemsLive.Form do
   attr :class, :string, default: ""
   attr :form, :map, required: true
   attr :mode, :atom, required: true
+  attr :type_counts, :map, required: true
   attr :types, :list, required: true
 
   @impl true
   def render(assigns) do
+    types = Enum.sort_by(assigns.types, &String.downcase(&1["name"]))
     key = assigns.form.type["id"]
     listed? = Enum.any?(assigns.types, &(&1["id"] == key))
     existing? = assigns.mode == :edit_item and not This.Draft.converting?(assigns.form)
@@ -244,30 +251,32 @@ defmodule LexWeb.ItemsLive.Form do
 
     assigns =
       assign(assigns,
-        listed?: listed?,
+        types: types,
+        selected_key: key,
         available?: listed? or existing?,
         can_convert?: can_convert?
       )
 
     ~H"""
     <section class={@class} data-testid="item-editor">
-      <.form
+      <div
         :if={@mode == :add_item or @form.choosing_type?}
+        class="flex flex-wrap gap-2"
+        role="group"
+        aria-label="Type"
         data-testid="item-type-selector"
-        for={%{}}
-        as={:item}
-        phx-change={delegate_event("choose-type")}
       >
-        <.input
-          id="item-type"
-          label="Type"
-          name="item[type_id]"
-          options={Enum.map(@types, &{&1["name"], &1["id"]})}
-          prompt={if !@listed?, do: "Choose a type"}
-          type="select"
-          value={@form.type["id"]}
-        />
-      </.form>
+        <View.Components.type_button
+          :for={type <- @types}
+          active?={@selected_key == type["id"]}
+          count={Map.get(@type_counts, type["id"], 0)}
+          data-testid="item-type-option"
+          phx-click={delegate_event("choose-type")}
+          phx-value-id={type["id"]}
+        >
+          {type["name"]}
+        </View.Components.type_button>
+      </div>
 
       <p :if={@form.type && !@available?} role="alert">
         This type is no longer listed. Choose another type or cancel.

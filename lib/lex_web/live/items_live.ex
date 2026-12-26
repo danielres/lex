@@ -48,7 +48,7 @@ defmodule LexWeb.ItemsLive do
     types = This.Types.listed(socket.assigns.types, socket.assigns.visibility)
 
     if types != [] and Access.can?(socket.assigns.scope, :author_shared_content) do
-      [type | _] = types
+      type = Items.find_type_schema(types, socket.assigns.index.filter_key)
       socket = socket |> assign(:mode, :add_item) |> This.Form.open(type, nil)
       {:noreply, socket}
     else
@@ -263,6 +263,7 @@ defmodule LexWeb.ItemsLive do
         class="space-y-3"
         form={@form}
         mode={@mode}
+        type_counts={This.Index.type_counts(@index)}
         types={@listed_types}
       />
     </Layouts.app>
