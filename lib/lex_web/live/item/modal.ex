@@ -17,9 +17,9 @@ defmodule LexWeb.Live.Item.Modal do
         <Item.Components.type_name :if={@type} name={@type["name"]} class="ml-2" />
       </:title>
       <Item.Details.render item={@item} type={@type} />
-      <div class="modal-action">
+      <:footer>
         <.link class="btn btn-sm" navigate={Path.item(@scope, @item["id"])}>Open item</.link>
-      </div>
+      </:footer>
     </Item.Components.dialog>
     """
   end

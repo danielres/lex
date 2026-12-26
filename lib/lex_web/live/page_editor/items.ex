@@ -60,14 +60,12 @@ defmodule LexWeb.Live.PageEditor.Items do
   @impl true
   def render(%{dialog: %Item.Picker{}} = assigns) do
     ~H"""
-    <Item.Components.dialog id="page-item-picker" on_close={delegate_event("cancel")}>
-      <:title>Insert item</:title>
-      <Item.Picker.render
-        picker={@dialog}
-        on_filter={delegate_event("filter")}
-        on_select={delegate_event("select")}
-      />
-    </Item.Components.dialog>
+    <Item.Picker.render
+      picker={@dialog}
+      on_close={delegate_event("cancel")}
+      on_filter={delegate_event("filter")}
+      on_select={delegate_event("select")}
+    />
     """
   end
 

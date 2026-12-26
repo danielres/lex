@@ -27,32 +27,38 @@ defmodule LexWeb.Live.Item.Picker do
   end
 
   attr :picker, :map, required: true
+  attr :on_close, :string, required: true
   attr :on_filter, :string, required: true
   attr :on_select, :string, required: true
 
   def render(assigns) do
     ~H"""
-    <Item.Components.type_buttons
-      class="flex flex-wrap gap-2 pb-3"
-      on_select={@on_filter}
-      options={options(@picker)}
-    />
-    <p :if={@picker.entries == []} class="text-sm opacity-70">No items yet.</p>
-    <div class="grid grid-cols-[1fr_auto] gap-x-4">
-      <button
-        :for={item <- @picker.entries}
-        :if={is_nil(@picker.filter) or @picker.filter == item["type_id"]}
-        class={[
-          "col-span-full grid grid-cols-subgrid items-baseline",
-          "py-2 border-b border-base-content/20 text-left text-sm clickable"
-        ]}
-        phx-click={@on_select}
-        phx-value-id={item["id"]}
-        type="button"
-      >
-        <Item.Preview.render item={item} type={@picker.types[item["type_id"]]} />
-      </button>
-    </div>
+    <Item.Components.dialog id="page-item-picker" on_close={@on_close}>
+      <:title>Insert item</:title>
+      <:header>
+        <Item.Components.type_buttons
+          class="flex flex-wrap gap-2 pb-3"
+          on_select={@on_filter}
+          options={options(@picker)}
+        />
+      </:header>
+      <p :if={@picker.entries == []} class="text-sm opacity-70">No items yet.</p>
+      <div class="grid grid-cols-[1fr_auto] gap-x-4">
+        <button
+          :for={item <- @picker.entries}
+          :if={is_nil(@picker.filter) or @picker.filter == item["type_id"]}
+          class={[
+            "col-span-full grid grid-cols-subgrid items-baseline",
+            "py-2 border-b border-base-content/20 text-left text-sm clickable"
+          ]}
+          phx-click={@on_select}
+          phx-value-id={item["id"]}
+          type="button"
+        >
+          <Item.Preview.render item={item} type={@picker.types[item["type_id"]]} />
+        </button>
+      </div>
+    </Item.Components.dialog>
     """
   end
 end
