@@ -30,12 +30,12 @@ defmodule LexWeb.ItemsLive do
   end
 
   @impl true
-  def handle_params(_params, _uri, %{assigns: %{live_action: :index}} = socket) do
-    {:noreply, reset(socket)}
+  def handle_params(params, _uri, %{assigns: %{live_action: :index}} = socket) do
+    {:noreply, socket |> reset() |> This.Index.filter(params["filter"])}
   end
 
   def handle_params(%{"id" => id}, _uri, socket) do
-    {:noreply, socket |> reset() |> open(id)}
+    {:noreply, socket |> reset() |> This.Index.ensure_loaded() |> open(id)}
   end
 
   @impl true
@@ -214,9 +214,9 @@ defmodule LexWeb.ItemsLive do
       </:page_extras>
 
       <This.Index.render
-        class={@mode != :list && "hidden"}
+        class={[@mode != :list && "hidden", "space-y-2"]}
         scope={@scope}
-        empty?={MapSet.size(@index.preview_ids) == 0}
+        index={@index}
         item_stream={@streams.items}
         types={@types}
       />

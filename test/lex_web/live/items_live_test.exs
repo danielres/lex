@@ -8,6 +8,31 @@ defmodule LexWeb.ItemsLiveTest do
 
   setup :authenticate
 
+  test "type filters switch and clear through URL patches", %{conn: conn, current_user: user} do
+    scope = create_scope("Test Space", user)
+    Ash.create!(Item, %{preset_key: "contact", title: "Alice"}, scope: scope)
+
+    schema =
+      Lex.Items.Schema.Presets.fetch("contact")
+      |> Lex.Items.Schema.payload()
+      |> Map.put("name", "Family Doctor")
+
+    type = Ash.create!(Lex.Items.Type, %{schema: schema}, scope: scope)
+    Ash.create!(Item, %{item_type_id: type.id, title: "Bob"}, scope: scope)
+    {:ok, view, _} = live(conn, ~p"/test-space/items?filter=family-doctor")
+    preview = "[data-testid='item-preview']"
+    filter = "[data-testid='item-filter']"
+    assert has_element?(view, preview, "Bob")
+    refute has_element?(view, preview, "Alice")
+    view |> element(filter, "Contact") |> render_click()
+    assert_patch(view, ~p"/test-space/items?filter=contact")
+    assert has_element?(view, preview, "Alice")
+    refute has_element?(view, preview, "Bob")
+    view |> element(filter, "Contact") |> render_click()
+    assert_patch(view, ~p"/test-space/items")
+    assert has_element?(view, preview, "Bob")
+  end
+
   test "item detail can be opened directly and edited at the same URL", %{
     conn: conn,
     current_user: user

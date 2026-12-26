@@ -10,6 +10,12 @@ defmodule LexWeb.ItemsLive.Types do
   def for_item(_types, nil), do: nil
   def for_item(types, %{"type_id" => id}), do: Items.find_type_schema(types, id)
 
+  def by_slug(types) do
+    for {slug, [type]} <- Enum.group_by(types, &Items.Schema.slug/1), slug != "", into: %{} do
+      {slug, type}
+    end
+  end
+
   def load(socket) do
     case Items.list_type_schemas(socket.assigns.scope) do
       {:ok, types} ->
