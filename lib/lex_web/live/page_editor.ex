@@ -110,6 +110,7 @@ defmodule LexWeb.Live.PageEditor do
       data-save-request-event={This.Editing.save_request_event()}
       data-space-id={@scope.space.id}
       id={"lexical-editor-#{@page.id}"}
+      data-item-picker-event={This.Items.open_event()}
       phx-hook="LexicalEditor"
       phx-update="ignore"
     />
