@@ -4,6 +4,7 @@ defmodule LexWeb.ItemsLive.Index do
 
   alias Lex.Items
   alias LexWeb.ItemsLive, as: View
+  alias LexWeb.Live.Item
   alias LexWeb.Router.Path
 
   def on_mount(_params, _session, socket) do
@@ -84,7 +85,7 @@ defmodule LexWeb.ItemsLive.Index do
         socket
         |> delegate_assign(:filter_key, key)
         |> delegate_assign(:type_keys, type_keys)
-        |> stream(:items, Enum.map(records, &View.to_entry/1), reset: true)
+        |> stream(:items, Enum.map(records, &Item.to_entry/1), reset: true)
       end
     else
       {:error, _error} -> put_flash(socket, :error, "Could not load items.")
@@ -117,7 +118,7 @@ defmodule LexWeb.ItemsLive.Index do
     socket =
       cond do
         is_nil(index.filter_key) or key == index.filter_key ->
-          stream_insert(socket, :items, View.to_entry(item), at: 0)
+          stream_insert(socket, :items, Item.to_entry(item), at: 0)
 
         index.type_keys[item.id] == index.filter_key ->
           stream_delete(socket, :items, %{"id" => item.id})
@@ -189,20 +190,6 @@ defmodule LexWeb.ItemsLive.Index do
   attr :type, :map, required: true
 
   defp item_row(assigns) do
-    fields =
-      if assigns.type, do: Items.Schema.presentation_fields(assigns.type, "preview"), else: []
-
-    previews =
-      for field <- fields,
-          field.key != "title",
-          value = Items.Schema.item_value(assigns.item, field.key),
-          value != "" do
-        {type, value} = preview_value(field.type, value)
-        {field.label, type, value}
-      end
-
-    assigns = assign(assigns, :previews, previews)
-
     ~H"""
     <.link
       data-testid="item-preview"
@@ -217,29 +204,8 @@ defmodule LexWeb.ItemsLive.Index do
         "text-sm"
       ]}
     >
-      <div class="flex flex-wrap min-w-0 items-baseline gap-x-2">
-        <span class="truncate max-w-64">{@item["title"]}</span>
-        <span
-          :for={{label, type, value} <- @previews}
-          class="shrink-[13] max-w-42 truncate text-xs opacity-60"
-        >
-          <View.Components.FieldValue.render label={label} type={type} value={value} />
-        </span>
-      </div>
-      <View.Components.type_name :if={@type} name={@type["name"]} class="justify-self-end" />
+      <Item.Preview.render item={@item} type={@type} />
     </.link>
     """
   end
-
-  defp preview_value("url", value) do
-    host = URI.parse(value).host || value
-    {"text", String.replace_prefix(host, "www.", "")}
-  end
-
-  defp preview_value("multiline_text", value) do
-    first_line = value |> String.split(["\n", "\r"], parts: 2) |> hd()
-    {"text", first_line}
-  end
-
-  defp preview_value(type, value), do: {type, value}
 end

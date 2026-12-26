@@ -5,6 +5,7 @@ defmodule LexWeb.ItemsLive.Form do
   alias __MODULE__, as: This
   alias Lex.Items
   alias LexWeb.ItemsLive, as: View
+  alias LexWeb.Live.Item
 
   require Logger
 
@@ -63,7 +64,7 @@ defmodule LexWeb.ItemsLive.Form do
   def handle_event("save", params, %{assigns: %{mode: mode}} = socket)
       when mode in [:add_item, :edit_item] do
     socket = change(socket, form_params(params))
-    original = View.to_entry(socket.assigns.item)
+    original = Item.to_entry(socket.assigns.item)
     draft = socket.assigns.form
 
     case This.Draft.submit(draft, original, socket.assigns.types) do

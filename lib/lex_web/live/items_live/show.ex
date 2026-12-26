@@ -3,6 +3,7 @@ defmodule LexWeb.ItemsLive.Show do
 
   alias Lex.Items.Schema
   alias LexWeb.ItemsLive, as: View
+  alias LexWeb.Live.Item
 
   attr :class, :string, default: ""
   attr :item, :map, required: true
@@ -34,7 +35,7 @@ defmodule LexWeb.ItemsLive.Show do
                   {field.label}
                 </dt>
                 <dd class="text-sm opacity-80 break-words">
-                  <View.Components.FieldValue.render
+                  <Item.Components.FieldValue.render
                     label={field.label}
                     type={field.type}
                     value={value}

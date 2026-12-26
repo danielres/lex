@@ -2,7 +2,7 @@ defmodule LexWeb.ItemsLive.Form.Field do
   use LexWeb, :html
 
   alias Lex.Items.Schema
-  alias LexWeb.ItemsLive, as: View
+  alias LexWeb.Live.Item
 
   attr :automation?, :boolean, required: true
   attr :credit, :map, required: true
@@ -13,7 +13,7 @@ defmodule LexWeb.ItemsLive.Form.Field do
   def render(%{field: %Schema.Field{type: "image", readonly?: true}} = assigns) do
     ~H"""
     <div :if={@value not in [nil, ""]}>
-      <View.Components.FieldValue.render label={@field.label} type="image" value={@value} />
+      <Item.Components.FieldValue.render label={@field.label} type="image" value={@value} />
       <.attribution credit={@credit} />
     </div>
     """

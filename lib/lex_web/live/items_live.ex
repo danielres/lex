@@ -8,6 +8,7 @@ defmodule LexWeb.ItemsLive do
   alias Lex.Items
   alias Lex.Scope
   alias Lex.Topics.Topic
+  alias LexWeb.Live.Item
   alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.Router.Path
   alias LexWeb.UI
@@ -58,7 +59,7 @@ defmodule LexWeb.ItemsLive do
 
   def handle_event("edit", _params, %{assigns: %{mode: :view}} = socket) do
     if Access.can?(socket.assigns.scope, :author_shared_content) do
-      item = to_entry(socket.assigns.item)
+      item = Item.to_entry(socket.assigns.item)
       type = This.Types.for_item(socket.assigns.types, item)
 
       socket =
@@ -168,20 +169,9 @@ defmodule LexWeb.ItemsLive do
     end
   end
 
-  def to_entry(nil), do: nil
-
-  def to_entry(item) do
-    %{
-      "id" => item.id,
-      "type_id" => Items.Item.type_key(item),
-      "title" => item.title,
-      "fields" => item.fields
-    }
-  end
-
   @impl true
   def render(assigns) do
-    selected = to_entry(assigns.item)
+    selected = Item.to_entry(assigns.item)
 
     selected_type =
       if assigns.mode == :edit_item,
@@ -213,7 +203,7 @@ defmodule LexWeb.ItemsLive do
           </:crumb>
           <:title>
             {page_title(@mode, @selected)}
-            <This.Components.type_name
+            <Item.Components.type_name
               :if={@selected_type}
               name={@selected_type["name"]}
               class="ml-2"
@@ -235,7 +225,7 @@ defmodule LexWeb.ItemsLive do
         <Relevancy.render data={@relevancy} scope={@scope} />
       </:page_extras>
 
-      <This.Components.type_buttons
+      <Item.Components.type_buttons
         :if={@mode in [:list, :add_item] or @form.choosing_type?}
         class={[
           "flex gap-2 pb-3",
