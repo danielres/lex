@@ -24,6 +24,10 @@ defmodule LexWeb.ItemsLiveTest do
     filter = "[data-testid='item-filter']"
     assert has_element?(view, preview, "Bob")
     refute has_element?(view, preview, "Alice")
+    view |> element(preview, "Bob") |> render_click()
+    view |> element("[data-testid='items-return']") |> render_click()
+    assert_patch(view, ~p"/test-space/items?filter=family-doctor")
+    refute has_element?(view, preview, "Alice")
     view |> element(filter, "Contact") |> render_click()
     assert_patch(view, ~p"/test-space/items?filter=contact")
     assert has_element?(view, preview, "Alice")

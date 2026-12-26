@@ -130,7 +130,7 @@ defmodule LexWeb.ItemsLive do
       _unavailable ->
         socket
         |> put_flash(:error, "Item not found.")
-        |> push_navigate(to: Path.items(socket.assigns.scope), replace: true)
+        |> push_navigate(to: This.Index.path(socket.assigns), replace: true)
     end
   end
 
@@ -141,7 +141,7 @@ defmodule LexWeb.ItemsLive do
   end
 
   def deleted(%{assigns: %{item: %{id: id}}} = socket, id),
-    do: push_patch(socket, to: Path.items(socket.assigns.scope), replace: true)
+    do: push_patch(socket, to: This.Index.path(socket.assigns), replace: true)
 
   def deleted(socket, _id), do: socket
 
@@ -190,7 +190,12 @@ defmodule LexWeb.ItemsLive do
         <Layouts.page_head done_event={done_event(@mode)}>
           <:crumb>
             <span :if={@live_action == :index} class="opacity-80">Items</span>
-            <.link :if={@live_action == :show} class="clickable" patch={Path.items(@scope)}>
+            <.link
+              :if={@live_action == :show}
+              class="clickable"
+              data-testid="items-return"
+              patch={This.Index.path(%{scope: @scope, index: @index, types: @types})}
+            >
               Items
             </.link>
           </:crumb>

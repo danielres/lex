@@ -15,6 +15,15 @@ defmodule LexWeb.ItemsLive.Index do
   def ensure_loaded(%{assigns: %{index: %{type_keys: nil}}} = socket), do: load(socket, nil)
   def ensure_loaded(socket), do: socket
 
+  def path(%{scope: scope, index: %{filter_key: nil}}), do: Path.items(scope)
+
+  def path(assigns) do
+    key = assigns.index.filter_key
+    type = Items.find_type_schema(assigns.types, key)
+    slug = if type, do: Items.Schema.slug(type)
+    Path.items(assigns.scope, slug)
+  end
+
   def filter(socket, slug) do
     type = if slug, do: View.Types.by_slug(socket.assigns.types)[slug]
     key = type["id"]
