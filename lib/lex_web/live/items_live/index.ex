@@ -148,7 +148,6 @@ defmodule LexWeb.ItemsLive.Index do
   def render(assigns) do
     ~H"""
     <section class={@class}>
-      <.render_filters index={@index} types={@types} scope={@scope} />
       <p :if={@index.type_keys == %{}} class="text-sm opacity-70">No items yet.</p>
 
       <ul
@@ -172,11 +171,12 @@ defmodule LexWeb.ItemsLive.Index do
     """
   end
 
+  attr :class, :any, default: ""
   attr :index, :map, required: true
   attr :types, :list, required: true
   attr :scope, Lex.Scope, required: true
 
-  defp render_filters(assigns) do
+  def render_filters(assigns) do
     index = assigns.index
     counts = Enum.frequencies_by(index.type_keys || %{}, fn {_id, key} -> key end)
 
@@ -190,18 +190,21 @@ defmodule LexWeb.ItemsLive.Index do
     assigns = assign(assigns, :filters, Enum.sort_by(filters, &String.downcase(&1.name)))
 
     ~H"""
-    <div :if={@filters != []} class="flex flex-wrap gap-2">
+    <div :if={@filters != []} class={[@class]}>
       <.link
         :for={filter <- @filters}
         patch={filter.path}
         data-testid="item-filter"
         aria-current={filter.active? && "true"}
         class={[
-          "btn btn-sm clickable small-caps",
-          if(filter.active?, do: "btn-info", else: "bg-base-100/50")
+          "btn btn-sm small-caps pr-1 border-none",
+          if(filter.active?,
+            do: "btn-info",
+            else: "bg-base-100/80 opacity-60 hover:opacity-100 transition"
+          )
         ]}
       >
-        {filter.name} <sup>{filter.count}</sup>
+        {filter.name} <sup class="opacity-80 font-bold">{filter.count}</sup>
       </.link>
     </div>
     """

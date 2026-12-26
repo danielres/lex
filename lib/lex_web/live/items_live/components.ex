@@ -6,7 +6,7 @@ defmodule LexWeb.ItemsLive.Components do
 
   def type_name(assigns) do
     ~H"""
-    <span class={["text-sm opacity-70 small-caps", @class]}>{@name}</span>
+    <span class={["text-xs opacity-70 small-caps", @class]}>{@name}</span>
     """
   end
 end

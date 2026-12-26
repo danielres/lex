@@ -224,8 +224,16 @@ defmodule LexWeb.ItemsLive do
         <Relevancy.render data={@relevancy} scope={@scope} />
       </:page_extras>
 
+      <This.Index.render_filters
+        :if={@mode == :list}
+        class="flex sm:flex-wrap gap-2 max-sm:overflow-x-auto pb-3"
+        index={@index}
+        scope={@scope}
+        types={@types}
+      />
+
       <This.Index.render
-        class={[@mode != :list && "hidden", "space-y-2"]}
+        class={@mode != :list && "hidden"}
         scope={@scope}
         index={@index}
         item_stream={@streams.items}
