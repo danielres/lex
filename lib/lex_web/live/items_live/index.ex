@@ -174,37 +174,14 @@ defmodule LexWeb.ItemsLive.Index do
   def type_counts(index),
     do: Enum.frequencies_by(index.type_keys || %{}, fn {_id, key} -> key end)
 
-  attr :class, :any, default: ""
-  attr :index, :map, required: true
-  attr :types, :list, required: true
-  attr :scope, Lex.Scope, required: true
-
-  def render_filters(assigns) do
-    index = assigns.index
+  def filters(index, types, scope) do
     counts = type_counts(index)
 
-    filters =
-      for {slug, type} <- View.Types.by_slug(assigns.types), count = counts[type["id"]] do
-        active? = index.filter_key == type["id"]
-        path = Path.items(assigns.scope, unless(active?, do: slug))
-        %{name: type["name"], count: count, active?: active?, path: path}
-      end
-
-    assigns = assign(assigns, :filters, Enum.sort_by(filters, &String.downcase(&1.name)))
-
-    ~H"""
-    <div :if={@filters != []} class={[@class]}>
-      <View.Components.type_button
-        :for={filter <- @filters}
-        active?={filter.active?}
-        count={filter.count}
-        data-testid="item-filter"
-        patch={filter.path}
-      >
-        {filter.name}
-      </View.Components.type_button>
-    </div>
-    """
+    for {slug, type} <- View.Types.by_slug(types), count = counts[type["id"]] do
+      active? = index.filter_key == type["id"]
+      path = Path.items(scope, unless(active?, do: slug))
+      %{id: type["id"], name: type["name"], count: count, active?: active?, patch: path}
+    end
   end
 
   attr :scope, :map, required: true

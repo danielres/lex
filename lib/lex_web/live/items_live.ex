@@ -235,12 +235,18 @@ defmodule LexWeb.ItemsLive do
         <Relevancy.render data={@relevancy} scope={@scope} />
       </:page_extras>
 
-      <This.Index.render_filters
-        :if={@mode == :list}
-        class="flex sm:flex-wrap gap-2 max-sm:overflow-x-auto pb-3"
-        index={@index}
-        scope={@scope}
-        types={@types}
+      <This.Components.type_buttons
+        :if={@mode in [:list, :add_item] or @form.choosing_type?}
+        class={[
+          "flex gap-2 pb-3",
+          if(@mode == :list, do: "sm:flex-wrap max-sm:overflow-x-auto", else: "flex-wrap")
+        ]}
+        on_select={if @mode != :list, do: This.Form.choose_type_event()}
+        options={
+          if @mode == :list,
+            do: This.Index.filters(@index, @types, @scope),
+            else: This.Form.type_options(@form, @listed_types, This.Index.type_counts(@index))
+        }
       />
 
       <This.Index.render
@@ -263,7 +269,6 @@ defmodule LexWeb.ItemsLive do
         class="space-y-3"
         form={@form}
         mode={@mode}
-        type_counts={This.Index.type_counts(@index)}
         types={@listed_types}
       />
     </Layouts.app>

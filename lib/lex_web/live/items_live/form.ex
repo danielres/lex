@@ -234,16 +234,23 @@ defmodule LexWeb.ItemsLive.Form do
 
   def finish_lookup(socket, _result), do: socket
 
+  def type_options(form, types, counts) do
+    for type <- types do
+      id = type["id"]
+      %{id: id, name: type["name"], count: Map.get(counts, id, 0), active?: form.type["id"] == id}
+    end
+  end
+
+  def choose_type_event, do: delegate_event("choose-type")
+
   attr :can_author?, :boolean, required: true
   attr :class, :string, default: ""
   attr :form, :map, required: true
   attr :mode, :atom, required: true
-  attr :type_counts, :map, required: true
   attr :types, :list, required: true
 
   @impl true
   def render(assigns) do
-    types = Enum.sort_by(assigns.types, &String.downcase(&1["name"]))
     key = assigns.form.type["id"]
     listed? = Enum.any?(assigns.types, &(&1["id"] == key))
     existing? = assigns.mode == :edit_item and not This.Draft.converting?(assigns.form)
@@ -251,33 +258,12 @@ defmodule LexWeb.ItemsLive.Form do
 
     assigns =
       assign(assigns,
-        types: types,
-        selected_key: key,
         available?: listed? or existing?,
         can_convert?: can_convert?
       )
 
     ~H"""
     <section class={@class} data-testid="item-editor">
-      <div
-        :if={@mode == :add_item or @form.choosing_type?}
-        class="flex flex-wrap gap-2"
-        role="group"
-        aria-label="Type"
-        data-testid="item-type-selector"
-      >
-        <View.Components.type_button
-          :for={type <- @types}
-          active?={@selected_key == type["id"]}
-          count={Map.get(@type_counts, type["id"], 0)}
-          data-testid="item-type-option"
-          phx-click={delegate_event("choose-type")}
-          phx-value-id={type["id"]}
-        >
-          {type["name"]}
-        </View.Components.type_button>
-      </div>
-
       <p :if={@form.type && !@available?} role="alert">
         This type is no longer listed. Choose another type or cancel.
       </p>

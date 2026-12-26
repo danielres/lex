@@ -10,16 +10,32 @@ defmodule LexWeb.ItemsLive.Components do
     """
   end
 
-  attr :active?, :boolean, required: true
-  attr :patch, :string, default: nil
-  attr :count, :integer, required: true
-  attr :rest, :global
-  slot :inner_block, required: true
+  attr :class, :any, default: ""
+  attr :on_select, :string, default: nil
+  attr :options, :list, required: true
 
-  def type_button(assigns) do
+  def type_buttons(assigns) do
+    assigns = assign(assigns, :options, Enum.sort_by(assigns.options, &String.downcase(&1.name)))
+
+    ~H"""
+    <ul
+      id="item-type-buttons"
+      aria-label="Type"
+      class={[@options != [] && @class]}
+      data-testid={@on_select && "item-type-selector"}
+      phx-hook="AutoAnimate"
+    >
+      <li :for={option <- @options} id={"item-type-button-#{option.id}"}>
+        <.type_button option={option} on_select={@on_select} />
+      </li>
+    </ul>
+    """
+  end
+
+  defp type_button(assigns) do
     classes = [
       "btn btn-sm small-caps border-none pr-1",
-      if(assigns.active?,
+      if(assigns.option.active?,
         do: "btn-info",
         else: "bg-base-100/80 opacity-60 hover:opacity-100 transition"
       )
@@ -28,21 +44,32 @@ defmodule LexWeb.ItemsLive.Components do
     assigns = assign(assigns, :classes, classes)
 
     ~H"""
-    <.link :if={@patch} patch={@patch} class={@classes} aria-current={@active? && "true"} {@rest}>
-      <.type_label count={@count}>{render_slot(@inner_block)}</.type_label>
-    </.link>
-    <button :if={!@patch} type="button" class={@classes} aria-pressed={to_string(@active?)} {@rest}>
-      <.type_label count={@count}>{render_slot(@inner_block)}</.type_label>
+    <button
+      :if={@on_select}
+      aria-pressed={to_string(@option.active?)}
+      class={@classes}
+      data-testid="item-type-option"
+      phx-click={@on_select}
+      phx-value-id={@option.id}
+      type="button"
+    >
+      <.type_label option={@option} />
     </button>
+    <.link
+      :if={!@on_select}
+      aria-current={@option.active? && "true"}
+      class={@classes}
+      data-testid="item-filter"
+      patch={@option.patch}
+    >
+      <.type_label option={@option} />
+    </.link>
     """
   end
 
-  attr :count, :integer, required: true
-  slot :inner_block, required: true
-
   defp type_label(assigns) do
     ~H"""
-    {render_slot(@inner_block)} <sup class="opacity-80 font-bold">{@count}</sup>
+    {@option.name} <sup class="opacity-80 font-bold">{@option.count}</sup>
     """
   end
 end
