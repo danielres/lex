@@ -29,7 +29,7 @@ import Toast from "../../deps/toast/assets/js/toast.js"
 import { AutoAnimate } from "./hooks/AutoAnimate"
 import { CapitalizeFirstLetter } from "./hooks/CapitalizeFirstLetter"
 import { Combobox } from "./hooks/Combobox"
-import { ItemDialog } from "./hooks/ItemDialog.js"
+import { Modal } from "./hooks/Modal.js"
 import { ScrollToTop } from "./hooks/ScrollToTop.js"
 import { ShortcutComponent } from "./hooks/ShortcutComponent.js"
 import { VisualViewportHeight } from "./hooks/VisualViewportHeight.js"
@@ -56,7 +56,7 @@ const liveSocket = new LiveSocket("/live", Socket, {
     AutoAnimate,
     CapitalizeFirstLetter,
     Combobox,
-    ItemDialog,
+    Modal,
     ScrollToTop,
     ShortcutComponent,
     VisualViewportHeight,

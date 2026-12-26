@@ -2,6 +2,7 @@ defmodule LexWeb.Live.Item.Picker do
   use LexWeb, :html
 
   alias Lex.Items
+  alias LexWeb.Components.Modal
   alias LexWeb.Live.Item
 
   defstruct [:entries, :types, :filter]
@@ -33,7 +34,7 @@ defmodule LexWeb.Live.Item.Picker do
 
   def render(assigns) do
     ~H"""
-    <Item.Components.dialog id="page-item-picker" on_close={@on_close}>
+    <Modal.render id="page-item-picker" on_close={@on_close}>
       <:title>Insert item</:title>
       <:header>
         <Item.Components.type_buttons
@@ -58,7 +59,7 @@ defmodule LexWeb.Live.Item.Picker do
           <Item.Preview.render item={item} type={@picker.types[item["type_id"]]} />
         </button>
       </div>
-    </Item.Components.dialog>
+    </Modal.render>
     """
   end
 end

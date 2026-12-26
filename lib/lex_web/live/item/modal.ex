@@ -1,6 +1,7 @@
 defmodule LexWeb.Live.Item.Modal do
   use LexWeb, :html
 
+  alias LexWeb.Components
   alias LexWeb.Live.Item
   alias LexWeb.Router.Path
 
@@ -11,7 +12,7 @@ defmodule LexWeb.Live.Item.Modal do
 
   def render(assigns) do
     ~H"""
-    <Item.Components.dialog id="item-modal" on_close={@on_close}>
+    <Components.Modal.render id="item-modal" on_close={@on_close}>
       <:title>
         {@item["title"]}
         <Item.Components.type_name :if={@type} name={@type["name"]} class="ml-2" />
@@ -20,7 +21,7 @@ defmodule LexWeb.Live.Item.Modal do
       <:footer>
         <.link class="btn btn-sm" navigate={Path.item(@scope, @item["id"])}>Open item</.link>
       </:footer>
-    </Item.Components.dialog>
+    </Components.Modal.render>
     """
   end
 end

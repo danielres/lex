@@ -1,4 +1,4 @@
-export const ItemDialog = {
+export const Modal = {
   mounted() {
     this.trigger = document.activeElement
     this.el.addEventListener("cancel", (event) => {
