@@ -6,12 +6,14 @@ defmodule Lex.Items do
   alias Lex.Accounts.Membership.Access
   alias Lex.Items.Automations
   alias Lex.Items.Item
-  alias Lex.Items.Type
   alias Lex.Items.Schema
+  alias Lex.Items.Type
+  alias Lex.Items.TypeVisibility
 
   resources do
     resource Item
     resource Type
+    resource TypeVisibility
   end
 
   def create(type_key, attrs, scope) do

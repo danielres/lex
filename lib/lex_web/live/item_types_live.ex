@@ -27,12 +27,25 @@ defmodule LexWeb.ItemTypesLive do
   end
 
   @impl true
-  def handle_info(%Notification{resource: Items.Type}, socket),
-    do: {:noreply, load_types(socket)}
+  def handle_info(%Notification{resource: resource}, socket)
+      when resource in [Items.Type, Items.TypeVisibility],
+      do: {:noreply, load_types(socket)}
 
   def handle_info(%Notification{resource: Items.Item}, socket), do: {:noreply, socket}
 
   @impl true
+  def handle_event("set-listed", %{"key" => key, "listed" => listed}, socket) do
+    scope = socket.assigns.scope
+
+    case Items.TypeVisibility.set(key, listed, scope: scope) do
+      {:ok, _visibility} ->
+        {:noreply, socket}
+
+      {:error, _error} ->
+        {:noreply, put_flash(socket, :error, "Could not change type visibility.")}
+    end
+  end
+
   def handle_event("cancel", _params, socket), do: {:noreply, assign(socket, :form, nil)}
 
   def handle_event("add-type", _params, %{assigns: %{form: nil}} = socket) do
@@ -102,7 +115,9 @@ defmodule LexWeb.ItemTypesLive do
         class="max-w-2xl space-y-3"
         scope={@scope}
         types={@types}
+        visibility={@visibility}
       />
+
       <ItemTypeLive.Editor.render
         :if={@form}
         class="max-w-2xl space-y-3"
@@ -126,6 +141,7 @@ defmodule LexWeb.ItemTypesLive do
     """
   end
 
+  attr :visibility, :map, required: true
   attr :types, :list, required: true
   attr :class, :string, default: ""
   attr :scope, :map, required: true
@@ -143,22 +159,41 @@ defmodule LexWeb.ItemTypesLive do
 
       <ul class="divide-y divide-base-content/10 border-y border-base-content/10">
         <li :for={type <- @types}>
-          <.link
-            class="flex items-center gap-4 py-3 clickable"
-            navigate={Path.item_type(@scope, type["id"])}
-          >
-            <span class="sr-only">View</span>
-            <span class="grow font-semibold text-sm">{type["name"]}</span>
-            <%= if Schema.Presets.fetch(type["id"]) do %>
-              <span class="badge badge-sm text-base-content/80 badge-neutral">
-                Preset
-              </span>
-            <% else %>
-              <span class="badge badge-sm badge-secondary">
-                Custom
-              </span>
-            <% end %>
-          </.link>
+          <% listed? = Items.TypeVisibility.listed?(@visibility, type["id"]) %>
+          <div class={[
+            "flex gap-2 items-center",
+            !listed? && "opacity-50"
+          ]}>
+            <Layouts.action_button
+              title={if listed?, do: "Unlist #{type["name"]}", else: "List #{type["name"]}"}
+              icon={if listed?, do: "hero-eye-micro", else: "hero-eye-slash-micro"}
+              class="clickable"
+              data-testid={"type-visibility-#{type["id"]}"}
+              phx-click="set-listed"
+              phx-value-key={type["id"]}
+              phx-value-listed={to_string(!listed?)}
+            />
+
+            <.link
+              class={[
+                "grow flex items-center gap-4 py-3",
+                "clickable"
+              ]}
+              navigate={Path.item_type(@scope, type["id"])}
+            >
+              <span class="sr-only">View</span>
+              <span class="grow font-semibold text-sm">{type["name"]}</span>
+              <%= if Schema.Presets.fetch(type["id"]) do %>
+                <span class="badge badge-sm text-base-content/80 badge-neutral">
+                  Preset
+                </span>
+              <% else %>
+                <span class="badge badge-sm badge-secondary">
+                  Custom
+                </span>
+              <% end %>
+            </.link>
+          </div>
         </li>
       </ul>
     </section>
@@ -166,13 +201,16 @@ defmodule LexWeb.ItemTypesLive do
   end
 
   defp load_types(socket) do
-    case Items.list_type_schemas(socket.assigns.scope) do
-      {:ok, types} ->
-        assign(socket, :types, types)
+    scope = socket.assigns.scope
 
+    with {:ok, types} <- Items.list_type_schemas(scope),
+         {:ok, visibility} <- Items.TypeVisibility.by_key(scope) do
+      assign(socket, types: types, visibility: visibility)
+    else
       {:error, _error} ->
         socket
-        |> assign_new(:types, &Schema.Presets.all/0)
+        |> assign_new(:types, fn -> [] end)
+        |> assign_new(:visibility, fn -> %{} end)
         |> put_flash(:error, "Could not load item types.")
     end
   end

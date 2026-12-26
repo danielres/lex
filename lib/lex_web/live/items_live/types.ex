@@ -5,7 +5,24 @@ defmodule LexWeb.ItemsLive.Types do
   alias Lex.Items
   alias Lex.Items.Schema.Presets
 
-  def on_mount(_params, _session, socket), do: load(socket)
+  def on_mount(_params, _session, socket), do: socket |> load() |> load_visibility()
+
+  def load_visibility(socket) do
+    case Items.TypeVisibility.by_key(socket.assigns.scope) do
+      {:ok, visibility} ->
+        assign(socket, :visibility, visibility)
+
+      {:error, _error} ->
+        socket
+        |> assign_new(:visibility, fn -> nil end)
+        |> put_flash(:error, "Could not load type visibility.")
+    end
+  end
+
+  def listed(_types, nil), do: []
+
+  def listed(types, visibility),
+    do: Enum.filter(types, &Items.TypeVisibility.listed?(visibility, &1["id"]))
 
   def for_item(_types, nil), do: nil
   def for_item(types, %{"type_id" => id}), do: Items.find_type_schema(types, id)

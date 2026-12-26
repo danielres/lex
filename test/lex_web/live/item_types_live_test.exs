@@ -8,6 +8,19 @@ defmodule LexWeb.ItemTypesLiveTest do
 
   setup :authenticate
 
+  test "owners can toggle a preset without removing it from type management", %{
+    conn: conn,
+    current_user: user
+  } do
+    scope = create_scope("Test Space", user)
+    {:ok, view, _} = live(conn, ~p"/test-space/items/types")
+    toggle = "[data-testid='type-visibility-contact']"
+    view |> element(toggle) |> render_click()
+    assert {:ok, %{"contact" => false}} = Items.TypeVisibility.by_key(scope)
+    view |> element(toggle) |> render_click()
+    assert {:ok, %{"contact" => true}} = Items.TypeVisibility.by_key(scope)
+  end
+
   test "a custom type can be edited at its detail URL", %{
     conn: conn,
     current_user: user

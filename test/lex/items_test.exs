@@ -5,6 +5,45 @@ defmodule Lex.ItemsTest do
   alias Lex.Items
   alias Lex.Items.Schema.Presets
 
+  test "only owners can unlist and relist types within their space" do
+    owner = create_scope()
+    member = join_space(owner)
+    other = create_scope("Other Space", owner.user)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Items.TypeVisibility.set("contact", false, scope: member)
+
+    assert {:ok, hidden} = Items.TypeVisibility.set("contact", false, scope: owner)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Items.TypeVisibility.set("contact", true, scope: member)
+
+    assert {:ok, %{"contact" => false}} = Items.TypeVisibility.by_key(member)
+    assert Items.TypeVisibility.by_key(other) == {:ok, %{}}
+    assert {:ok, listed} = Items.TypeVisibility.set("contact", true, scope: owner)
+    assert listed.id == hidden.id
+    assert {:ok, %{"contact" => true}} = Items.TypeVisibility.by_key(member)
+  end
+
+  test "unlisting blocks creation and conversion but preserves existing items" do
+    scope = create_scope()
+    schema = Presets.fetch("contact") |> Items.Schema.payload() |> Map.put("name", "Client")
+    custom = Ash.create!(Items.Type, %{schema: schema}, scope: scope)
+    {:ok, contact} = Items.create("contact", %{"title" => "Alice"}, scope)
+    {:ok, client} = Items.create(custom.id, %{"title" => "Bob"}, scope)
+
+    for {key, existing, source} <- [{"contact", contact, client}, {custom.id, client, contact}] do
+      Items.TypeVisibility.set!(key, false, scope: scope)
+      assert {:error, _} = Items.create(key, %{"title" => "New"}, scope)
+      source = Ash.get!(Items.Item, source.id, scope: scope)
+      assert {:error, _} = Ash.update(source, %{type_key: key}, scope: scope)
+      assert {:ok, [_]} = Items.list_by_type(scope, key)
+      assert {:ok, _} = Ash.update(existing, %{title: "Updated"}, scope: scope)
+      Items.TypeVisibility.set!(key, true, scope: scope)
+      assert {:ok, _} = Items.create(key, %{"title" => "New"}, scope)
+    end
+  end
+
   test "active members can read, and only shared content authors can write items" do
     owner = create_scope()
     member = join_space(owner)

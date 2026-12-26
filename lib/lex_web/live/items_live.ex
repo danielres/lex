@@ -45,8 +45,10 @@ defmodule LexWeb.ItemsLive do
   end
 
   def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
-    if Access.can?(socket.assigns.scope, :author_shared_content) do
-      [type | _] = socket.assigns.types
+    types = This.Types.listed(socket.assigns.types, socket.assigns.visibility)
+
+    if types != [] and Access.can?(socket.assigns.scope, :author_shared_content) do
+      [type | _] = types
       socket = socket |> assign(:mode, :add_item) |> This.Form.open(type, nil)
       {:noreply, socket}
     else
@@ -79,6 +81,9 @@ defmodule LexWeb.ItemsLive do
     do: {:noreply, socket}
 
   @impl true
+  def handle_info(%Notification{resource: Items.TypeVisibility}, socket),
+    do: {:noreply, This.Types.load_visibility(socket)}
+
   def handle_info(%Notification{resource: Items.Type}, socket) do
     previous_types = socket.assigns.types
 
@@ -187,6 +192,7 @@ defmodule LexWeb.ItemsLive do
       assigns
       |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
       |> assign(:index_path, This.Index.path(assigns))
+      |> assign(:listed_types, This.Types.listed(assigns.types, assigns.visibility))
       |> assign(:selected, selected)
       |> assign(:selected_type, selected_type)
 
@@ -215,7 +221,12 @@ defmodule LexWeb.ItemsLive do
           </:title>
           <:actions>
             <Relevancy.render_button :if={@mode == :view} data={@relevancy} class="ml-auto" />
-            <.action_buttons can_author?={@can_author?} mode={@mode} scope={@scope} />
+            <.action_buttons
+              listed_types={@listed_types}
+              can_author?={@can_author?}
+              mode={@mode}
+              scope={@scope}
+            />
           </:actions>
         </Layouts.page_head>
       </:page_head>
@@ -252,12 +263,13 @@ defmodule LexWeb.ItemsLive do
         class="space-y-3"
         form={@form}
         mode={@mode}
-        types={@types}
+        types={@listed_types}
       />
     </Layouts.app>
     """
   end
 
+  attr :listed_types, :list, required: true
   attr :can_author?, :boolean, required: true
   attr :mode, :atom, required: true
   attr :scope, :map, required: true
@@ -271,7 +283,7 @@ defmodule LexWeb.ItemsLive do
       title="Types"
     />
     <Layouts.action_button
-      :if={@can_author?}
+      :if={@can_author? and @listed_types != []}
       icon="hero-plus-micro"
       phx-click="add"
       title="Add item"
