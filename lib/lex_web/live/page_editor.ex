@@ -12,7 +12,7 @@ defmodule LexWeb.Live.PageEditor do
   attr :active?, :boolean, required: true
   attr :saving?, :boolean, required: true
 
-  def edit_button(assigns), do: This.Editing.button_toggle(assigns)
+  def render_button(assigns), do: This.Editing.button_toggle(assigns)
 
   def done_event(:show), do: nil
   def done_event(:editing), do: "editing:done"

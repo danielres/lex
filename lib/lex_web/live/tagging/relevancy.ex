@@ -64,7 +64,7 @@ defmodule LexWeb.Live.Tagging.Relevancy do
 
   def handle_info(_message, socket), do: {:noreply, socket}
 
-  defp collapse(socket) do
+  def collapse(socket) do
     socket |> delegate_assign(:expanded?, false) |> hide_controls()
   end
 
@@ -80,11 +80,14 @@ defmodule LexWeb.Live.Tagging.Relevancy do
 
   defp hide_controls(socket), do: delegate_assign(socket, :form, nil)
 
-  @impl true
-  def handle_event("toggle", _params, %{assigns: %{relevancy: %{target: %{}}}} = socket) do
-    socket = if socket.assigns.relevancy.expanded?, do: collapse(socket), else: expand(socket)
-    {:noreply, socket}
+  def toggle(%{assigns: %{relevancy: %{target: nil}}} = socket), do: socket
+
+  def toggle(socket) do
+    if socket.assigns.relevancy.expanded?, do: collapse(socket), else: expand(socket)
   end
+
+  @impl true
+  def handle_event("toggle", _params, socket), do: {:noreply, toggle(socket)}
 
   def handle_event(
         event,
@@ -298,7 +301,7 @@ defmodule LexWeb.Live.Tagging.Relevancy do
   attr(:class, :string, default: "")
   attr(:data, :map, required: true)
 
-  def button_toggle(assigns) do
+  def render_button(assigns) do
     ~H"""
     <Layouts.action_button
       :if={@data.can_rate? or @data.groups != []}
@@ -307,7 +310,7 @@ defmodule LexWeb.Live.Tagging.Relevancy do
       data-testid="relevancy-toggle"
       icon="hero-tag-micro"
       phx-click={delegate_event("toggle")}
-      title={if @data.expanded?, do: "Collapse topic ratings", else: "Expand topic ratings"}
+      title={if @data.expanded?, do: "Collapse topic ratings", else: "Relevancy"}
       aria-expanded={to_string(@data.expanded?)}
     />
     """

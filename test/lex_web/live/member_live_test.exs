@@ -40,14 +40,14 @@ defmodule LexWeb.MemberLiveTest do
              live(conn, ~p"/test-space/members/#{profile_scope.membership.slug}")
   end
 
-  test "shows membership age in the info dialog", %{conn: conn, scope: scope} do
+  test "opens and closes membership info", %{conn: conn, scope: scope} do
     {:ok, view, _html} = live(conn, ~p"/test-space/members/#{scope.membership.slug}")
 
     refute has_element?(view, "[data-testid='member-info']")
 
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
+    view |> element("[data-testid='membership-info-open']") |> render_click()
 
-    assert has_element?(view, "[data-testid='member-info']", "Member for:")
+    assert has_element?(view, "[data-testid='member-info']")
 
     view |> element("[data-testid='page-done']") |> render_click()
 

@@ -6,23 +6,24 @@ defmodule LexWeb.PageLive do
 
   alias __MODULE__, as: This
   alias Ash.Error.Query.NotFound
-  alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
+  alias LexWeb.Components.Dropdown
   alias LexWeb.Layouts
   alias LexWeb.Live.PageEditor
   alias LexWeb.Live.PageEditor.Editing
-  alias LexWeb.Live.Revisions
   alias LexWeb.Live.PageRepository
+  alias LexWeb.Live.Revisions
   alias LexWeb.Live.Tagging.Relevancy
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:editing, Editing, info: false)
+  delegate(:delete, This.Delete, mount: false, info: false)
   delegate(:rename, This.Rename, mount: false, info: :all)
   delegate(:page_repository, PageRepository, events: false, info: :all)
   delegate(:revisions, Revisions, info: :all)
   delegate(:relevancy, Relevancy, info: :all)
-  delegate(:backlinks, This.Backlinks, mount: false, events: false, info: :all)
+  delegate(:backlinks, This.Backlinks, mount: false, info: :all)
   delegate(:variant, This.Variant, mount: false, info: :all)
   delegate(:ui, UI)
 
@@ -36,7 +37,6 @@ defmodule LexWeb.PageLive do
       socket
       |> delegate_mount(params, session)
       |> This.Rename.reset()
-      |> This.Backlinks.reset()
       |> assign(:local_settings, Map.get(connect_params, "local_settings", %{}))
 
     {:ok, socket}
@@ -105,9 +105,9 @@ defmodule LexWeb.PageLive do
 
     page_path = if resource, do: Path.to(scope, resource), else: path
 
-    socket = socket |> assign(page_path: page_path)
-
-    if live_action == :revisions, do: Revisions.reload(socket, revision_number), else: socket
+    socket
+    |> assign(page_path: page_path)
+    |> Revisions.reload(revision_number)
   end
 
   defp load_variant(socket, variant, slug) do
@@ -120,10 +120,9 @@ defmodule LexWeb.PageLive do
           socket
           |> assign(data)
           |> This.Rename.reset()
-          |> This.Backlinks.reset()
           |> Relevancy.reset()
-          |> assign(:info_author, nil)
           |> variant.after_load()
+          |> This.Backlinks.load()
           |> assign(:variant, variant)
           |> PageRepository.reload()
 
@@ -142,7 +141,7 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def handle_event(event, _params, %{assigns: %{variant_data: %{resource: nil}}} = socket)
-      when event in ~w(editing:toggle info:open revisions:toggle revisions:start_restore revisions:save_restored),
+      when event in ~w(editing:toggle revisions:open revisions:start_restore revisions:save_restored),
       do: {:noreply, socket}
 
   def handle_event("editing:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
@@ -160,24 +159,31 @@ defmodule LexWeb.PageLive do
     {:noreply, socket}
   end
 
-  def handle_event("info:open", _params, socket) do
-    socket = PageEditor.transition(socket, &open_info/1)
+  def handle_event("rename:start", _params, %{assigns: %{live_action: :show}} = socket) do
+    resource = socket.assigns.variant_data.resource
+    scope = socket.assigns.scope
 
+    if This.Rename.can_rename?(resource, scope) do
+      {:noreply, socket |> Relevancy.collapse() |> This.Backlinks.close() |> This.Rename.start()}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("backlinks:toggle", _params, socket) do
+    if socket.assigns.backlinks.available? do
+      {:noreply, socket |> Relevancy.collapse() |> This.Backlinks.toggle()}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_event("relevancy:toggle", _params, socket) do
+    socket = socket |> This.Backlinks.close() |> Relevancy.toggle()
     {:noreply, socket}
   end
 
-  def handle_event("info:done", _params, %{assigns: %{live_action: :info}} = socket) do
-    socket = socket |> assign(live_action: :show)
-
-    {:noreply, socket}
-  end
-
-  def handle_event("backlinks:more", _params, %{assigns: %{live_action: :info}} = socket),
-    do: {:noreply, This.Backlinks.load_more(socket)}
-
-  def handle_event("backlinks:more", _params, socket), do: {:noreply, socket}
-
-  def handle_event("revisions:toggle", _params, %{assigns: %{live_action: :show}} = socket) do
+  def handle_event("revisions:open", _params, %{assigns: %{live_action: :show}} = socket) do
     scope = socket.assigns.scope
     resource = socket.assigns.variant_data.resource
     path = Path.revisions(scope, resource)
@@ -205,7 +211,7 @@ defmodule LexWeb.PageLive do
     do: socket |> Revisions.save_restored(params, &return_to_page/1)
 
   def handle_event(event, _params, socket)
-      when event in ~w(editing:done info:done revisions:done revisions:toggle show:done),
+      when event in ~w(editing:done revisions:done revisions:open show:done),
       do: {:noreply, socket}
 
   def handle_event("page_repository:" <> event, params, socket)
@@ -226,14 +232,14 @@ defmodule LexWeb.PageLive do
         %{assigns: %{variant_data: %{resource: %{__struct__: type, id: id}}}} = socket
       )
       when type in [Page, Lex.Topics.Topic] do
-    {:noreply, This.Rename.deleted(socket, resource)}
+    {:noreply, This.Delete.after_delete(socket, resource)}
   end
 
   attr :active_section, :string, required: true
   attr :backlinks, :map, required: true
   attr :editing, :map, required: true
   attr :flash, :map, required: true
-  attr :info_form, Phoenix.HTML.Form, default: nil
+  attr :rename_form, Phoenix.HTML.Form, default: nil
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, default: nil
   attr :page_repository, :map, required: true
@@ -248,20 +254,18 @@ defmodule LexWeb.PageLive do
   @impl true
   def render(assigns) do
     live_action = assigns.live_action
-    info? = live_action not in [:show, :editing, :revisions]
     editing? = live_action == :editing
     can_edit? = assigns.scope |> Page.Host.can_edit_page?(assigns.variant_data.resource)
 
     done_event =
       case live_action do
         :show -> nil
-        action when action in [:info, :editing, :rename, :revisions] -> "#{action}:done"
+        action when action in [:editing, :rename, :revisions] -> "#{action}:done"
         action -> "variant:#{action}:done"
       end
 
     assigns =
       assigns
-      |> assign(:info?, info?)
       |> assign(:editing?, editing?)
       |> assign(:show_relevancy?, live_action == :show and not is_nil(assigns.relevancy.target))
       |> assign(:can_edit?, can_edit?)
@@ -272,7 +276,7 @@ defmodule LexWeb.PageLive do
       <:page_head>
         <Layouts.page_head
           collapse?={@live_action != :show}
-          dialog?={@info? || @live_action == :revisions}
+          dialog?={@live_action == :revisions}
           toolbar?={@editing?}
           done_event={@done_event}
         >
@@ -282,30 +286,45 @@ defmodule LexWeb.PageLive do
           <:title>{@title}</:title>
 
           <:actions :if={@variant_data.resource}>
-            <Relevancy.button_toggle :if={@show_relevancy?} data={@relevancy} class="ml-auto" />
-            <Layouts.action_button
-              data-testid="page-info-toggle"
-              icon="hero-information-circle-micro"
-              phx-click="info:open"
-              title="Info"
-            />
-            <Revisions.button_toggle active?={false} />
+            <Dropdown.render id="more-actions-dropdown" content_class="overflow-visible dropdown-end">
+              <span class="sr-only">More actions</span>
+              <span class="btn btn-sm btn-circle hover:bg-info border-none">
+                <.icon name="hero-ellipsis-horizontal" />
+              </span>
 
-            <PageEditor.edit_button :if={@can_edit?} active?={false} saving?={false} />
+              <:content>
+                <Dropdown.wrapper class="w-42 mt-0 text-sm">
+                  <Revisions.render_button
+                    revisions={@revisions}
+                    popovertarget="more-actions-dropdown"
+                    popovertargetaction="hide"
+                  />
+                  <This.Member.render_button
+                    :if={@variant == This.Member}
+                    popovertarget="more-actions-dropdown"
+                    popovertargetaction="hide"
+                  />
+                  <This.Rename.render_button
+                    resource={@variant_data.resource}
+                    scope={@scope}
+                    popovertarget="more-actions-dropdown"
+                    popovertargetaction="hide"
+                  />
+                  <This.Delete.render_button resource={@variant_data.resource} scope={@scope} />
+                </Dropdown.wrapper>
+              </:content>
+            </Dropdown.render>
+
+            <This.Backlinks.render_button
+              :if={@live_action == :show && @backlinks.available?}
+              backlinks={@backlinks}
+            />
+
+            <Relevancy.render_button :if={@show_relevancy?} data={@relevancy} class="ml-auto" />
+            <PageEditor.render_button :if={@can_edit?} active?={false} saving?={false} />
           </:actions>
 
           <:dialog>
-            <div :if={@info?} class="pt-1 space-y-4">
-              <.variant_info
-                module={@variant}
-                author={@info_author}
-                backlinks={@backlinks}
-                form={@info_form}
-                resource={@variant_data.resource}
-                scope={@scope}
-              />
-            </div>
-
             <Revisions.render_dialog
               :if={@live_action == :revisions}
               can_edit?={@can_edit?}
@@ -321,8 +340,36 @@ defmodule LexWeb.PageLive do
         </Layouts.page_head>
       </:page_head>
 
-      <:page_extras :if={@show_relevancy?}>
-        <Relevancy.render data={@relevancy} scope={@scope} />
+      <:page_extras :if={@live_action == :membership_info}>
+        <This.Member.membership_info
+          member={@variant_data.resource}
+          class="container py-3 border-b border-base-content/10 bg-base-300"
+        />
+      </:page_extras>
+
+      <:page_extras :if={@live_action == :rename}>
+        <div
+          id="page-rename"
+          class={[
+            "container py-3",
+            "border-b border-base-content/10",
+            "bg-base-300"
+          ]}
+        >
+          <This.Rename.render form={@rename_form} resource={@variant_data.resource} />
+        </div>
+      </:page_extras>
+
+      <:page_extras :if={@live_action == :show}>
+        <%= if This.Backlinks.open?(@backlinks) do %>
+          <This.Backlinks.render
+            class="container py-3 border-b border-base-content/10"
+            backlinks={@backlinks}
+            scope={@scope}
+          />
+        <% else %>
+          <Relevancy.render :if={@show_relevancy?} data={@relevancy} scope={@scope} />
+        <% end %>
       </:page_extras>
 
       <.variant_body
@@ -345,24 +392,6 @@ defmodule LexWeb.PageLive do
       </.variant_body>
     </Layouts.app>
     """
-  end
-
-  defp open_info(socket) do
-    scope = socket.assigns.scope
-    resource = socket.assigns.variant_data.resource
-
-    author =
-      case resource do
-        %Lex.Topics.Topic{author_id: author_id} when not is_nil(author_id) ->
-          Membership.find_active_by_user!(scope, author_id)
-
-        _resource ->
-          nil
-      end
-
-    socket
-    |> assign(info_author: author, live_action: :info)
-    |> This.Backlinks.load()
   end
 
   defp return_to_page(socket), do: socket |> push_patch(to: socket.assigns.page_path)
@@ -390,23 +419,6 @@ defmodule LexWeb.PageLive do
       This.Member -> This.Member.crumbs(assigns)
       This.Topic -> This.Topic.crumbs(assigns)
       This.Wiki -> This.Wiki.crumbs(assigns)
-    end
-  end
-
-  attr :module, :atom, required: true
-  attr :author, Membership, default: nil
-  attr :backlinks, :map, required: true
-  attr :form, Phoenix.HTML.Form, default: nil
-  attr :resource, :map, required: true
-  attr :scope, Lex.Scope, required: true
-
-  defp variant_info(assigns) do
-    {module, assigns} = Map.pop!(assigns, :module)
-
-    case module do
-      This.Member -> This.Member.info(assigns)
-      This.Topic -> This.Topic.info(assigns)
-      This.Wiki -> This.Wiki.info(assigns)
     end
   end
 

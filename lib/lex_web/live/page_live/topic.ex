@@ -8,8 +8,6 @@ defmodule LexWeb.PageLive.Topic do
   alias Lex.Topics
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
-  alias LexWeb.Components.ResourceInfo
-  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias LexWeb.TopicsLive
 
@@ -50,26 +48,6 @@ defmodule LexWeb.PageLive.Topic do
   def crumbs(assigns) do
     ~H"""
     <.link navigate={Path.topics(@scope)} class="clickable">Topics</.link>
-    """
-  end
-
-  attr :form, Phoenix.HTML.Form, default: nil
-  attr :author, :map, default: nil
-  attr :backlinks, :map, required: true
-  attr :resource, Topic, required: true
-  attr :scope, Lex.Scope, required: true
-
-  def info(assigns) do
-    ~H"""
-    <View.Rename.render form={@form} label="Topic name" resource={@resource} scope={@scope} />
-    <ResourceInfo.created_by
-      :if={!@form}
-      author={@author}
-      data-testid="topic-author"
-      inserted_at={@resource.inserted_at}
-      scope={@scope}
-    />
-    <View.Backlinks.render :if={!@form} backlinks={@backlinks} scope={@scope} />
     """
   end
 

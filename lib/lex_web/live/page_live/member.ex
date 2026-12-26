@@ -1,13 +1,12 @@
 defmodule LexWeb.PageLive.Member do
   use LexWeb, :live_view
-  use LiveDelegate
+  use LiveDelegate, path: [:variant]
 
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
   alias Lex.Wiki.Page
   alias LexWeb.Components.Avatar
-  alias LexWeb.PageLive, as: View
   alias LexWeb.Router.Path
   alias Utils.Time
 
@@ -16,6 +15,21 @@ defmodule LexWeb.PageLive.Member do
   def resource, do: Membership
 
   def after_load(socket), do: This.Taggings.after_load(socket)
+
+  @impl true
+  def handle_event("membership_info:open", _params, %{assigns: %{live_action: :show}} = socket) do
+    {:noreply, assign(socket, :live_action, :membership_info)}
+  end
+
+  def handle_event(
+        "membership_info:done",
+        _params,
+        %{assigns: %{live_action: :membership_info}} = socket
+      ) do
+    {:noreply, assign(socket, :live_action, :show)}
+  end
+
+  def handle_event("membership_info:" <> _event, _params, socket), do: {:noreply, socket}
 
   @impl true
   def handle_info(
@@ -56,19 +70,30 @@ defmodule LexWeb.PageLive.Member do
     """
   end
 
-  attr(:resource, Membership, required: true)
-  attr(:backlinks, :map, required: true)
-  attr(:scope, Lex.Scope, required: true)
+  attr :rest, :global, include: ~w(popovertarget popovertargetaction)
 
-  def info(assigns) do
+  def render_button(assigns) do
     ~H"""
-    <View.Backlinks.render backlinks={@backlinks} scope={@scope} />
+    <button
+      type="button"
+      class="clickable flex gap-3 items-center"
+      data-testid="membership-info-open"
+      phx-click={delegate_event("membership_info:open")}
+      {@rest}
+    >
+      <.icon name="hero-information-circle-mini" /> Membership info
+    </button>
+    """
+  end
 
-    <div class="flex">
-      <div data-testid="member-info" class="opacity-70 ml-auto">
-        <h3 class="opacity-80 small-caps inline mr-1 Xtext-sm">Joined</h3>
-        <span class="text-xs">{Time.relative(@resource.inserted_at)}</span>
-      </div>
+  attr :member, Membership, required: true
+  attr :class, :string, default: ""
+
+  def membership_info(assigns) do
+    ~H"""
+    <div id="membership-info" class={@class} data-testid="member-info">
+      <h3 class="opacity-80 small-caps inline mr-1">Joined</h3>
+      <span class="text-xs">{Time.relative(@member.inserted_at)}</span>
     </div>
     """
   end

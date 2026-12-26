@@ -10,12 +10,29 @@ defmodule LexWeb.Live.Revisions do
   alias Lex.Wiki.PageRevisionContributor
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Tooltip
-  alias LexWeb.Live.PageEditor
   alias LexWeb.Router.Path
 
-  attr :active?, :boolean, required: true
+  attr :revisions, :map, required: true
+  attr :rest, :global, include: ~w(popovertarget popovertargetaction)
 
-  def button_toggle(assigns), do: __MODULE__.ButtonToggle.render(assigns)
+  def render_button(assigns) do
+    ~H"""
+    <button
+      type="button"
+      class="clickable flex justify-between items-center"
+      data-testid="revisions-open"
+      phx-click={delegate_event("open")}
+      {@rest}
+    >
+      <span class="flex gap-3 items-center">
+        <.icon name="hero-clock-solid" /> Versions
+      </span>
+      <span class="badge badge-sm px-1" data-testid="page-versions-count">
+        {@revisions.latest_number || 0}
+      </span>
+    </button>
+    """
+  end
 
   def on_mount(_params, _session, socket) do
     delegate_assign(socket, %{
@@ -65,7 +82,11 @@ defmodule LexWeb.Live.Revisions do
     |> delegate_assign(:selected_number, selection.selected_number)
   end
 
-  def reload(socket, _requested_number), do: socket
+  def reload(socket, _requested_number) do
+    page = socket.assigns.page
+    latest_number = if page, do: PageRevision.latest_number!(socket.assigns.scope, page)
+    delegate_assign(socket, :latest_number, latest_number)
+  end
 
   defp selection!(_scope, nil, nil),
     do: %{latest_number: nil, previous_lexical_state: nil, selected: nil, selected_number: nil}
@@ -100,46 +121,6 @@ defmodule LexWeb.Live.Revisions do
   def next_number(_revisions), do: nil
 
   @impl true
-  def handle_event("toggle", params, %{assigns: %{live_action: :revisions}} = socket) do
-    handle_event("done", params, socket)
-  end
-
-  def handle_event("toggle", _params, socket) do
-    socket =
-      socket
-      |> PageEditor.transition(fn socket ->
-        %{host: host, scope: scope} = socket.assigns
-
-        socket |> push_patch(to: Path.revisions(scope, host))
-      end)
-
-    {:noreply, socket}
-  end
-
-  def handle_event("done", _params, %{assigns: %{live_action: :revisions}} = socket) do
-    %{host: host, scope: scope} = socket.assigns
-    socket = socket |> push_patch(to: Path.to(scope, host))
-
-    {:noreply, socket}
-  end
-
-  def handle_event("done", _params, socket), do: {:noreply, socket}
-
-  def handle_event("start_restore", _params, socket) do
-    %{scope: scope, host: host} = socket.assigns
-    socket = socket |> start_restore(scope |> Page.Host.can_edit_page?(host))
-
-    {:noreply, socket}
-  end
-
-  def handle_event("save_restored", params, socket) do
-    socket
-    |> save_restored(params, fn socket ->
-      %{scope: scope, host: host} = socket.assigns
-      socket |> push_patch(to: Path.to(scope, host))
-    end)
-  end
-
   def handle_event("preserve", %{"documents" => documents}, socket)
       when is_list(documents) do
     scope = socket.assigns.scope

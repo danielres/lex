@@ -22,6 +22,13 @@ defmodule Lex.Wiki.Page do
   def save(scope, page, snapshots, metadata),
     do: __MODULE__.Save.run(scope, page, snapshots, metadata)
 
+  def has_backlinks?(scope, page_id) do
+    __MODULE__
+    |> Ash.Query.for_read(:link_targets, %{}, scope: scope)
+    |> Ash.Query.filter(exists(outgoing_links, id == ^page_id))
+    |> Ash.exists?(scope: scope)
+  end
+
   @backlinks_page_size 25
 
   def backlinks(scope, page_id, after_id \\ nil) do

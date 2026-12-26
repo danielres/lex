@@ -21,6 +21,13 @@ defmodule LexWeb.TopicLiveTest do
     %{scope: scope, topic: topic}
   end
 
+  test "returns to the topics index after deleting a topic", %{conn: conn} do
+    {:ok, view, _html} = live(conn, ~p"/test-space/topics/summer-plans")
+
+    view |> element("[data-testid='page-delete']") |> render_click()
+    assert_redirect(view, ~p"/test-space/topics")
+  end
+
   test "patches both open topic views after a rename", %{conn: conn, scope: scope} do
     {:ok, first, _html} = live(conn, ~p"/test-space/topics/summer-plans")
     second_conn = conn |> recycle() |> log_in_user(scope.user)
@@ -149,7 +156,6 @@ defmodule LexWeb.TopicLiveTest do
   end
 
   defp open_rename(view) do
-    view |> element("[data-testid='page-info-toggle']") |> render_click()
     view |> element("[data-testid='rename-start']") |> render_click()
     view
   end
