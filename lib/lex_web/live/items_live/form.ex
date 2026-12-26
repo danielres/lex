@@ -302,7 +302,7 @@ defmodule LexWeb.ItemsLive.Form do
       <%= for entry <- step_fields do %>
         <%= case entry do %>
           <% {:embed, key} -> %>
-            <View.Components.MediaEmbed.render url={
+            <Item.Components.MediaEmbed.render url={
               Items.Schema.embed_url(@form.type, @form.values, key)
             } />
           <% %Items.Schema.Field{} = field -> %>
@@ -316,7 +316,7 @@ defmodule LexWeb.ItemsLive.Form do
         <% end %>
       <% end %>
 
-      <View.Components.OtherFields.render
+      <Item.Components.OtherFields.render
         :if={@mode == :edit_item}
         fields={This.Draft.other_fields(@form)}
         remove_event={delegate_event("remove-field")}
@@ -325,7 +325,7 @@ defmodule LexWeb.ItemsLive.Form do
           <span class="label">Other</span>
           <span class="text-xs opacity-60">(leftover from type conversion)</span>
         </:title>
-      </View.Components.OtherFields.render>
+      </Item.Components.OtherFields.render>
 
       <p
         :for={{_key, message} <- Map.drop(@form.errors, This.Draft.editable_field_keys(step_fields))}

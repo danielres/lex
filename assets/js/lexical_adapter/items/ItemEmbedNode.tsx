@@ -30,27 +30,44 @@ function ItemEmbed({itemId, nodeKey}: {itemId: string; nodeKey: NodeKey}) {
   const [selected, setSelected, clearSelection] =
     useLexicalNodeSelection(nodeKey);
 
+  const preview = html ? (
+    <span
+      className="grid grid-cols-[1fr_auto] items-baseline gap-x-4"
+      dangerouslySetInnerHTML={{__html: html}}
+    />
+  ) : (
+    <span className="opacity-60">
+      {html === null ? 'Item unavailable' : 'Loading item…'}
+    </span>
+  );
+
   return (
     <div
-      className={`rounded border p-2 text-sm ${selected ? 'border-info' : 'border-base-content/20'}`}
+      className={`rounded border text-sm ${selected ? 'border-info' : 'border-base-content/20'}`}
       ref={root}
       data-item-id={itemId}
-      onClick={(event) => {
-        if (!editable) return;
-        event.stopPropagation();
-        clearSelection();
-        setSelected(true);
-      }}
     >
-      {html ? (
+      {editable ? (
         <div
-          className="grid grid-cols-[1fr_auto] items-baseline gap-x-4"
-          dangerouslySetInnerHTML={{__html: html}}
-        />
+          className="p-2"
+          onClick={(event) => {
+            event.stopPropagation();
+            clearSelection();
+            setSelected(true);
+          }}
+        >
+          {preview}
+        </div>
       ) : (
-        <span className="opacity-60">
-          {html === null ? 'Item unavailable' : 'Loading item…'}
-        </span>
+        <button
+          type="button"
+          className={`w-full p-2 text-left ${html ? 'clickable' : ''}`}
+          data-open-item={itemId}
+          disabled={!html}
+          aria-haspopup="dialog"
+        >
+          {preview}
+        </button>
       )}
     </div>
   );

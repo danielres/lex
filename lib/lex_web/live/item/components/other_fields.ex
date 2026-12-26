@@ -1,4 +1,4 @@
-defmodule LexWeb.ItemsLive.Components.OtherFields do
+defmodule LexWeb.Live.Item.Components.OtherFields do
   use LexWeb, :html
 
   alias LexWeb.Live.Item

@@ -37,6 +37,7 @@ defmodule LexWeb.Live.PageEditor do
     <div
       class={["stacked", @class]}
       data-item-preview-event={This.Items.preview_event()}
+      data-item-show-event={This.Items.show_event()}
       id={"editor-items-#{@page.id}"}
       phx-hook="EditorItems"
     >

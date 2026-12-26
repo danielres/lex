@@ -1,6 +1,6 @@
 defmodule LexWeb.Live.PageEditor.Items do
   use LexWeb, :live_view
-  use LiveDelegate, path: [:item_picker]
+  use LiveDelegate, path: [:items]
 
   alias LexWeb.Live.Item
 
@@ -8,8 +8,8 @@ defmodule LexWeb.Live.PageEditor.Items do
   def reset(socket), do: delegate_assign(socket, nil)
 
   def open_event, do: delegate_event("open")
-
   def preview_event, do: delegate_event("preview")
+  def show_event, do: delegate_event("show")
 
   @impl true
   def handle_event("preview", %{"id" => id}, socket) do
@@ -22,6 +22,15 @@ defmodule LexWeb.Live.PageEditor.Items do
     {:reply, %{html: html}, socket}
   end
 
+  def handle_event("show", %{"id" => id}, socket) do
+    case Item.load(id, socket.assigns.scope) do
+      {:ok, data} -> {:noreply, delegate_assign(socket, data)}
+      :unavailable -> {:noreply, put_flash(socket, :error, "Item unavailable.")}
+    end
+  end
+
+  def handle_event("close", _params, socket), do: {:noreply, reset(socket)}
+
   def handle_event("open", _params, socket) do
     case Item.Picker.load(socket.assigns.scope) do
       {:ok, picker} ->
@@ -33,8 +42,8 @@ defmodule LexWeb.Live.PageEditor.Items do
     end
   end
 
-  def handle_event("filter", %{"id" => id}, socket) do
-    picker = Item.Picker.toggle_filter(socket.assigns.item_picker, id)
+  def handle_event("filter", %{"id" => id}, %{assigns: %{items: %Item.Picker{}}} = socket) do
+    picker = Item.Picker.toggle_filter(socket.assigns.items, id)
     {:noreply, delegate_assign(socket, picker)}
   end
 
@@ -45,38 +54,31 @@ defmodule LexWeb.Live.PageEditor.Items do
     socket |> reset() |> push_event("item_picker_closed", %{id: id})
   end
 
-  attr :picker, :map, required: true
+  attr :dialog, :map, required: true
+  attr :scope, Lex.Scope, required: true
 
   @impl true
+  def render(%{dialog: %Item.Picker{}} = assigns) do
+    ~H"""
+    <Item.Components.dialog id="page-item-picker" on_close={delegate_event("cancel")}>
+      <:title>Insert item</:title>
+      <Item.Picker.render
+        picker={@dialog}
+        on_filter={delegate_event("filter")}
+        on_select={delegate_event("select")}
+      />
+    </Item.Components.dialog>
+    """
+  end
+
   def render(assigns) do
     ~H"""
-    <dialog
-      id="page-item-picker"
-      aria-labelledby="page-item-picker-title"
-      class="modal"
-      data-cancel={delegate_event("cancel")}
-      phx-hook="ItemPicker"
-      phx-mounted={JS.ignore_attributes("open")}
-    >
-      <div class="modal-box max-w-2xl">
-        <div class="flex items-center justify-between mb-3">
-          <h2 id="page-item-picker-title" class="text-xl font-semibold">Insert item</h2>
-          <button
-            aria-label="Cancel"
-            class="btn btn-circle btn-sm btn-ghost"
-            phx-click={delegate_event("cancel")}
-            type="button"
-          >
-            <.icon name="hero-x-mark" />
-          </button>
-        </div>
-        <Item.Picker.render
-          picker={@picker}
-          on_filter={delegate_event("filter")}
-          on_select={delegate_event("select")}
-        />
-      </div>
-    </dialog>
+    <Item.Modal.render
+      item={@dialog.item}
+      on_close={delegate_event("close")}
+      scope={@scope}
+      type={@dialog.type}
+    />
     """
   end
 end

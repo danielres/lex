@@ -18,7 +18,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.UI
 
   delegate(:editing, Editing, info: false)
-  delegate(:item_picker, PageEditor.Items, info: false)
+  delegate(:items, PageEditor.Items, info: false)
   delegate(:delete, This.Delete, mount: false, info: false)
   delegate(:rename, This.Rename, mount: false, info: :all)
   delegate(:page_repository, PageRepository, events: false, info: :all)
@@ -241,7 +241,7 @@ defmodule LexWeb.PageLive do
   attr :backlinks, :map, required: true
   attr :editing, :map, required: true
   attr :flash, :map, required: true
-  attr :item_picker, :map, default: nil
+  attr :items, :map, default: nil
   attr :rename_form, Phoenix.HTML.Form, default: nil
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, default: nil
@@ -375,7 +375,7 @@ defmodule LexWeb.PageLive do
         <% end %>
       </:page_extras>
 
-      <PageEditor.Items.render :if={@item_picker} picker={@item_picker} />
+      <PageEditor.Items.render :if={@items} dialog={@items} scope={@scope} />
 
       <.variant_body
         module={@variant}

@@ -19,19 +19,14 @@ const collaboratorFromElement = (element) => {
 export const createLexicalHooks = (csrfToken) => ({
   EditorItems: {
     mounted() {
+      // Revision diffs copy the preview HTML without its React event handlers.
+      this.el.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-open-item]')
+        if (button) this.pushEvent(this.el.dataset.itemShowEvent, {id: button.dataset.openItem})
+      })
       this.el.addEventListener('lexical:item-preview', ({detail: {id, render}}) => {
         this.pushEvent(this.el.dataset.itemPreviewEvent, {id}, ({html}) => render(html))
       })
-    },
-  },
-
-  ItemPicker: {
-    mounted() {
-      this.el.addEventListener('cancel', (event) => {
-        event.preventDefault()
-        this.pushEvent(this.el.dataset.cancel, {})
-      })
-      this.el.showModal()
     },
   },
 

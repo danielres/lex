@@ -247,7 +247,7 @@ defmodule LexWeb.ItemsLive do
         types={@types}
       />
 
-      <This.Show.render
+      <Item.Details.render
         :if={@mode == :view}
         item={@selected}
         type={@selected_type}
