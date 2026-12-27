@@ -16,7 +16,28 @@ defmodule LexWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :load_from_session
+    plug :remember_destination
   end
+
+  defp remember_destination(
+         %{method: "GET", assigns: %{current_user: nil}, request_path: "/" <> path} = conn,
+         _
+       ) do
+    case String.split(path, "/", parts: 2) do
+      [space, _] when space not in ["", "login", "dev", "assets", "auth", "webhooks"] ->
+        if Regex.match?(~r/^[a-z0-9-]+$/, space) and not String.contains?(path, "\\") and
+             byte_size(path) < 1024 do
+          put_session(conn, :return_to, "/" <> path)
+        else
+          conn
+        end
+
+      _ ->
+        conn
+    end
+  end
+
+  defp remember_destination(conn, _), do: conn
 
   pipeline :api do
     plug :accepts, ["json"]

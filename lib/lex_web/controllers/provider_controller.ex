@@ -48,10 +48,13 @@ defmodule LexWeb.ProviderController do
       :ok = Lex.Access.Invitations.match_verified(user)
       :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
 
+      destination = get_session(conn, :return_to) || ~p"/"
+
       conn
+      |> delete_session(:return_to)
       |> configure_session(renew: true)
       |> AshAuthentication.Plug.Helpers.store_in_session(user)
-      |> redirect(to: ~p"/")
+      |> redirect(to: destination)
     else
       _ -> failed(conn)
     end

@@ -4,7 +4,8 @@ defmodule LexWeb.SignInLive do
   def mount(_, _, socket) do
     providers =
       for {provider, key} <- [{"Google", "GOOGLE_CLIENT_ID"}, {"Telegram", "TELEGRAM_BOT_TOKEN"}],
-          System.get_env(key) != nil,
+          System.get_env(key) not in [nil, ""],
+          provider != "Google" or System.get_env("GOOGLE_CLIENT_SECRET") not in [nil, ""],
           do: provider
 
     {:ok,
