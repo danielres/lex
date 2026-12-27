@@ -68,6 +68,9 @@ defmodule Lex.Accounts.Space do
       allow_nil? false
     end
 
+    has_many :direct_grants, Lex.Access.Grant, destination_attribute: :space_id
+    has_many :source_links, Lex.Access.SpaceSource, destination_attribute: :space_id
+
     has_one :owner_membership, Membership do
       destination_attribute :space_id
       filter expr(user_id == parent(owner_id))

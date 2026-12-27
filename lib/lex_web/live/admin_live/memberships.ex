@@ -116,7 +116,8 @@ defmodule LexWeb.AdminLive.Memberships do
     protected? = owner? or self?
 
     show_actions? =
-      not protected? and membership.status != :invited and can?(scope, :manage_members)
+      not protected? and membership.status in [:active, :disabled, :declined] and
+        can?(scope, :manage_members)
 
     privileges = if self?, do: Access.effective_privileges(scope), else: membership.privileges
 
@@ -125,7 +126,10 @@ defmodule LexWeb.AdminLive.Memberships do
       |> assign(:owner?, owner?)
       |> assign(:show_actions?, show_actions?)
       |> assign(:privileges, privileges)
-      |> assign(:privileges_editable?, not protected? and can?(scope, :manage_privileges))
+      |> assign(
+        :privileges_editable?,
+        membership.status == :active and not protected? and can?(scope, :manage_privileges)
+      )
 
     ~H"""
     <div class={[

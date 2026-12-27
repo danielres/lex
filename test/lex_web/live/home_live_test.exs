@@ -27,7 +27,7 @@ defmodule LexWeb.HomeLiveTest do
     assert has_element?(
              view,
              "[data-testid='space'][href='/#{existing_space.slug}']",
-             "Invitation"
+             "Choose a display name"
            )
 
     view

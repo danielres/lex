@@ -192,7 +192,10 @@ defmodule Lex.Accounts.Membership do
     end
 
     policy action(:read) do
-      authorize_if expr(status != :disabled or user_id == ^actor(:id))
+      authorize_if expr(
+                     status not in [:disabled, :unverified, :inactive] or user_id == ^actor(:id)
+                   )
+
       authorize_if {HasPrivilege, privilege: :manage_members}
       authorize_if {HasPrivilege, privilege: :manage_privileges}
       authorize_if {HasPrivilege, privilege: :view_disabled_memberships}
@@ -221,6 +224,7 @@ defmodule Lex.Accounts.Membership do
     prefix "membership"
 
     publish_all :update, [:space_id, :user_id]
+    publish :reinvite, ["access", :user_id]
     publish :provision, ["access", :user_id]
     publish :reconcile, ["access", :user_id]
     publish :reconcile, ["profiles", :space_id]
@@ -366,11 +370,11 @@ defmodule Lex.Accounts.Membership do
   end
 
   def list(%Lex.Scope{space: %Space{}} = scope) do
-    list_query() |> Ash.read(scope: scope)
+    __MODULE__ |> Ash.read(scope: scope)
   end
 
   def list!(%Lex.Scope{space: %Space{}} = scope) do
-    list_query() |> Ash.read!(scope: scope)
+    __MODULE__ |> Ash.read!(scope: scope)
   end
 
   def list_active!(%Lex.Scope{space: %Space{}} = scope) do
@@ -381,8 +385,4 @@ defmodule Lex.Accounts.Membership do
 
   def label(%{__struct__: __MODULE__, display_name: name}) when is_binary(name), do: name
   def label(%{__struct__: __MODULE__}), do: "Member"
-
-  defp list_query do
-    __MODULE__
-  end
 end

@@ -34,6 +34,7 @@ defmodule Lex.Access.Source do
   end
 
   relationships do
+    has_many :grants, Lex.Access.Grant, destination_attribute: :source_id
     has_many :connections, Lex.Access.SpaceSource, destination_attribute: :source_id
   end
 

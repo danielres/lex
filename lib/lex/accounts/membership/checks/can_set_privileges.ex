@@ -10,7 +10,7 @@ defmodule Lex.Accounts.Membership.Checks.CanSetPrivileges do
   def match?(nil, _context, _options), do: {:ok, false}
 
   def match?(actor, %{subject: %{data: membership}}, _options) do
-    if membership.user_id == actor.id do
+    if membership.status in [:inactive, :disabled, :declined] or membership.user_id == actor.id do
       {:ok, false}
     else
       membership.user_id
