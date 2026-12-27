@@ -34,7 +34,13 @@ defmodule LexWeb.Live.PageEditor do
     assigns = assigns |> assign(editable?: editable?)
 
     ~H"""
-    <div class={["stacked", @class]}>
+    <div
+      class={["stacked", @class]}
+      data-item-preview-event={This.Items.preview_event()}
+      data-item-show-event={This.Items.show_event()}
+      id={"editor-items-#{@page.id}"}
+      phx-hook="EditorItems"
+    >
       <section
         class={["flex min-w-0 flex-col", @live_action == :revisions && "invisible"]}
         id="current-page-editor"
@@ -110,6 +116,7 @@ defmodule LexWeb.Live.PageEditor do
       data-save-request-event={This.Editing.save_request_event()}
       data-space-id={@scope.space.id}
       id={"lexical-editor-#{@page.id}"}
+      data-item-picker-event={This.Items.open_event()}
       phx-hook="LexicalEditor"
       phx-update="ignore"
     />

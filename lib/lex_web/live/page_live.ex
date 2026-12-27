@@ -18,6 +18,7 @@ defmodule LexWeb.PageLive do
   alias LexWeb.UI
 
   delegate(:editing, Editing, info: false)
+  delegate(:items, PageEditor.Items, info: false)
   delegate(:delete, This.Delete, mount: false, info: false)
   delegate(:rename, This.Rename, mount: false, info: :all)
   delegate(:page_repository, PageRepository, events: false, info: :all)
@@ -44,6 +45,7 @@ defmodule LexWeb.PageLive do
 
   @impl true
   def handle_params(%{"slug" => slug} = params, uri, socket) do
+    socket = PageEditor.Items.reset(socket)
     uri = URI.parse(uri)
     %{variant: variant} = Phoenix.Router.route_info(socket.router, "GET", uri.path, uri.host)
 
@@ -239,6 +241,7 @@ defmodule LexWeb.PageLive do
   attr :backlinks, :map, required: true
   attr :editing, :map, required: true
   attr :flash, :map, required: true
+  attr :items, :map, default: nil
   attr :rename_form, Phoenix.HTML.Form, default: nil
   attr :live_action, :atom, required: true
   attr :page, Lex.Wiki.Page, default: nil
@@ -371,6 +374,8 @@ defmodule LexWeb.PageLive do
           <Relevancy.render :if={@show_relevancy?} data={@relevancy} scope={@scope} />
         <% end %>
       </:page_extras>
+
+      <PageEditor.Items.render :if={@items} dialog={@items} scope={@scope} />
 
       <.variant_body
         module={@variant}

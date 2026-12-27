@@ -17,6 +17,19 @@ const collaboratorFromElement = (element) => {
 }
 
 export const createLexicalHooks = (csrfToken) => ({
+  EditorItems: {
+    mounted() {
+      // Revision diffs copy the preview HTML without its React event handlers.
+      this.el.addEventListener('click', (event) => {
+        const button = event.target.closest('button[data-open-item]')
+        if (button) this.pushEvent(this.el.dataset.itemShowEvent, {id: button.dataset.openItem})
+      })
+      this.el.addEventListener('lexical:item-preview', ({detail: {id, render}}) => {
+        this.pushEvent(this.el.dataset.itemPreviewEvent, {id}, ({html}) => render(html))
+      })
+    },
+  },
+
   LexicalEditor: {
     mounted() {
       const requestPage = (event, payload) =>
@@ -56,6 +69,16 @@ export const createLexicalHooks = (csrfToken) => ({
         spaceId: this.el.dataset.spaceId,
         toolbarTarget,
         wikiPageRepository,
+      })
+
+      this.openItemPicker = (event) => {
+        this.finishItemPicker = event.detail
+        this.pushEvent(this.el.dataset.itemPickerEvent, {})
+      }
+      this.el.addEventListener('lexical:pick-item', this.openItemPicker)
+      this.itemPickerRef = this.handleEvent('item_picker_closed', ({id}) => {
+        this.finishItemPicker?.(id)
+        this.finishItemPicker = null
       })
 
       this.saveRequestRef = this.handleEvent(
@@ -132,6 +155,8 @@ export const createLexicalHooks = (csrfToken) => ({
     },
 
     destroyed() {
+      this.el.removeEventListener('lexical:pick-item', this.openItemPicker)
+      this.removeHandleEvent(this.itemPickerRef)
       this.removeHandleEvent(this.saveRequestRef)
       this.removeHandleEvent(this.pageContentUpdatedRef)
       this.removeHandleEvent(this.restoreStartedRef)
