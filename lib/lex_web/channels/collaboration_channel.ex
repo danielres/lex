@@ -22,6 +22,7 @@ defmodule LexWeb.CollaborationChannel do
          {:ok, shared_doc} <- Collaboration.open_document(scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
       send(self(), :assign_cursor_color)
+
       socket =
         socket
         |> assign(:membership_retry_timer, nil)

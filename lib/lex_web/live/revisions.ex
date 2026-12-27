@@ -320,7 +320,6 @@ defmodule LexWeb.Live.Revisions do
   @impl true
   def render(assigns) do
     ~H"""
-
     <div
       :if={@revisions.selected}
       class="lexical-editor"
