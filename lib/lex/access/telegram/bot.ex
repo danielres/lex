@@ -36,6 +36,15 @@ defmodule Lex.Access.Telegram.Bot do
           []
 
         true ->
+          if source.available and not available do
+            Lex.Access.Grant
+            |> Ash.Query.filter(source_id == ^source.id and is_nil(revoked_at))
+            |> Ash.read!(authorize?: false)
+            |> Enum.each(
+              &Ash.update!(&1, %{last_verified_at: nil}, action: :verify, authorize?: false)
+            )
+          end
+
           Ash.update!(source, attrs, authorize?: false)
           Sync.pairs(source.id)
       end
