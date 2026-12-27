@@ -354,7 +354,11 @@ defmodule Lex.Accounts.MembershipTest do
 
     refute Enum.any?(Membership.list!(viewer_scope), &(&1.id == pending_membership.id))
     assert {:error, _} = Membership.get(viewer_scope, pending_membership.id)
-    refute Enum.any?(Membership.list_invitable_users!(viewer_scope), &(&1.id == pending_user.id))
+
+    refute Enum.any?(
+             Ash.read!(Lex.Accounts.User, actor: viewer_scope.user),
+             &(&1.id == pending_user.id)
+           )
   end
 
   test "invalid lifecycle transitions are rejected", %{scope: scope} do

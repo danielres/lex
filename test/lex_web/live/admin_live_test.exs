@@ -12,25 +12,13 @@ defmodule LexWeb.AdminLiveTest do
     {:ok, scope: create_scope("Test Space", current_user)}
   end
 
-  test "the owner can invite an existing user", %{conn: conn, scope: scope} do
-    user = create_user("New Member")
-
-    {:ok, view, _html} = live(conn, ~p"/test-space/admin")
-
-    view
-    |> element("[data-testid='add-members-button']")
-    |> render_click()
-
-    view
-    |> element("[data-testid='invite-member'][phx-value-user_id='#{user.id}']")
-    |> render_click()
-
-    assert has_element?(view, "[data-testid='membership']", "New Member")
-    refute has_element?(view, "[data-testid='invite-member'][phx-value-user_id='#{user.id}']")
-
-    invited_scope = %{scope | membership: nil, user: user}
-    assert {:ok, membership} = invited_scope |> Membership.get()
-    assert membership.status == :invited
+  test "the owner can invite and revoke an email without a user directory", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/test-space/admin")
+    view |> element("[data-testid=add-members-button]") |> render_click()
+    view |> form("#invite-email", invitation: %{email: "guest@example.org"}) |> render_submit()
+    assert has_element?(view, "[id^=invite-] span", "guest@example.org")
+    view |> element("button[phx-value-id]", "Revoke") |> render_click()
+    refute has_element?(view, "[id^=invite-] span", "guest@example.org")
   end
 
   test "renders the owner and privilege controls", %{

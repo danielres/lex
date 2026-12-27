@@ -45,6 +45,8 @@ defmodule LexWeb.ProviderController do
 
     with {provider, ^id, state} <- pending,
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
+      :ok = Lex.Access.Invitations.match_verified(user)
+
       conn
       |> configure_session(renew: true)
       |> AshAuthentication.Plug.Helpers.store_in_session(user)

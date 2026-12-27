@@ -2,84 +2,56 @@ defmodule LexWeb.AdminLive.Invites do
   use LexWeb, :live_view
   use LiveDelegate, path: [:invites]
 
-  require Logger
-
-  alias Lex.Accounts.Membership
+  alias Lex.Access.Invitations
   alias LexWeb.Layouts
-  alias LexWeb.AdminLive, as: View
 
-  def on_mount(_params, _session, socket) do
-    socket
-    |> delegate_assign(%{open?: false, users: []})
-    |> reload()
-  end
+  def on_mount(_, _, socket), do: socket |> delegate_assign(%{open?: false}) |> reload()
 
   def reload(socket) do
-    scope = socket.assigns.scope
-
-    users =
-      if can?(scope, :manage_members) do
-        scope |> Membership.list_invitable_users!()
-      else
-        []
-      end
-
-    socket |> delegate_assign(:users, users)
+    socket
+    |> delegate_assign(:entries, Invitations.list(socket.assigns.scope))
+    |> delegate_assign(:form, to_form(%{}, as: :invitation))
   end
 
   @impl true
-  def handle_event("toggle", _params, socket) do
-    open? = !socket.assigns.invites.open?
-    socket = socket |> delegate_assign(:open?, open?)
+  def handle_event("toggle", _, socket),
+    do: {:noreply, delegate_assign(socket, :open?, !socket.assigns.invites.open?)}
 
-    {:noreply, socket}
-  end
+  def handle_event("invite", %{"invitation" => %{"email" => email}}, socket),
+    do: finish(socket, Invitations.invite(socket.assigns.scope, email))
 
-  def handle_event("invite", %{"user_id" => user_id}, socket) do
-    scope = socket.assigns.scope
+  def handle_event("revoke", %{"id" => id}, socket),
+    do: finish(socket, Invitations.revoke(socket.assigns.scope, id))
 
-    with {:ok, _membership} <- scope |> Membership.invite(user_id) do
-      socket =
-        socket
-        |> View.Memberships.reload()
-        |> reload()
+  defp finish(socket, :ok), do: {:noreply, reload(socket)}
 
-      {:noreply, socket}
-    else
-      error ->
-        socket = socket |> operation_failed("Could not invite member", error)
-
-        {:noreply, socket}
-    end
-  end
+  defp finish(socket, _),
+    do: {:noreply, Toast.put_toast(socket, :error, "Could not update invitation")}
 
   attr :invites, :map, required: true
-
   @impl true
   def render(assigns) do
     ~H"""
-    <div data-testid="invite-members">
-      <p :if={@invites.users == []} class="text-sm text-base-content/60">
-        There are no users available to invite.
-      </p>
-
-      <div :if={@invites.users != []} class="divide-y divide-base-content/20">
-        <div
-          :for={user <- @invites.users}
-          class="flex items-center justify-between gap-3 py-2"
-          data-testid="invitable-user"
-        >
-          <span class="font-medium">{user.dev_key}</span>
-          <button
-            class="btn btn-sm btn-info"
-            data-testid="invite-member"
-            phx-click={delegate_event("invite")}
-            phx-value-user_id={user.id}
-            type="button"
-          >
-            Invite
-          </button>
-        </div>
+    <div class="space-y-4">
+      <.form for={@invites.form} id="invite-email" phx-submit={delegate_event("invite")}>
+        <.input field={@invites.form[:email]} type="email" label="Google account email" required />
+        <p class="mb-3 text-sm opacity-70">
+          Share the sign-in address yourself. No email will be sent.
+        </p>
+        <button id="submit-invite" class="btn btn-primary" type="submit">Invite</button>
+      </.form>
+      <div
+        :for={invite <- @invites.entries}
+        id={"invite-#{invite.id}"}
+        class="flex items-center justify-between gap-3"
+      >
+        <span class="truncate">{invite.email}</span>
+        <button
+          type="button"
+          class="btn btn-sm"
+          phx-click={delegate_event("revoke")}
+          phx-value-id={invite.id}
+        >Revoke</button>
       </div>
     </div>
     """
@@ -99,11 +71,5 @@ defmodule LexWeb.AdminLive.Invites do
       title="Add members"
     />
     """
-  end
-
-  defp operation_failed(socket, message, error) do
-    Logger.warning("#{message}: #{inspect(error)}")
-
-    socket |> Toast.put_toast(:error, message)
   end
 end

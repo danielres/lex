@@ -1,7 +1,6 @@
 defmodule Lex.Accounts.Membership do
   require Ash.Query
 
-  alias Lex.Accounts.Membership.Access
   alias Lex.Accounts.Membership.Changes.SetIdentity
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.CanSetPrivileges
@@ -385,25 +384,5 @@ defmodule Lex.Accounts.Membership do
 
   defp list_query do
     __MODULE__
-  end
-
-  def list_invitable_users!(%Lex.Scope{space: %Space{id: space_id}, user: %User{} = user} = scope) do
-    case user |> Access.check_privilege(space_id, :manage_members) do
-      {:ok, true} -> :ok
-      {:ok, false} -> raise Ash.Error.Forbidden
-      {:error, error} -> raise error
-    end
-
-    # Exclude existing memberships regardless of their visibility to the inviter.
-    membership_user_ids =
-      __MODULE__
-      |> Ash.Query.select([:user_id])
-      |> Ash.read!(tenant: space_id, authorize?: false)
-      |> Enum.map(& &1.user_id)
-
-    User
-    |> Ash.Query.filter(id not in ^membership_user_ids)
-    |> Ash.Query.sort(:dev_key)
-    |> Ash.read!(scope: scope)
   end
 end
