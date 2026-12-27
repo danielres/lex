@@ -23,6 +23,7 @@ defmodule Lex.Access.Source do
   attributes do
     uuid_v7_primary_key :id
     timestamps()
+    attribute :last_update_id, :integer, public?: true
     attribute :provider, :atom, public?: true, allow_nil?: false
     attribute :subject, :string, public?: true, allow_nil?: false
     attribute :title, :string, public?: true, allow_nil?: false

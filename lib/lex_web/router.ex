@@ -6,6 +6,8 @@ defmodule LexWeb.Router do
 
   import AshAuthentication.Plug.Helpers
 
+  post "/webhooks/telegram", LexWeb.TelegramWebhookController, :create
+
   pipeline :browser do
     plug :accepts, ["html"]
     plug :fetch_session

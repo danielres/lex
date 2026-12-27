@@ -46,6 +46,7 @@ defmodule LexWeb.ProviderController do
     with {provider, ^id, state} <- pending,
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
       :ok = Lex.Access.Invitations.match_verified(user)
+      :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
 
       conn
       |> configure_session(renew: true)

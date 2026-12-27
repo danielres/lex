@@ -15,6 +15,7 @@ defmodule Lex.Application do
       {DNSCluster, query: Application.get_env(:lex, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Lex.PubSub},
       Lex.RateLimiter,
+      Lex.Access.Telegram.Worker,
       Lex.Collaboration.Contributors,
       {Lex.Collaboration.CursorColors, []},
       {Registry, keys: :unique, name: Lex.Collaboration.Registry},
