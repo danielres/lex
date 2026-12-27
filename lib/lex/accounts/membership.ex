@@ -50,6 +50,9 @@ defmodule Lex.Accounts.Membership do
     define :get_active_by_slug, action: :active, get_by: [:slug]
   end
 
+  @default_privileges [:edit_own_member_page]
+  def default_privileges, do: @default_privileges
+
   actions do
     defaults [:read]
 
@@ -57,6 +60,12 @@ defmodule Lex.Accounts.Membership do
       multitenancy :bypass
 
       filter expr(status in [:active, :invited])
+
+      prepare fn query, %{actor: actor} ->
+        ids = Lex.Access.eligible_space_ids(actor && actor.id)
+        Ash.Query.filter(query, space_id in ^ids)
+      end
+
       prepare build(sort: :inserted_at)
     end
 
@@ -69,8 +78,36 @@ defmodule Lex.Accounts.Membership do
       filter expr(user_id == ^actor(:id))
     end
 
+    create :provision do
+      accept [:user_id]
+    end
+
+    update :reconcile do
+      require_atomic? false
+      accept [:status, :privileges]
+    end
+
     create :invite do
       accept [:user_id]
+
+      change fn changeset, context ->
+        Ash.Changeset.after_action(changeset, fn _, membership ->
+          if membership.user_id != context.actor.id do
+            Ash.create!(
+              Lex.Access.Grant,
+              %{
+                space_id: membership.space_id,
+                user_id: membership.user_id,
+                granted_at: DateTime.utc_now(),
+                granted_by_user_id: context.actor.id
+              },
+              authorize?: false
+            )
+          end
+
+          {:ok, membership}
+        end)
+      end
     end
 
     update :accept do
@@ -80,6 +117,15 @@ defmodule Lex.Accounts.Membership do
       argument :display_name, :string
 
       validate attribute_equals(:status, :invited)
+
+      change fn changeset, _ ->
+        Ash.Changeset.before_action(changeset, fn cs ->
+          if Lex.Access.eligible?(cs.data.user_id, cs.data.space_id),
+            do: cs,
+            else: Ash.Changeset.add_error(cs, "Access expired")
+        end)
+      end
+
       change SetIdentity
       change set_attribute(:status, :active)
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
@@ -106,6 +152,7 @@ defmodule Lex.Accounts.Membership do
       validate attribute_equals(:status, :active)
       validate OwnerMustRemainMember
       change set_attribute(:status, :disabled)
+      change set_attribute(:privileges, @default_privileges)
     end
 
     update :set_privileges do
@@ -175,6 +222,9 @@ defmodule Lex.Accounts.Membership do
     prefix "membership"
 
     publish_all :update, [:space_id, :user_id]
+    publish :provision, ["access", :user_id]
+    publish :reconcile, ["access", :user_id]
+    publish :reconcile, ["profiles", :space_id]
     publish :accept, ["access", :user_id]
     publish :disable, ["access", :user_id]
     publish :accept, ["profiles", :space_id]
@@ -201,7 +251,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :status, :atom do
       allow_nil? false
-      constraints one_of: [:invited, :active, :declined, :disabled]
+      constraints one_of: [:invited, :active, :declined, :disabled, :inactive, :unverified]
       default :invited
       public? true
     end
@@ -218,7 +268,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :privileges, {:array, Privilege} do
       allow_nil? false
-      default [:edit_own_member_page]
+      default @default_privileges
       public? true
     end
   end
@@ -232,9 +282,6 @@ defmodule Lex.Accounts.Membership do
       allow_nil? false
       attribute_public? false
     end
-  end
-
-  calculations do
   end
 
   identities do
@@ -299,9 +346,13 @@ defmodule Lex.Accounts.Membership do
   end
 
   def get(%Lex.Scope{space: %Space{}} = scope) do
-    __MODULE__
-    |> Ash.Query.for_read(:own, %{}, scope: scope)
-    |> Ash.read_one(scope: scope)
+    if Lex.Access.eligible?(scope.user.id, scope.space.id) do
+      __MODULE__
+      |> Ash.Query.for_read(:own, %{}, scope: scope)
+      |> Ash.read_one(scope: scope)
+    else
+      {:ok, nil}
+    end
   end
 
   def get(%Lex.Scope{} = scope, membership_id) do

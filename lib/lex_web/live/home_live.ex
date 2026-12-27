@@ -13,6 +13,7 @@ defmodule LexWeb.HomeLive do
     socket = socket |> delegate_mount(params, session)
     scope = socket.assigns.scope
 
+    if connected?(socket), do: Lex.Accounts.Membership.subscribe_access(scope)
     space_form = scope |> space_form()
     user = Ash.load!(scope.user, [memberships: :space], scope: scope)
 
@@ -23,6 +24,13 @@ defmodule LexWeb.HomeLive do
       |> assign(:space_form, space_form)
 
     {:ok, socket}
+  end
+
+  @impl true
+  def handle_info(%Ash.Notifier.Notification{resource: Lex.Accounts.Membership}, socket) do
+    scope = socket.assigns.scope
+    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
+    {:noreply, assign(socket, :memberships, user.memberships)}
   end
 
   @impl true

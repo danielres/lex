@@ -52,8 +52,12 @@ defmodule Lex.Accounts.Membership.Access do
   end
 
   defp get_membership(user_id, space_id) do
-    Membership
-    |> Ash.Query.filter(user_id == ^user_id)
-    |> Ash.read_one(authorize?: false, tenant: space_id)
+    if Lex.Access.eligible?(user_id, space_id) do
+      Membership
+      |> Ash.Query.filter(user_id == ^user_id)
+      |> Ash.read_one(authorize?: false, tenant: space_id)
+    else
+      {:ok, nil}
+    end
   end
 end

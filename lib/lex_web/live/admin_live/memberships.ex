@@ -214,6 +214,8 @@ defmodule LexWeb.AdminLive.Memberships do
 
   defp status_label(_status, true), do: {"Owner", "btn-info pointer-events-none"}
   defp status_label(:active, false), do: {"Active", "btn-success"}
+  defp status_label(:inactive, false), do: {"Inactive", ""}
+  defp status_label(:unverified, false), do: {"Verification pending", ""}
   defp status_label(:declined, false), do: {"Declined", ""}
   defp status_label(:disabled, false), do: {"Disabled", ""}
   defp status_label(:invited, false), do: {"Pending", "btn-warning"}
@@ -294,6 +296,10 @@ defmodule LexWeb.AdminLive.Memberships do
     do: {1, DateTime.to_unix(at, :microsecond)}
 
   defp sort_key(%Membership{status: :declined} = member), do: {2, name_sort_key(member)}
+
+  defp sort_key(%Membership{status: status} = member) when status in [:inactive, :unverified],
+    do: {4, name_sort_key(member)}
+
   defp sort_key(%Membership{status: :disabled} = member), do: {3, name_sort_key(member)}
 
   defp name_sort_key(%Membership{display_name: name, inserted_at: at}) do
