@@ -78,6 +78,7 @@ defmodule LexWeb.HomeLive do
       "flex items-center justify-center"
     ]}>
       <div class="w-full max-w-md">
+        <.link navigate="/sign-in" class="link text-sm">Link an account</.link>
         <.list_spaces
           :if={!@creating_space?}
           memberships={@memberships}

@@ -57,13 +57,14 @@ defmodule LexWeb.DevAuthLiveTest do
     conn = post(conn, "/dev/auth/sign-in", %{"user" => "mallory"})
 
     assert redirected_to(conn) == "/dev/auth/sign-in"
+
     assert Ash.read!(User, authorize?: false) == []
   end
 
   test "requires authentication for application LiveViews", %{conn: conn} do
     conn = get(conn, ~p"/")
 
-    assert redirected_to(conn) == "/dev/auth/sign-in"
+    assert redirected_to(conn) == "/sign-in"
   end
 
   test "signs out before the app redirects to the dev-user picker", %{conn: conn} do
@@ -79,6 +80,6 @@ defmodule LexWeb.DevAuthLiveTest do
 
     conn = conn |> recycle() |> get(~p"/")
 
-    assert redirected_to(conn) == "/dev/auth/sign-in"
+    assert redirected_to(conn) == "/sign-in"
   end
 end

@@ -27,8 +27,16 @@ defmodule LexWeb.Router do
 
     if Application.compile_env(:ash_authentication_dev_users, :enabled, false) do
       live "/dev/auth/sign-in", DevAuthLive
-      auth_routes DevAuthController, Lex.Accounts.User, path: "/dev/auth"
+      post "/dev/auth/sign-in", DevAuthController, :login
     end
+
+    ash_authentication_live_session :login do
+      live "/sign-in", SignInLive
+    end
+
+    post "/login/:provider", ProviderController, :start
+    get "/login/google/callback", ProviderController, :google
+    post "/login/telegram/callback", ProviderController, :telegram
 
     post "/rpc/run", AshTypescriptRpcController, :run
     post "/rpc/validate", AshTypescriptRpcController, :validate

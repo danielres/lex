@@ -19,7 +19,7 @@ defmodule LexWeb.Router.LiveUserAuth do
         {:cont, socket}
 
       nil ->
-        socket = socket |> redirect(to: Path.dev_sign_in())
+        socket = socket |> redirect(to: Path.sign_in())
         {:halt, socket}
     end
   end

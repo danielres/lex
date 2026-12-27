@@ -6,11 +6,17 @@ defmodule Lex.Accounts.User do
     authorizers: [Ash.Policy.Authorizer],
     extensions: [
       AshAuthentication,
-      AshAuthenticationDevUsers.Strategy
+      AshAuthenticationDevUsers.Strategy,
+      AshAuthenticationTelegram.Strategy
     ]
 
   authentication do
     strategies do
+      telegram do
+        bot_token("TELEGRAM_BOT_TOKEN")
+        resolver(Lex.Accounts.Identities)
+      end
+
       dev_users do
         identity(:unique_dev_key)
 

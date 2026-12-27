@@ -4,6 +4,15 @@ defmodule LexWeb.DevAuthController do
 
   alias LexWeb.Router.Path
 
+  def login(conn, params) do
+    strategy = AshAuthentication.Info.strategy!(Lex.Accounts.User, :dev_users)
+
+    case AshAuthentication.Strategy.action(strategy, :sign_in, Map.take(params, ["user"]), []) do
+      {:ok, user} -> success(conn, nil, user, nil)
+      _ -> failure(conn, nil, nil)
+    end
+  end
+
   def success(conn, _activity, user, _token) do
     conn
     |> store_in_session(user)

@@ -46,6 +46,7 @@ defmodule Lex.MixProject do
       {:mix_test_interactive, "~> 6.0", only: :dev, runtime: false},
       {:ash_authentication_dev_users, path: "packages/ash_authentication_dev_users"},
       {:ash_authentication_telegram, path: "packages/ash_authentication_telegram"},
+      {:assent, "~> 0.2"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_authentication_phoenix, "~> 2.0"},
       {:ash_authentication, "~> 4.0"},
