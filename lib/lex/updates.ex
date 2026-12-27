@@ -71,7 +71,7 @@ defmodule Lex.Updates do
     end)
   end
 
-  defp version_source_load(Membership.Version), do: [version_source: :invited_name]
+  defp version_source_load(Membership.Version), do: [:version_source]
   defp version_source_load(_resource), do: [:version_source]
 
   defp read_revisions(scope, cutoff) do

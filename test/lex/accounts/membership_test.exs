@@ -326,10 +326,9 @@ defmodule Lex.Accounts.MembershipTest do
 
     owner_entries = Membership.list!(scope)
 
-    assert %{hue: hue, invited_name: "Pending"} =
+    assert %{display_name: nil, status: :invited} =
              Enum.find(owner_entries, &(&1.id == pending_membership.id))
 
-    assert hue == pending_user.hue
     assert {:ok, _} = Membership.get(scope, pending_membership.id)
 
     viewer_entries = Membership.list!(viewer_scope)
@@ -382,7 +381,7 @@ defmodule Lex.Accounts.MembershipTest do
 
   defp activate_owner(scope) do
     {:ok, membership} = scope |> Membership.get()
-    {:ok, membership} = scope |> Membership.accept(membership, scope.user.display_name)
+    {:ok, membership} = scope |> Membership.accept(membership, scope.user.dev_key)
 
     %{scope | membership: membership}
   end

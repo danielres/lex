@@ -2,8 +2,6 @@ defmodule LexWeb.DevAuthLive do
   use LexWeb, :live_view
 
   alias Lex.Accounts.User
-  alias LexWeb.Components.Avatar
-  alias LexWeb.Router.Path
 
   @impl true
   def mount(_params, _session, socket) do
@@ -22,7 +20,7 @@ defmodule LexWeb.DevAuthLive do
           <.form
             :for={{key, user} <- @users}
             for={%{}}
-            action={Path.dev_sign_in()}
+            action={LexWeb.Router.Path.dev_sign_in()}
             method="post"
           >
             <input name="user" type="hidden" value={key} />
@@ -32,8 +30,7 @@ defmodule LexWeb.DevAuthLive do
               data-user={key}
               type="submit"
             >
-              <Avatar.render for={user} />
-              {user.display_name}
+              {user.dev_key}
             </button>
           </.form>
         </div>

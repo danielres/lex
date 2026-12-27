@@ -101,7 +101,7 @@ defmodule Lex.Topics.TopicTest do
 
   defp activate_member(scope) do
     {:ok, membership} =
-      scope |> Membership.accept(scope.membership, scope.user.display_name)
+      scope |> Membership.accept(scope.membership, scope.user.dev_key)
 
     %{scope | membership: membership}
   end

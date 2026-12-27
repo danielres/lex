@@ -69,7 +69,7 @@ defmodule LexWeb.AdminLive.Invites do
           class="flex items-center justify-between gap-3 py-2"
           data-testid="invitable-user"
         >
-          <span class="font-medium">{user.display_name}</span>
+          <span class="font-medium">{user.dev_key}</span>
           <button
             class="btn btn-sm btn-info"
             data-testid="invite-member"

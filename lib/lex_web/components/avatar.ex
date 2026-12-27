@@ -2,8 +2,6 @@ defmodule LexWeb.Components.Avatar do
   use LexWeb, :html
 
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Presence
-  alias Lex.Accounts.User
 
   attr :for, :map, required: true
   attr :class, :string, default: ""
@@ -14,19 +12,17 @@ defmodule LexWeb.Components.Avatar do
   end
 
   def render(assigns) do
-    {display_name, hue} = assigns.for |> appearance()
+    display_name =
+      if is_struct(assigns.for, Membership),
+        do: Membership.label(assigns.for),
+        else: assigns.for.display_name
+
     initials = display_name |> String.slice(0..1)
 
-    color =
-      "oklch(var(--collaboration-color-lightness) var(--collaboration-color-chroma) #{hue}deg)"
-
-    assigns =
-      assigns
-      |> assign(initials: initials)
-      |> assign(color: color)
+    assigns = assign(assigns, initials: initials)
 
     ~H"""
-    <.frame class={@class} size={@size} style={"background: #{@color}"}>
+    <.frame class={@class} size={@size} content_class="bg-neutral text-neutral-content">
       {@initials}
     </.frame>
     """
@@ -80,20 +76,5 @@ defmodule LexWeb.Components.Avatar do
       <.icon name="hero-user-solid" class="size-1/2" />
     </.frame>
     """
-  end
-
-  defp appearance(%Membership{hue: hue} = membership) when is_integer(hue) do
-    {membership |> Membership.label(), hue}
-  end
-
-  defp appearance(%Membership{user: %User{hue: hue}} = membership) do
-    {membership |> Membership.label(), hue}
-  end
-
-  defp appearance(%User{display_name: name, hue: hue}), do: {name, hue}
-  defp appearance(%Presence{display_name: name, hue: hue}), do: {name, hue}
-
-  defp appearance(%{display_name: name, hue: hue} = user) when not is_struct(user) do
-    {name, hue}
   end
 end

@@ -3,7 +3,7 @@ defimpl AshAuthentication.Strategy, for: AshAuthenticationTelegram.Strategy do
   def name(strategy), do: strategy.name
   def phases(_), do: [:callback]
   def actions(_), do: [:sign_in]
-  def routes(_), do: [{"/callback", :callback}]
+  def routes(_), do: [{"/user/telegram/callback", :callback}]
   def method_for_phase(_, :callback), do: :post
   def tokens_required?(_), do: true
 

@@ -62,7 +62,7 @@ defmodule Lex.Accounts.Membership do
 
     read :active do
       filter expr(status == :active)
-      prepare build(load: :user, sort: [:display_name, :inserted_at])
+      prepare build(sort: [:display_name, :inserted_at])
     end
 
     read :own do
@@ -230,13 +230,11 @@ defmodule Lex.Accounts.Membership do
 
     belongs_to :user, Lex.Accounts.User do
       allow_nil? false
-      attribute_public? true
+      attribute_public? false
     end
   end
 
   calculations do
-    calculate :hue, :integer, expr(user.hue)
-    calculate :invited_name, :string, expr(if(status == :invited, do: user.display_name))
   end
 
   identities do
@@ -328,17 +326,14 @@ defmodule Lex.Accounts.Membership do
   def list_active!(%Lex.Scope{space: %Space{}} = scope) do
     __MODULE__
     |> Ash.Query.filter(status == :active)
-    |> Ash.Query.load(:hue)
     |> Ash.read!(scope: scope)
   end
 
   def label(%{__struct__: __MODULE__, display_name: name}) when is_binary(name), do: name
-  def label(%{__struct__: __MODULE__, invited_name: name}) when is_binary(name), do: name
-  def label(%{__struct__: __MODULE__, user: %User{display_name: name}}), do: name
   def label(%{__struct__: __MODULE__}), do: "Member"
 
   defp list_query do
-    Ash.Query.load(__MODULE__, [:hue, :invited_name])
+    __MODULE__
   end
 
   def list_invitable_users!(%Lex.Scope{space: %Space{id: space_id}, user: %User{} = user} = scope) do
@@ -357,7 +352,7 @@ defmodule Lex.Accounts.Membership do
 
     User
     |> Ash.Query.filter(id not in ^membership_user_ids)
-    |> Ash.Query.sort(:display_name)
+    |> Ash.Query.sort(:dev_key)
     |> Ash.read!(scope: scope)
   end
 end

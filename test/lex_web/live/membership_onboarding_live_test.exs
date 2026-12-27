@@ -24,9 +24,9 @@ defmodule LexWeb.OnboardingLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/test-space/join")
 
-    assert has_element?(
+    refute has_element?(
              view,
-             "[data-testid='membership-onboarding-form'] input[value='#{current_user.display_name}']"
+             "[data-testid='membership-onboarding-form'] input[value='#{current_user.dev_key}']"
            )
 
     refute has_element?(view, "[data-testid='decline-membership']")

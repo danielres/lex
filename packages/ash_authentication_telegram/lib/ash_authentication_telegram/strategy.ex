@@ -1,7 +1,7 @@
 defmodule AshAuthenticationTelegram.Strategy do
   @moduledoc """
   Telegram Login Widget strategy. The resolver must atomically consume the
-  signed response identifier and return the user for the verified subject.
+  verified authentication timestamp and return the user for the verified subject.
   """
   defstruct [:resource, :bot_token, :resolver, :__spark_metadata__, name: :telegram]
 
@@ -29,7 +29,7 @@ defmodule AshAuthenticationTelegram.Strategy do
              [bot_token: token, authorization_channel: :login_widget],
              params
            ) do
-      {:ok, user, hash}
+      {:ok, user, time}
     else
       _ -> {:error, :invalid_telegram_login}
     end

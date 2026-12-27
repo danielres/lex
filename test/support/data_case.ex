@@ -41,7 +41,7 @@ defmodule Lex.DataCase do
   end
 
   def create_user(display_name \\ "Test User") do
-    Ash.Seed.seed!(Lex.Accounts.User, %{display_name: display_name, hue: 200})
+    Ash.Seed.seed!(Lex.Accounts.User, %{dev_key: display_name})
   end
 
   def create_scope(name \\ "Test Space", current_user \\ create_user()) do
@@ -51,7 +51,7 @@ defmodule Lex.DataCase do
     {:ok, membership} = scope |> Lex.Accounts.Membership.get()
 
     {:ok, membership} =
-      scope |> Lex.Accounts.Membership.accept(membership, current_user.display_name)
+      scope |> Lex.Accounts.Membership.accept(membership, current_user.dev_key)
 
     %{scope | membership: membership}
   end

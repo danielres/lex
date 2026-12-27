@@ -120,7 +120,7 @@ defmodule LexWeb.PageLiveFlowsTest do
     user = create_user("Wiki Viewer")
     {:ok, membership} = Membership.invite(scope, user.id)
     viewer_scope = %{scope | user: user, membership: membership}
-    {:ok, _membership} = Membership.accept(viewer_scope, membership, user.display_name)
+    {:ok, _membership} = Membership.accept(viewer_scope, membership, user.dev_key)
 
     conn = conn |> recycle() |> log_in_user(user)
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
