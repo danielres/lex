@@ -74,6 +74,10 @@ export function createPhoenixCollaboration(
     provider.connect = () => {
       providers.add(provider);
       connect();
+      provider.channel?.on("cursor_hue", ({hue}: {hue: number}) => {
+        provider.awareness.setLocalStateField("color",
+          `oklch(var(--collaboration-color-lightness) var(--collaboration-color-chroma) ${hue}deg)`);
+      });
     };
 
     const disconnect = provider.disconnect.bind(provider);

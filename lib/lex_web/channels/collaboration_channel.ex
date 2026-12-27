@@ -21,6 +21,7 @@ defmodule LexWeb.CollaborationChannel do
          :ok <- subscribe_profile(scope, page),
          {:ok, shared_doc} <- Collaboration.open_document(scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
+      send(self(), :assign_cursor_color)
       socket =
         socket
         |> assign(:membership_retry_timer, nil)
@@ -106,6 +107,12 @@ defmodule LexWeb.CollaborationChannel do
   end
 
   @impl true
+  def handle_info(:assign_cursor_color, socket) do
+    hue = Lex.Collaboration.CursorColors.acquire(socket.assigns.room)
+    push(socket, "cursor_hue", %{hue: hue})
+    {:noreply, socket}
+  end
+
   def handle_info(
         {:yjs, message, shared_doc},
         %{assigns: %{membership_status: :active, shared_doc: shared_doc}} = socket

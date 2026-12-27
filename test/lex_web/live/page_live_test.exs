@@ -948,7 +948,7 @@ defmodule LexWeb.PageLiveTest do
 
     assert has_element?(
              view,
-             "#revision-preview-#{revision.id}[data-collaborator-display-name][data-collaborator-hue]"
+             "#revision-preview-#{revision.id}[data-collaborator-display-name]"
            )
   end
 

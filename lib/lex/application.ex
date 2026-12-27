@@ -16,6 +16,7 @@ defmodule Lex.Application do
       {Phoenix.PubSub, name: Lex.PubSub},
       Lex.RateLimiter,
       Lex.Collaboration.Contributors,
+      {Lex.Collaboration.CursorColors, []},
       {Registry, keys: :unique, name: Lex.Collaboration.Registry},
       {DynamicSupervisor, name: Lex.Collaboration.DocumentSupervisor, strategy: :one_for_one},
       # Start to serve requests, typically the last entry
