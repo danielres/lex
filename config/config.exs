@@ -87,6 +87,7 @@ config :lex,
   ash_domains: [
     Lex.Wiki,
     Lex.Accounts,
+    Lex.Access,
     Lex.Topics,
     Lex.Items
   ],
