@@ -69,6 +69,7 @@ defmodule LexWeb.AdminLive.Memberships do
     {:noreply, socket}
   end
 
+  attr :origins, :map, default: %{}
   attr :memberships, :list, required: true
   attr :scope, :map, required: true
 
@@ -94,6 +95,12 @@ defmodule LexWeb.AdminLive.Memberships do
         data-testid="membership"
       >
         <.membership membership={membership} scope={@scope} />
+        <p
+          :for={origin <- Map.get(@origins, membership.user_id, [])}
+          class="mt-1 text-sm text-base-content/65"
+        >
+          {origin}
+        </p>
       </article>
     </div>
     """
