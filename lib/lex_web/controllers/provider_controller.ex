@@ -48,7 +48,6 @@ defmodule LexWeb.ProviderController do
 
     with {provider, ^id, state} <- pending,
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
-      :ok = Lex.Access.WhitelistedEmails.match_verified(user)
       :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
 
       destination = if id, do: ~p"/account", else: get_session(conn, :return_to) || ~p"/"
@@ -79,6 +78,7 @@ defmodule LexWeb.ProviderController do
              Map.delete(params, "provider")
            ),
          {:ok, user} <- Identities.resolve(:google, claims, actor, nil),
+         :ok <- Lex.Access.WhitelistedEmails.sync_google(user),
          {:ok, token, _} <- AshAuthentication.Jwt.token_for_user(user) do
       {:ok, Ash.Resource.put_metadata(user, :token, token)}
     end

@@ -68,6 +68,7 @@ defmodule LexWeb.ProviderAccessTest do
     claims = %{"sub" => "google-guest", "email" => "guest@example.org", "email_verified" => true}
     {:ok, guest} = Identities.resolve(:google, claims, nil, nil)
     assert :ok = WhitelistedEmails.add(owner, claims["email"])
+    :ok = WhitelistedEmails.sync_google(guest)
     [entry] = WhitelistedEmails.list(owner)
     scope = %Lex.Scope{space: owner.space, user: guest}
     {:ok, pending} = Membership.get(scope)

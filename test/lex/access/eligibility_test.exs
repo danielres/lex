@@ -9,7 +9,7 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = WhitelistedEmails.add(owner, "Ada@example.org")
     claims = %{"sub" => "google-1", "email" => "ada@example.org"}
     {:ok, user} = Identities.resolve(:google, claims, nil, nil)
-    assert :ok = WhitelistedEmails.match_verified(user)
+    assert :ok = WhitelistedEmails.sync_google(user)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     [pending] = WhitelistedEmails.list(owner)
     assert pending.inserted_at
@@ -20,7 +20,7 @@ defmodule Lex.Access.EligibilityTest do
       Identities.resolve(:google, Map.put(claims, "email_verified", true), nil, nil)
 
     assert returning.id == user.id
-    assert :ok = WhitelistedEmails.match_verified(user)
+    assert :ok = WhitelistedEmails.sync_google(user)
     assert Lex.Access.eligible?(user.id, owner.space.id)
     [entry] = WhitelistedEmails.list(owner)
     assert entry.id == pending.id
@@ -36,6 +36,23 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     assert Lex.Access.eligible?(owner.user.id, owner.space.id)
+  end
+
+  test "a changed Google address revokes access without transferring the grant" do
+    owner = create_scope()
+    claims = %{"sub" => "original", "email" => "ada@example.org", "email_verified" => true}
+    {:ok, user} = Identities.resolve(:google, claims, nil, nil)
+    :ok = WhitelistedEmails.add(owner, claims["email"])
+    refute Lex.Access.eligible?(user.id, owner.space.id)
+    :ok = WhitelistedEmails.sync_google(user)
+    assert Lex.Access.eligible?(user.id, owner.space.id)
+
+    {:ok, _} = Identities.resolve(:google, %{claims | "email" => "new@example.org"}, nil, nil)
+    :ok = WhitelistedEmails.sync_google(user)
+    refute Lex.Access.eligible?(user.id, owner.space.id)
+    {:ok, other} = Identities.resolve(:google, %{claims | "sub" => "other"}, nil, nil)
+    :ok = WhitelistedEmails.sync_google(other)
+    refute Lex.Access.eligible?(other.id, owner.space.id)
   end
 
   test "overlapping groups retain access until the final departure and preserve the persona" do

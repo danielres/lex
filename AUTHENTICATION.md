@@ -22,7 +22,9 @@ credentials are unnecessary for the simulated tests.
 `https://<host>/login/google/callback` with Google and supply
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` at runtime. The callback uses
 Assent and resolves a user by provider and subject. Only verified Google
-email addresses qualify for whitelist matching.
+email addresses qualify for whitelist matching. Matching runs at Google sign-in or
+linking. If the address changes or loses verification, its grant is revoked on
+the next Google authentication. Remove and re-add the entry to allow a new match.
 
 2.2. Configure the Telegram bot login domain for the same host. Set
 `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` to the public bot username
