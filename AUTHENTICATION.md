@@ -30,7 +30,7 @@ email addresses qualify for whitelist matching.
 Register the bot webhook at `https://<host>/webhooks/telegram` with the
 matching secret_token and allowed_updates containing both
 `my_chat_member` and `chat_member`. Keep credentials out of version control
-and request logs. Use a separate bot per environment.
+and request logs. Exclude callback query strings from reverse-proxy logs. Use a separate bot per environment.
 
 2.3. The sign-in page is `/sign-in`. Development users are available at
 `/dev/auth/sign-in` in enabled builds. To use multiple providers, sign in
