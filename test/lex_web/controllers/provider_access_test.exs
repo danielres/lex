@@ -12,6 +12,34 @@ defmodule LexWeb.ProviderAccessTest do
     refute get_session(conn, "user_token")
   end
 
+  test "linking Telegram preserves the signed-in user and returns to Account", %{conn: conn} do
+    previous = System.get_env("TELEGRAM_BOT_TOKEN")
+    token = "123456:example"
+    System.put_env("TELEGRAM_BOT_TOKEN", token)
+
+    on_exit(fn ->
+      if previous,
+        do: System.put_env("TELEGRAM_BOT_TOKEN", previous),
+        else: System.delete_env("TELEGRAM_BOT_TOKEN")
+    end)
+
+    user = create_user()
+    conn = conn |> log_in_user(user) |> put_session(:login, {:telegram, user.id, "pending"})
+    now = System.system_time(:second)
+    data = "auth_date=#{now}\nfirst_name=Ada\nid=42"
+
+    hash =
+      :crypto.mac(:hmac, :sha256, :crypto.hash(:sha256, token), data)
+      |> Base.encode16(case: :lower)
+
+    params = %{"id" => "42", "first_name" => "Ada", "auth_date" => to_string(now), "hash" => hash}
+
+    conn = post(conn, "/login/telegram/callback", %{"state" => "pending", "telegram" => params})
+    assert redirected_to(conn) == "/account"
+    assert Lex.Access.Telegram.Sync.identity(user.id).subject == "42"
+    refute get_session(conn, :login)
+  end
+
   test "rejects bot events without the configured secret", %{conn: conn} do
     conn = post(conn, "/webhooks/telegram", %{"update_id" => 1})
     assert conn.status == 403
