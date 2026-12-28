@@ -41,7 +41,7 @@ defmodule Lex.Accounts.Membership do
     create_version_on_destroy? false
     on_actions [:accept]
     attributes_as_attributes [:space_id]
-    ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
+    ignore_attributes [:onboarding_required, :inserted_at, :updated_at, :privileges, :version]
     mixin {Lex.Updates.History, :membership_version, []}
   end
 
@@ -115,6 +115,7 @@ defmodule Lex.Accounts.Membership do
       end
 
       change SetIdentity
+      change set_attribute(:onboarding_required, false)
       change set_attribute(:status, :active)
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
@@ -131,6 +132,7 @@ defmodule Lex.Accounts.Membership do
       require_atomic? false
 
       validate attribute_in(:status, [:declined, :disabled])
+      change set_attribute(:onboarding_required, true)
       change set_attribute(:status, :invited)
     end
 
@@ -236,6 +238,7 @@ defmodule Lex.Accounts.Membership do
     uuid_v7_primary_key :id
     timestamps()
 
+    attribute :onboarding_required, :boolean, allow_nil?: false, default: true
     attribute :joined_at, :utc_datetime_usec, public?: true
 
     attribute :version, :integer do

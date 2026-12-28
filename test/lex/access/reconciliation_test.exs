@@ -3,7 +3,7 @@ defmodule Lex.Access.ReconciliationTest do
   alias Lex.Access.Reconciliation
 
   test "only confirmed loss resets privileges" do
-    member = %{slug: "ada", status: :active}
+    member = %{onboarding_required: false, status: :active}
     assert :none = Reconciliation.transition(member, :eligible)
 
     assert %{status: :inactive, privileges: [:edit_own_member_page]} =
@@ -17,6 +17,18 @@ defmodule Lex.Access.ReconciliationTest do
 
     assert Reconciliation.transition(%{member | status: :disabled}, :eligible) == :none
     assert Reconciliation.transition(nil, :eligible) == :create
+  end
+
+  test "reopened onboarding survives verification and loss of eligibility" do
+    member = %{slug: "ada", status: :invited, onboarding_required: true}
+    assert :none = Reconciliation.transition(member, :eligible)
+
+    for eligibility <- [:unverified, :lost] do
+      changes = Reconciliation.transition(member, eligibility)
+
+      assert %{status: :invited} =
+               Reconciliation.transition(Map.merge(member, changes), :eligible)
+    end
   end
 
   test "verification expires after an hour" do

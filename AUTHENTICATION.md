@@ -69,7 +69,7 @@ suspension takes precedence over external membership.
 3.6. The whitelist records when an address was added in `inserted_at` and
 when a verified identity matched it in `matched_at`. The Ash fields map to
 the existing invitation table and columns. Add the nullable `memberships.joined_at`
-column through the normal migration workflow. It records first onboarding
+column and the boolean `memberships.onboarding_required` through the normal migration workflow. Reopening onboarding requires acceptance again, even after verification recovers. It records first onboarding
 completion for any access source. Older profiles have an unknown join date.
 
 ## 4. Verify synchronization

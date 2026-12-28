@@ -83,7 +83,7 @@ defmodule Lex.Access.Reconciliation do
   def transition(member, eligibility) do
     status =
       case eligibility do
-        :eligible -> if member.slug, do: :active, else: :invited
+        :eligible -> if member.onboarding_required, do: :invited, else: :active
         :unverified -> :unverified
         :lost -> :inactive
       end
