@@ -39,8 +39,8 @@ cannot be merged through this flow.
 
 ## 3. Manage spaces
 
-3.1. Create a space, choose a local display name and open its administration
-page. Add the bot as an administrator to a Telegram group that you created.
+3.1. Create a space, choose a local display name and open **Admin → Access**.
+Link Telegram and add the bot as an administrator to a Telegram group that you created.
 Under **Telegram groups**, select **Find my groups** and connect the group.
 Repeat in other spaces you own. A group can supply access to multiple spaces.
 
@@ -48,17 +48,20 @@ Repeat in other spaces you own. A group can supply access to multiple spaces.
 disables a claimed source across its connected spaces. A source may be
 disabled globally only by its claimant through the owner controls.
 
-3.3. Under **Members → Manage access**, add or remove whitelisted Google
-account addresses. Share the sign-in address yourself. The user chooses
-a space-specific name on first entry. The existing `:invited` membership
+3.3. Under **Admin → Access** or **Members → Manage access**, add or remove
+whitelisted Google account addresses. Share the sign-in address yourself.
+The user chooses a space-specific name on first entry. The existing `:invited` membership
 state represents pending onboarding, including Telegram eligibility.
 
-3.4. The owner retains access. Other members need an active membership and
+3.4. Open **Admin → Privileges** to review how members gained access,
+change individual privileges and manage membership status.
+
+3.5. The owner retains access. Other members need an active membership and
 at least one current grant. Confirmed loss of the last grant preserves the
 profile and authorship and resets privileges to defaults. Administrative
 suspension takes precedence over external membership.
 
-3.5. The whitelist records when an address was added in `inserted_at` and
+3.6. The whitelist records when an address was added in `inserted_at` and
 when a verified identity matched it in `matched_at`. The Ash fields map to
 the existing invitation table and columns. Add the nullable `memberships.joined_at`
 column through the normal migration workflow. It records first onboarding

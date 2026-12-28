@@ -83,6 +83,10 @@ defmodule LexWeb.Router.Path do
     ~p"/#{scope.space.slug}/admin"
   end
 
+  def admin_privileges(%Scope{} = scope) do
+    ~p"/#{scope.space.slug}/admin/privileges"
+  end
+
   def members(%Scope{} = scope) do
     ~p"/#{scope.space.slug}/members"
   end

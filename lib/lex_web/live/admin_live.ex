@@ -3,14 +3,12 @@ defmodule LexWeb.AdminLive do
   use LiveDelegate
 
   alias __MODULE__, as: This
-  alias LexWeb.Components.Shortcut
   alias Lex.Scope
   alias Lex.Access.Telegram.Groups
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
   delegate(:whitelisted_emails, This.WhitelistedEmails, info: false)
-  delegate(:memberships, This.Memberships, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -32,8 +30,7 @@ defmodule LexWeb.AdminLive do
 
     assign(socket,
       groups: Groups.connections(scope),
-      available: [],
-      origins: Groups.provenance(scope)
+      available: []
     )
   end
 
@@ -56,7 +53,7 @@ defmodule LexWeb.AdminLive do
       end
 
     case result do
-      :ok -> {:noreply, socket |> reload_groups() |> This.Memberships.reload()}
+      :ok -> {:noreply, reload_groups(socket)}
       _ -> {:noreply, put_flash(socket, :error, "Could not update group access.")}
     end
   end
@@ -64,38 +61,9 @@ defmodule LexWeb.AdminLive do
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app
-      active="admin"
-      flash={@flash}
-      scope={@scope}
-      socket={@socket}
-      ui={@ui}
-    >
-      <:page_head>
-        <Layouts.page_head
-          collapse?={@whitelisted_emails.open?}
-          dialog?={@whitelisted_emails.open?}
-        >
-          <:crumb><span class="opacity-80">Admin</span></:crumb>
-          <:title>Members</:title>
-
-          <:dialog :if={@whitelisted_emails.open?}>
-            <This.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
-          </:dialog>
-
-          <:actions>
-            <Shortcut.render key="a">
-              <This.WhitelistedEmails.button_toggle
-                whitelisted_emails={@whitelisted_emails}
-                scope={@scope}
-              />
-            </Shortcut.render>
-          </:actions>
-        </Layouts.page_head>
-      </:page_head>
-
-      <details class="mb-5 rounded border border-base-300 p-4">
-        <summary class="cursor-pointer font-semibold">Telegram groups</summary>
+    <This.Layout.page active={:access} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+      <section class="mb-5 rounded border border-base-300 p-4">
+        <h2 class="font-semibold">Telegram groups</h2>
         <p class="my-3 text-sm">
           Link Telegram, then add the bot as an administrator to a group you created. Connecting gives every group member access.
         </p>
@@ -133,9 +101,11 @@ defmodule LexWeb.AdminLive do
             data-confirm="Permanently disable this source in every connected space?"
           >Disable everywhere</button>
         </div>
-      </details>
-      <This.Memberships.render memberships={@memberships} scope={@scope} origins={@origins} />
-    </Layouts.app>
+      </section>
+      <section class="rounded border border-base-300 p-4">
+        <This.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
+      </section>
+    </This.Layout.page>
     """
   end
 end

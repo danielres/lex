@@ -80,6 +80,7 @@ defmodule LexWeb.Router do
         live "/", SpaceLive
         live "/help", HelpLive
         live "/admin", AdminLive
+        live "/admin/privileges", AdminLive.PrivilegesLive
         live "/members", MembersLive
         live "/topics", TopicsLive
         live "/wiki", WikiLive
