@@ -1,7 +1,7 @@
 defmodule Lex.Access.SourceGrants do
   @moduledoc "Apply verification results and identify affected memberships across linked spaces."
   alias Lex.Access.Grant
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Access.Source
   alias Lex.Access.SpaceSource
   require Ash.Query
@@ -99,7 +99,7 @@ defmodule Lex.Access.SourceGrants do
     # TODO: Consider bounded batches if outages cause long lock waits. See scaling.md.
     cutoff = Lex.Access.cutoff()
 
-    Reconciliation.apply_changes(fn ->
+    Changes.apply_changes(fn ->
       stale =
         Grant
         |> Ash.Query.filter(

@@ -29,8 +29,8 @@ defmodule Lex.Access.EligibilityTest do
     assert entry.matched_at
     scope = %Lex.Scope{space: owner.space, user: user}
     {:ok, membership} = Membership.get(scope)
-    refute membership.joined_at
-    {:ok, joined} = Membership.accept(scope, membership, "Ada")
+    assert is_nil(membership)
+    {:ok, joined} = Membership.join(scope, "Ada")
     assert DateTime.compare(joined.joined_at, entry.matched_at) in [:eq, :gt]
     assert entry.added_by_user_id == owner.user.id
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
@@ -66,8 +66,8 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = Sync.observe(first, identity, 1, :member)
     assert :ok = Sync.observe(second, identity, 2, :member)
     scope = %Lex.Scope{space: owner.space, user: user}
-    {:ok, pending} = Membership.get(scope)
-    {:ok, member} = Membership.accept(scope, pending, "Ada")
+    assert {:ok, nil} = Membership.get(scope)
+    {:ok, member} = Membership.join(scope, "Ada")
     {:ok, _} = Membership.set_privileges(owner, member, [:manage_space])
     assert :ok = Sync.observe(first, identity, 3, :absent)
     refute Lex.Access.eligible?(user.id, other.space.id)
@@ -75,13 +75,20 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = Sync.observe(second, identity, 4, :absent)
     assert :ok = Sync.observe(second, identity, 2, :member)
     assert {:ok, nil} = Membership.get(scope)
+
+    assert {:ok, false} =
+             Membership.Permissions.check_privilege(user, owner.space.id, :manage_space)
+
+    assert {:ok, %{status: :active, privileges: [:manage_space]}} =
+             Membership.get(owner, member.id)
+
     assert :ok = Sync.observe(second, identity, 5, :member)
     assert {:ok, restored} = Membership.get(scope)
     assert restored.id == member.id
     assert %DateTime{} = member.joined_at
     assert restored.joined_at == member.joined_at
     assert restored.display_name == "Ada"
-    assert restored.privileges == Membership.default_privileges()
+    assert restored.privileges == [:manage_space]
     assert Enum.count(Ash.read!(Grant, authorize?: false)) == 3
   end
 
@@ -115,9 +122,8 @@ defmodule Lex.Access.EligibilityTest do
   test "expired grants disappear from access details while another grant keeps access" do
     owner = create_scope()
     user = create_user("Ada")
-    {:ok, pending} = grant_access(owner, user)
-    scope = %{owner | user: user, membership: pending}
-    {:ok, member} = Membership.accept(scope, pending, "Ada")
+    scope = grant_access(owner, user)
+    {:ok, member} = Membership.join(scope, "Ada")
     source = telegram_group("Group", [owner])
     {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
     identity = Sync.identity(user.id)

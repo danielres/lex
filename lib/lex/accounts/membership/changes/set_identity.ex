@@ -5,21 +5,9 @@ defmodule Lex.Accounts.Membership.Changes.SetIdentity do
 
   @impl true
   def change(changeset, _options, _context) do
-    membership = changeset.data
-    display_name = Ash.Changeset.get_argument(changeset, :display_name)
-
-    cond do
-      is_binary(display_name) ->
-        changeset |> set_identity(display_name)
-
-      membership.display_name != nil ->
-        changeset
-
-      true ->
-        Ash.Changeset.add_error(changeset,
-          field: :display_name,
-          message: "is required"
-        )
+    case Ash.Changeset.get_argument(changeset, :display_name) do
+      nil -> changeset
+      name -> set_identity(changeset, name)
     end
   end
 

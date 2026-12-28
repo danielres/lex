@@ -40,10 +40,10 @@ defmodule LexWeb.WikiLiveTest do
     topic = Ash.create!(Topic, %{name: "Topic"}, scope: scope)
     {:ok, topic_page} = Page.description(scope, topic)
     user = create_user("Member")
-    {:ok, invitation} = grant_access(scope, user)
+    invited = grant_access(scope, user)
 
     {:ok, member} =
-      Membership.accept(%{scope | user: user, membership: invitation}, invitation, "Member")
+      Membership.join(invited, "Member")
 
     {:ok, profile} = Page.description(scope, member)
     other_scope = create_scope("Other Space", create_user("Other Owner"))

@@ -89,11 +89,11 @@ defmodule LexWeb.HomeLiveTest do
 
     assert_redirect(view, ~p"/new-space/join")
 
-    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
-
     assert [
-             %{space: %{name: "Existing Space"}, status: :invited},
-             %{space: %{name: "New Space"}, status: :invited}
-           ] = user.memberships
+             %{space: %{name: "Existing Space"}, onboarding?: true},
+             %{space: %{name: "New Space"}, onboarding?: true}
+           ] = Lex.Access.Account.available_spaces(scope)
+
+    assert Ash.load!(scope.user, :memberships, scope: scope).memberships == []
   end
 end

@@ -2,7 +2,6 @@ defmodule Lex.Topics.TaggingTest do
   use Lex.DataCase
 
   alias Lex.Accounts.Membership
-  alias Lex.Scope
   alias Lex.Topics.Tagging
   alias Lex.Topics.Topic
 
@@ -213,18 +212,12 @@ defmodule Lex.Topics.TaggingTest do
 
   defp invite_member(scope, display_name) do
     user = create_user(display_name)
-    {:ok, membership} = scope |> grant_access(user)
-
-    %Scope{
-      membership: membership,
-      space: scope.space,
-      user: user
-    }
+    grant_access(scope, user)
   end
 
   defp activate_member(scope) do
     {:ok, membership} =
-      scope |> Membership.accept(scope.membership, scope.user.dev_key)
+      scope |> Membership.join(scope.user.dev_key)
 
     %{scope | membership: membership}
   end

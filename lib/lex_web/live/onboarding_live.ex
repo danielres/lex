@@ -8,10 +8,9 @@ defmodule LexWeb.OnboardingLive do
     scope = socket.assigns.scope
 
     form =
-      scope.membership
-      |> AshPhoenix.Form.for_update(:accept,
+      Lex.Accounts.Membership
+      |> AshPhoenix.Form.for_create(:join,
         as: "membership",
-        params: %{"display_name" => scope.membership.display_name},
         scope: scope
       )
       |> to_form()
@@ -29,7 +28,7 @@ defmodule LexWeb.OnboardingLive do
     {:noreply, socket}
   end
 
-  def handle_event("accept", %{"membership" => params}, socket) do
+  def handle_event("join", %{"membership" => params}, socket) do
     socket.assigns.form
     |> AshPhoenix.Form.submit(params: params)
     |> case do
@@ -64,7 +63,7 @@ defmodule LexWeb.OnboardingLive do
           class="space-y-4"
           data-testid="membership-onboarding-form"
           phx-change="validate"
-          phx-submit="accept"
+          phx-submit="join"
         >
           <.input
             autocomplete="off"

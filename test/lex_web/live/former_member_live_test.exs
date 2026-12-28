@@ -82,9 +82,8 @@ defmodule LexWeb.FormerMemberLiveTest do
 
   defp add_member(scope, account_name, display_name) do
     user = create_user(account_name)
-    {:ok, invitation} = grant_access(scope, user)
-    member_scope = %{scope | user: user, membership: invitation}
-    {:ok, membership} = Membership.accept(member_scope, invitation, display_name)
+    member_scope = grant_access(scope, user)
+    {:ok, membership} = Membership.join(member_scope, display_name)
     %{member_scope | membership: membership}
   end
 end

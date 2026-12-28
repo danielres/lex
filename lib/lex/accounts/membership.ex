@@ -39,9 +39,9 @@ defmodule Lex.Accounts.Membership do
     store_action_name? true
     apply_can_read_policy? true
     create_version_on_destroy? false
-    on_actions [:accept]
+    on_actions [:join]
     attributes_as_attributes [:space_id]
-    ignore_attributes [:onboarding_required, :inserted_at, :updated_at, :privileges, :version]
+    ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
     mixin {Lex.Updates.History, :membership_version, []}
   end
 
@@ -50,7 +50,6 @@ defmodule Lex.Accounts.Membership do
   end
 
   @default_privileges [:edit_own_member_page]
-  def default_privileges, do: @default_privileges
 
   actions do
     defaults [:read]
@@ -58,7 +57,7 @@ defmodule Lex.Accounts.Membership do
     read :current_user do
       multitenancy :bypass
 
-      filter expr(status in [:active, :invited])
+      filter expr(status == :active)
 
       prepare fn query, %{actor: actor} ->
         ids = Lex.Access.eligible_space_ids(actor && actor.id)
@@ -77,46 +76,23 @@ defmodule Lex.Accounts.Membership do
       filter expr(user_id == ^actor(:id))
     end
 
-    create :provision do
-      accept [:user_id]
-    end
-
-    update :reconcile do
-      require_atomic? false
-      accept [:status, :privileges]
-    end
-
-    update :accept do
-      require_atomic? false
+    create :join do
+      accept []
       touches_resources [Page]
+      argument :display_name, :string, allow_nil?: false
 
-      argument :display_name, :string
+      change relate_actor(:user)
+      change SetIdentity
+      change set_attribute(:joined_at, &DateTime.utc_now/0)
 
-      validate attribute_equals(:status, :invited)
-
-      change fn changeset, _ ->
+      change fn changeset, context ->
         Ash.Changeset.before_action(changeset, fn cs ->
-          if Lex.Access.eligible?(cs.data.user_id, cs.data.space_id),
+          if context.actor && Lex.Access.eligible?(context.actor.id, context.tenant),
             do: cs,
             else: Ash.Changeset.add_error(cs, "Access expired")
         end)
       end
 
-      change fn changeset, _ ->
-        # Existing profiles may predate join tracking. Reopening onboarding
-        # must not turn a later visit into the original join date.
-        case changeset.data do
-          %{joined_at: nil, slug: nil} ->
-            Ash.Changeset.force_change_attribute(changeset, :joined_at, DateTime.utc_now())
-
-          _ ->
-            changeset
-        end
-      end
-
-      change SetIdentity
-      change set_attribute(:onboarding_required, false)
-      change set_attribute(:status, :active)
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
 
@@ -159,18 +135,11 @@ defmodule Lex.Accounts.Membership do
     policy action(:read) do
       forbid_unless actor_present()
       authorize_if ActiveMember
-      authorize_if expr(user_id == ^actor(:id) and status != :invited)
+      authorize_if expr(user_id == ^actor(:id))
     end
 
     policy action(:read) do
-      authorize_if expr(status != :invited or space.owner_id == ^actor(:id))
-    end
-
-    policy action(:read) do
-      authorize_if expr(
-                     status not in [:disabled, :unverified, :inactive] or user_id == ^actor(:id)
-                   )
-
+      authorize_if expr(status == :active or user_id == ^actor(:id))
       authorize_if {HasPrivilege, privilege: :manage_members}
       authorize_if {HasPrivilege, privilege: :manage_privileges}
       authorize_if {HasPrivilege, privilege: :view_disabled_memberships}
@@ -180,8 +149,8 @@ defmodule Lex.Accounts.Membership do
       authorize_if ActiveMember
     end
 
-    policy action(:accept) do
-      authorize_if expr(user_id == ^actor(:id))
+    policy action(:join) do
+      authorize_if actor_present()
     end
 
     policy action([:disable, :enable]) do
@@ -201,12 +170,10 @@ defmodule Lex.Accounts.Membership do
     publish_all :update, [:space_id, :user_id]
     publish :enable, ["profiles", :space_id]
     publish :enable, ["access", :user_id]
-    publish :provision, ["access", :user_id]
-    publish :reconcile, ["access", :user_id]
-    publish :reconcile, ["profiles", :space_id]
-    publish :accept, ["access", :user_id]
+    publish :join, [:space_id, :user_id]
+    publish :join, ["access", :user_id]
     publish :disable, ["access", :user_id]
-    publish :accept, ["profiles", :space_id]
+    publish :join, ["profiles", :space_id]
     publish :disable, ["profiles", :space_id]
   end
 
@@ -223,7 +190,6 @@ defmodule Lex.Accounts.Membership do
     uuid_v7_primary_key :id
     timestamps()
 
-    attribute :onboarding_required, :boolean, allow_nil?: false, default: true
     attribute :joined_at, :utc_datetime_usec, public?: true
 
     attribute :version, :integer do
@@ -233,8 +199,8 @@ defmodule Lex.Accounts.Membership do
 
     attribute :status, :atom do
       allow_nil? false
-      constraints one_of: [:invited, :active, :disabled, :inactive, :unverified]
-      default :invited
+      constraints one_of: [:active, :disabled]
+      default :active
       public? true
     end
 
@@ -291,10 +257,8 @@ defmodule Lex.Accounts.Membership do
     Phoenix.PubSub.subscribe(Lex.PubSub, "membership:profiles:#{space_id}")
   end
 
-  def accept(scope, membership, display_name) do
-    membership
-    |> Ash.Changeset.for_update(:accept, %{display_name: display_name}, scope: scope)
-    |> Ash.update()
+  def join(scope, display_name) do
+    Ash.create(__MODULE__, %{display_name: display_name}, action: :join, scope: scope)
   end
 
   def disable(scope, membership) do
@@ -317,12 +281,16 @@ defmodule Lex.Accounts.Membership do
 
   def get(%Lex.Scope{space: %Space{}} = scope) do
     if Lex.Access.eligible?(scope.user.id, scope.space.id) do
-      __MODULE__
-      |> Ash.Query.for_read(:own, %{}, scope: scope)
-      |> Ash.read_one(scope: scope)
+      own(scope)
     else
       {:ok, nil}
     end
+  end
+
+  def own(scope) do
+    __MODULE__
+    |> Ash.Query.for_read(:own, %{}, scope: scope)
+    |> Ash.read_one(scope: scope)
   end
 
   def get(%Lex.Scope{} = scope, membership_id) do

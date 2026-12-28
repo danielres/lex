@@ -75,9 +75,8 @@ defmodule LexWeb.AdminLiveTest do
 
   test "members cannot open either admin tab", %{conn: conn, scope: scope} do
     member = create_user("Regular Member")
-    {:ok, invitation} = grant_access(scope, member)
-    member_scope = %{scope | user: member, membership: invitation}
-    {:ok, _} = Membership.accept(member_scope, invitation, "Regular Profile")
+    member_scope = grant_access(scope, member)
+    {:ok, _} = Membership.join(member_scope, "Regular Profile")
     conn = conn |> recycle() |> log_in_user(member)
 
     for path <- [~p"/test-space/admin", ~p"/test-space/admin/privileges"] do
@@ -98,9 +97,8 @@ defmodule LexWeb.AdminLiveTest do
 
   test "the owner can change privileges and membership lifecycle", %{conn: conn, scope: scope} do
     member = create_user("Managed Member")
-    {:ok, invitation} = scope |> grant_access(member)
-    member_scope = %{scope | user: member, membership: invitation}
-    {:ok, membership} = member_scope |> Membership.accept(invitation, "Managed Profile")
+    member_scope = scope |> grant_access(member)
+    {:ok, membership} = member_scope |> Membership.join("Managed Profile")
 
     {:ok, view, _html} = live(conn, ~p"/test-space/admin/privileges")
 

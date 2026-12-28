@@ -71,7 +71,7 @@ defmodule Lex.DataCase do
 
   def grant_access(scope, user) do
     :ok =
-      Lex.Access.Reconciliation.apply_changes(fn ->
+      Lex.Access.Changes.apply_changes(fn ->
         Ash.create!(
           Lex.Access.Grant,
           %{
@@ -86,17 +86,16 @@ defmodule Lex.DataCase do
         [{user.id, scope.space.id}]
       end)
 
-    Lex.Accounts.Membership.get(%{scope | user: user, membership: nil})
+    %{scope | user: user, membership: nil}
   end
 
   def create_scope(name \\ "Test Space", current_user \\ create_user()) do
     scope = %Lex.Scope{user: current_user}
     space = Lex.Accounts.Space.create!(%{name: name}, scope: scope)
     scope = %{scope | space: space}
-    {:ok, membership} = scope |> Lex.Accounts.Membership.get()
 
     {:ok, membership} =
-      scope |> Lex.Accounts.Membership.accept(membership, current_user.dev_key)
+      scope |> Lex.Accounts.Membership.join(current_user.dev_key)
 
     %{scope | membership: membership}
   end

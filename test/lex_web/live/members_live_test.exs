@@ -15,7 +15,7 @@ defmodule LexWeb.MembersLiveTest do
     member = create_user("Directory Member")
     member_scope = scope |> add_member(member, "Member Profile")
     invited_user = create_user("Invited Person")
-    {:ok, _membership} = scope |> grant_access(invited_user)
+    scope |> grant_access(invited_user)
     conn = conn |> recycle() |> log_in_user(member)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/members")
@@ -32,7 +32,7 @@ defmodule LexWeb.MembersLiveTest do
 
   test "invited members are redirected to onboarding", %{conn: conn, scope: scope} do
     user = create_user("Invited Member")
-    {:ok, _membership} = scope |> grant_access(user)
+    scope |> grant_access(user)
     conn = conn |> recycle() |> log_in_user(user)
 
     assert {:error, {:redirect, %{to: "/test-space/join"}}} =
@@ -54,9 +54,8 @@ defmodule LexWeb.MembersLiveTest do
   end
 
   defp add_member(scope, user, display_name) do
-    {:ok, membership} = scope |> grant_access(user)
-    member_scope = %{scope | membership: membership, user: user}
-    {:ok, membership} = member_scope |> Membership.accept(membership, display_name)
+    member_scope = scope |> grant_access(user)
+    {:ok, membership} = member_scope |> Membership.join(display_name)
 
     %{member_scope | membership: membership}
   end

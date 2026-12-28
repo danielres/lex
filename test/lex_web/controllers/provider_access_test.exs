@@ -71,8 +71,8 @@ defmodule LexWeb.ProviderAccessTest do
     :ok = WhitelistedEmails.sync_google(guest)
     [entry] = WhitelistedEmails.list(owner)
     scope = %Lex.Scope{space: owner.space, user: guest}
-    {:ok, pending} = Membership.get(scope)
-    {:ok, _} = Membership.accept(scope, pending, "Local name")
+    assert {:ok, nil} = Membership.get(scope)
+    {:ok, _} = Membership.join(scope, "Local name")
     {:ok, view, _} = conn |> log_in_user(guest) |> live(~p"/test-space/members")
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
     assert_redirect(view, ~p"/")

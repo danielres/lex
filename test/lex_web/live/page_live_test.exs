@@ -1064,9 +1064,8 @@ defmodule LexWeb.PageLiveTest do
   end
 
   defp add_member(scope, user, display_name) do
-    {:ok, membership} = scope |> grant_access(user)
-    member_scope = %{scope | membership: membership, user: user}
-    {:ok, membership} = member_scope |> Membership.accept(membership, display_name)
+    member_scope = scope |> grant_access(user)
+    {:ok, membership} = member_scope |> Membership.join(display_name)
 
     %{member_scope | membership: membership}
   end

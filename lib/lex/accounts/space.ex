@@ -1,6 +1,5 @@
 defmodule Lex.Accounts.Space do
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Space.Changes.CreateOwnerMembership
   alias Lex.Accounts.Space.Changes.SetSlug
   alias Lex.Accounts.User
   alias Lex.Items.Item
@@ -35,7 +34,6 @@ defmodule Lex.Accounts.Space do
 
       change relate_actor(:owner)
       change SetSlug
-      change CreateOwnerMembership
     end
 
     read :list do

@@ -34,7 +34,7 @@ defmodule Lex.Access.Account do
 
       %{
         space: space,
-        onboarding?: is_nil(membership) or membership.status == :invited,
+        onboarding?: is_nil(membership),
         display_name: membership && membership.display_name
       }
     end)

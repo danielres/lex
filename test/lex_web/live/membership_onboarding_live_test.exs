@@ -8,7 +8,7 @@ defmodule LexWeb.OnboardingLiveTest do
 
   setup :authenticate
 
-  test "redirects an invited owner to onboarding and activates the membership", %{
+  test "creates the owner membership on join", %{
     conn: conn,
     current_user: current_user
   } do
@@ -28,8 +28,6 @@ defmodule LexWeb.OnboardingLiveTest do
              view,
              "[data-testid='membership-onboarding-form'] input[value='#{current_user.dev_key}']"
            )
-
-    refute has_element?(view, "[data-testid='decline-membership']")
 
     view
     |> form("[data-testid='membership-onboarding-form']",

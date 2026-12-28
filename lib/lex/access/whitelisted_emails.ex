@@ -1,6 +1,6 @@
 defmodule Lex.Access.WhitelistedEmails do
   alias Lex.Access.Grant
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Access.WhitelistedEmail
   alias Lex.Accounts.ExternalIdentity
   alias Lex.Accounts.Membership
@@ -35,7 +35,7 @@ defmodule Lex.Access.WhitelistedEmails do
   end
 
   def sync_google(user) do
-    Reconciliation.apply_changes(fn ->
+    Changes.apply_changes(fn ->
       identity =
         ExternalIdentity
         |> Ash.Query.filter(user_id == ^user.id and provider == :google)
@@ -92,7 +92,7 @@ defmodule Lex.Access.WhitelistedEmails do
 
   def remove(scope, id) do
     with true <- manager?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.apply_changes(fn ->
+      Changes.apply_changes(fn ->
         entry =
           WhitelistedEmail
           |> Ash.Query.filter(id == ^id and space_id == ^scope.space.id and is_nil(removed_at))

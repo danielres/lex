@@ -1,6 +1,6 @@
 defmodule Lex.Access.Telegram.Sync do
   @moduledoc "Durable verification queue, one check per Telegram identity and group."
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Access.Source
   alias Lex.Access.SourceGrants
   alias Lex.Access.Verification
@@ -69,7 +69,7 @@ defmodule Lex.Access.Telegram.Sync do
     provider = Application.get_env(:lex, :telegram_provider, Lex.Access.Telegram.Provider)
     result = provider.check(job.source.subject, job.external_identity.subject)
 
-    Reconciliation.apply_changes(fn ->
+    Changes.apply_changes(fn ->
       current =
         Verification
         |> Ash.Query.filter(id == ^job.id)
@@ -85,7 +85,7 @@ defmodule Lex.Access.Telegram.Sync do
   end
 
   def observe(source, identity, update_id, result) do
-    Reconciliation.apply_changes(fn ->
+    Changes.apply_changes(fn ->
       query =
         Ash.Query.filter(
           Verification,

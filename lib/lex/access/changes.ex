@@ -5,7 +5,16 @@ defmodule Lex.Access.Changes do
     Phoenix.PubSub.subscribe(Lex.PubSub, topic(scope.user.id))
   end
 
-  def publish(pairs) do
+  @doc "Commit grant changes before notifying the affected accounts."
+  @spec apply_changes((-> [{String.t(), String.t()}])) :: :ok | {:error, term()}
+  def apply_changes(fun) do
+    case Lex.Repo.transaction(fun) do
+      {:ok, pairs} -> publish(Enum.uniq(pairs))
+      {:error, reason} -> {:error, reason}
+    end
+  end
+
+  defp publish(pairs) do
     pairs
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.each(fn {user_id, space_ids} ->

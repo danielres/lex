@@ -4,7 +4,7 @@ defmodule Lex.Updates.History do
 
     def describe(_options), do: "only completed joins are visible in membership history"
 
-    def filter(_actor, _context, _options), do: expr(version_action_name == :accept)
+    def filter(_actor, _context, _options), do: expr(version_action_name == :join)
   end
 
   def version do

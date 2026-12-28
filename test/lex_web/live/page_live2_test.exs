@@ -22,9 +22,8 @@ defmodule LexWeb.PageLiveFlowsTest do
     embedded_page = Page.ensure!(scope, "Reusable Page")
     page_id = embedded_page.id
     viewer = create_user("Embed Viewer")
-    {:ok, membership} = grant_access(scope, viewer)
-    viewer_scope = %{scope | user: viewer, membership: membership}
-    {:ok, _membership} = Membership.accept(viewer_scope, membership, viewer.display_name)
+    viewer_scope = grant_access(scope, viewer)
+    {:ok, _membership} = Membership.join(viewer_scope, viewer.display_name)
 
     path = ~p"/test-space/wiki/home"
     {:ok, editor, _html} = live(conn, path)
@@ -118,9 +117,8 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", owner)
     user = create_user("Wiki Viewer")
-    {:ok, membership} = grant_access(scope, user)
-    viewer_scope = %{scope | user: user, membership: membership}
-    {:ok, _membership} = Membership.accept(viewer_scope, membership, user.dev_key)
+    viewer_scope = grant_access(scope, user)
+    {:ok, _membership} = Membership.join(viewer_scope, user.dev_key)
 
     conn = conn |> recycle() |> log_in_user(user)
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
@@ -151,9 +149,8 @@ defmodule LexWeb.PageLiveFlowsTest do
 
     for {name, interest} <- Enum.zip(names, [2, 8, 5]) do
       member = create_user(name)
-      {:ok, membership} = grant_access(scope, member)
-      member_scope = %{scope | user: member, membership: membership}
-      {:ok, membership} = Membership.accept(member_scope, membership, name)
+      member_scope = grant_access(scope, member)
+      {:ok, membership} = Membership.join(member_scope, name)
       member_scope = %{member_scope | membership: membership}
 
       assert {:ok, _tagging} =
@@ -264,9 +261,8 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", user)
     author = create_user("Sandra")
-    {:ok, membership} = scope |> grant_access(author)
-    author_scope = %{scope | user: author, membership: membership}
-    {:ok, _membership} = author_scope |> Membership.accept(membership, author.display_name)
+    author_scope = scope |> grant_access(author)
+    {:ok, _membership} = author_scope |> Membership.join(author.display_name)
 
     topic =
       Topic

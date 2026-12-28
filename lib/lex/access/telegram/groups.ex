@@ -1,6 +1,6 @@
 defmodule Lex.Access.Telegram.Groups do
   @moduledoc "The group creator and destination space owner must be the same person."
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Access.Source
   alias Lex.Access.SourceGrants
   alias Lex.Access.SpaceSource
@@ -58,7 +58,7 @@ defmodule Lex.Access.Telegram.Groups do
          {:ok, %Source{} = source} <- Ash.get(Source, id, authorize?: false),
          :creator <- check(source, identity) do
       result =
-        Reconciliation.apply_changes(fn ->
+        Changes.apply_changes(fn ->
           current = lock(id)
 
           unless current.available and
@@ -99,7 +99,7 @@ defmodule Lex.Access.Telegram.Groups do
 
   def disconnect(scope, id) do
     with true <- owner?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.apply_changes(fn ->
+      Changes.apply_changes(fn ->
         lock(id)
 
         link =

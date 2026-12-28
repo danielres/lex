@@ -1,5 +1,5 @@
 defmodule Lex.Access.Telegram.Bot do
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Access.Source
   alias Lex.Access.SourceGrants
   alias Lex.Access.Telegram.Provider
@@ -73,7 +73,7 @@ defmodule Lex.Access.Telegram.Bot do
   def receive_update(_), do: :ok
 
   defp update_group(id, subject, chat, available) do
-    Reconciliation.apply_changes(fn ->
+    Changes.apply_changes(fn ->
       source =
         Source
         |> Ash.Query.filter(provider == :telegram and subject == ^subject)
