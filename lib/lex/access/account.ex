@@ -1,6 +1,7 @@
 defmodule Lex.Access.Account do
   @moduledoc "Private account details for the signed-in user across their current spaces."
 
+  alias Lex.Access
   alias Lex.Access.Grant
   alias Lex.Access.SpaceSource
   alias Lex.Accounts.ExternalIdentity
@@ -49,15 +50,15 @@ defmodule Lex.Access.Account do
   end
 
   defp telegram_access(user_id, ids) do
-    cutoff = Lex.Access.cutoff()
+    current = Access.current_source_grant()
+    available = Access.available_link()
 
     SpaceSource
     |> Ash.Query.filter(
-      space_id in ^ids and is_nil(disabled_at) and source.available and
-        is_nil(source.disabled_at) and
+      space_id in ^ids and ^available and
         exists(
           source.grants,
-          user_id == ^user_id and is_nil(revoked_at) and last_verified_at > ^cutoff
+          user_id == ^user_id and ^current
         )
     )
     |> Ash.Query.load(:source)

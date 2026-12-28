@@ -99,7 +99,7 @@ defmodule LexWeb.AdminLive.Memberships do
           :for={origin <- Map.get(@origins, membership.user_id, [])}
           class="mt-1 text-sm text-base-content/65"
         >
-          {origin}
+          {origin_label(origin)}
         </p>
       </article>
     </div>
@@ -223,6 +223,9 @@ defmodule LexWeb.AdminLive.Memberships do
     <% end %>
     """
   end
+
+  defp origin_label({:telegram, title}), do: "Telegram · #{title}"
+  defp origin_label({:direct, name}), do: "Access granted by #{name || "former member"}"
 
   defp status_label(_status, true), do: {"Owner", "btn-info pointer-events-none"}
   defp status_label(:active, false), do: {"Active", "btn-success"}

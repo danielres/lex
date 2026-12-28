@@ -85,6 +85,36 @@ defmodule Lex.Access.EligibilityTest do
     assert Enum.count(Ash.read!(Grant, authorize?: false)) == 3
   end
 
+  test "expired grants disappear from access details while another grant keeps access" do
+    owner = create_scope()
+    user = create_user("Ada")
+    {:ok, pending} = grant_access(owner, user)
+    scope = %{owner | user: user, membership: pending}
+    {:ok, member} = Membership.accept(scope, pending, "Ada")
+    source = group("Group", [owner])
+    {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
+    identity = Sync.identity(user.id)
+    :ok = Sync.observe(source, identity, 1, :member)
+    origins = Lex.Access.origins(owner, [member])
+    assert {:telegram, "Group"} in origins[user.id]
+
+    grant = Enum.find(Ash.read!(Grant, authorize?: false), &(&1.source_id == source.id))
+
+    Ash.update!(grant, %{last_verified_at: Lex.Access.cutoff()},
+      action: :verify,
+      authorize?: false
+    )
+
+    Lex.Access.SourceGrants.expire()
+    assert Lex.Access.eligible?(user.id, owner.space.id)
+    assert [%{groups: []}] = Lex.Access.Account.spaces(%{scope | membership: member})
+    assert [{:direct, _}] = Lex.Access.origins(owner, [member])[user.id]
+
+    {:ok, _} = Membership.disable(owner, member)
+    :ok = Sync.observe(source, identity, 2, :member)
+    assert {:ok, %{status: :disabled}} = Membership.get(scope)
+  end
+
   defp group(title, scopes) do
     source =
       Ash.create!(

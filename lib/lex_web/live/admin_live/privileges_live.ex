@@ -2,7 +2,7 @@ defmodule LexWeb.AdminLive.PrivilegesLive do
   use LexWeb, :live_view
   use LiveDelegate
 
-  alias Lex.Access.Telegram.Groups
+  alias Lex.Access
   alias Lex.Scope
   alias LexWeb.AdminLive.Layout
   alias LexWeb.AdminLive.Memberships
@@ -18,9 +18,9 @@ defmodule LexWeb.AdminLive.PrivilegesLive do
 
     socket =
       if Scope.space_owner?(scope) do
-        socket
-        |> delegate_mount(params, session)
-        |> assign(:origins, Groups.provenance(scope))
+        socket = delegate_mount(socket, params, session)
+        origins = Access.origins(scope, socket.assigns.memberships)
+        assign(socket, :origins, origins)
       else
         redirect(socket, to: Path.members(scope))
       end

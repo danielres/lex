@@ -1,6 +1,5 @@
 defmodule Lex.Access.Telegram.Groups do
   @moduledoc "The group creator and destination space owner must be the same person."
-  alias Lex.Access.Grant
   alias Lex.Access.Reconciliation
   alias Lex.Access.Source
   alias Lex.Access.SourceGrants
@@ -144,30 +143,5 @@ defmodule Lex.Access.Telegram.Groups do
     |> Ash.Query.filter(id == ^id)
     |> Ash.Query.lock("FOR UPDATE")
     |> Ash.read_one!(authorize?: false) || Lex.Repo.rollback(:missing)
-  end
-
-  def provenance(scope) do
-    if owner?(scope) do
-      titles = Map.new(connections(scope), &{&1.source_id, &1.source.title})
-      ids = Map.keys(titles)
-      members = Membership.list!(scope) |> Map.new(&{&1.user_id, Membership.label(&1)})
-
-      Grant
-      |> Ash.Query.filter(
-        is_nil(revoked_at) and (space_id == ^scope.space.id or source_id in ^ids)
-      )
-      |> Ash.read!(authorize?: false)
-      |> Enum.group_by(& &1.user_id, fn grant ->
-        case grant.source_id do
-          nil ->
-            "Access granted by " <> Map.get(members, grant.granted_by_user_id, "former member")
-
-          id ->
-            "Telegram · " <> Map.fetch!(titles, id)
-        end
-      end)
-    else
-      %{}
-    end
   end
 end
