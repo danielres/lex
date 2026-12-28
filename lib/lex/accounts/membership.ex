@@ -86,29 +86,6 @@ defmodule Lex.Accounts.Membership do
       accept [:status, :privileges]
     end
 
-    create :invite do
-      accept [:user_id]
-
-      change fn changeset, context ->
-        Ash.Changeset.after_action(changeset, fn _, membership ->
-          if membership.user_id != context.actor.id do
-            Ash.create!(
-              Lex.Access.Grant,
-              %{
-                space_id: membership.space_id,
-                user_id: membership.user_id,
-                granted_at: DateTime.utc_now(),
-                granted_by_user_id: context.actor.id
-              },
-              authorize?: false
-            )
-          end
-
-          {:ok, membership}
-        end)
-      end
-    end
-
     update :accept do
       require_atomic? false
       touches_resources [Page]
@@ -221,7 +198,7 @@ defmodule Lex.Accounts.Membership do
       authorize_if expr(user_id == ^actor(:id))
     end
 
-    policy action([:disable, :invite, :reinvite]) do
+    policy action([:disable, :reinvite]) do
       authorize_if {HasPrivilege, privilege: :manage_members}
     end
 
@@ -308,12 +285,6 @@ defmodule Lex.Accounts.Membership do
       eager_check?: true,
       field_names: [:display_name],
       message: "Not available"
-  end
-
-  def invite(scope, user_id) do
-    __MODULE__
-    |> Ash.Changeset.for_create(:invite, %{user_id: user_id}, scope: scope)
-    |> Ash.create()
   end
 
   def subscribe(%Lex.Scope{user: %User{id: user_id}} = scope) do

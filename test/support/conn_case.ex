@@ -55,5 +55,7 @@ defmodule LexWeb.ConnCase do
   defdelegate create_scope(name \\ "Test Space", current_user \\ Lex.DataCase.create_user()),
     to: Lex.DataCase
 
+  defdelegate grant_access(scope, user), to: Lex.DataCase
+
   defdelegate create_user(display_name \\ "Test User"), to: Lex.DataCase
 end

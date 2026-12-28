@@ -29,7 +29,7 @@ defmodule Lex.Accounts.MembershipTest do
   test "reaccepting without a display name retains the normalized identity", %{scope: scope} do
     scope = scope |> activate_owner()
     member = create_user("Member")
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, membership} = scope |> grant_access(member)
     member_scope = scope |> membership_scope(member, membership)
 
     assert {:ok, membership} =
@@ -54,7 +54,7 @@ defmodule Lex.Accounts.MembershipTest do
   } do
     scope = activate_owner(scope)
     member = create_user("Member")
-    {:ok, invitation} = Membership.invite(scope, member.id)
+    {:ok, invitation} = grant_access(scope, member)
     member_scope = membership_scope(scope, member, invitation)
     {:ok, membership} = Membership.accept(member_scope, invitation, "Original Name")
     {:ok, disabled} = Membership.disable(scope, membership)
@@ -80,7 +80,7 @@ defmodule Lex.Accounts.MembershipTest do
   test "stale privilege updates cannot overwrite newer privileges", %{scope: scope} do
     scope = scope |> activate_owner()
     member = create_user("Member")
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, membership} = scope |> grant_access(member)
 
     assert {:ok, _membership} =
              scope |> Membership.set_privileges(membership, [:manage_space])
@@ -95,7 +95,7 @@ defmodule Lex.Accounts.MembershipTest do
   test "declining an invitation preserves a declined membership", %{scope: scope} do
     scope = scope |> activate_owner()
     member = create_user("Member")
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, membership} = scope |> grant_access(member)
     member_scope = scope |> membership_scope(member, membership)
 
     assert {:ok, membership} = member_scope |> Membership.decline(membership)
@@ -117,8 +117,8 @@ defmodule Lex.Accounts.MembershipTest do
     first_user = create_user("First User")
     second_user = create_user("Second User")
 
-    assert {:ok, first_membership} = scope |> Membership.invite(first_user.id)
-    assert {:ok, second_membership} = scope |> Membership.invite(second_user.id)
+    assert {:ok, first_membership} = scope |> grant_access(first_user)
+    assert {:ok, second_membership} = scope |> grant_access(second_user)
     first_scope = scope |> membership_scope(first_user, first_membership)
     second_scope = scope |> membership_scope(second_user, second_membership)
 
@@ -134,7 +134,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert Permissions.effective_privileges(scope) == Privilege.values()
 
     member = create_user("Member")
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, membership} = scope |> grant_access(member)
 
     assert {:ok, membership} =
              scope
@@ -157,8 +157,8 @@ defmodule Lex.Accounts.MembershipTest do
     owner = scope |> activate_owner()
     editor = create_user("Editor")
     profile_user = create_user("Profile")
-    {:ok, editor_invitation} = owner |> Membership.invite(editor.id)
-    {:ok, profile_invitation} = owner |> Membership.invite(profile_user.id)
+    {:ok, editor_invitation} = owner |> grant_access(editor)
+    {:ok, profile_invitation} = owner |> grant_access(profile_user)
     editor_scope = owner |> membership_scope(editor, editor_invitation)
     profile_scope = owner |> membership_scope(profile_user, profile_invitation)
     {:ok, editor_membership} = editor_scope |> Membership.accept(editor_invitation, "Editor")
@@ -191,8 +191,8 @@ defmodule Lex.Accounts.MembershipTest do
     scope = scope |> activate_owner()
     privilege_manager = create_user("Privilege Manager")
     member = create_user("Member")
-    {:ok, manager_membership} = scope |> Membership.invite(privilege_manager.id)
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, manager_membership} = scope |> grant_access(privilege_manager)
+    {:ok, membership} = scope |> grant_access(member)
     manager_scope = scope |> membership_scope(privilege_manager, manager_membership)
 
     assert {:ok, manager_membership} =
@@ -215,8 +215,8 @@ defmodule Lex.Accounts.MembershipTest do
     scope = scope |> activate_owner()
     manager = create_user("Privilege Manager")
     member = create_user("Declined Member")
-    {:ok, manager_membership} = scope |> Membership.invite(manager.id)
-    {:ok, membership} = scope |> Membership.invite(member.id)
+    {:ok, manager_membership} = scope |> grant_access(manager)
+    {:ok, membership} = scope |> grant_access(member)
     manager_scope = scope |> membership_scope(manager, manager_membership)
     member_scope = scope |> membership_scope(member, membership)
 
@@ -236,8 +236,8 @@ defmodule Lex.Accounts.MembershipTest do
     scope = scope |> activate_owner()
     first_member = create_user("First Member")
     second_member = create_user("Second Member")
-    {:ok, first_membership} = scope |> Membership.invite(first_member.id)
-    {:ok, second_membership} = scope |> Membership.invite(second_member.id)
+    {:ok, first_membership} = scope |> grant_access(first_member)
+    {:ok, second_membership} = scope |> grant_access(second_member)
     member_scope = scope |> membership_scope(first_member, first_membership)
 
     {:ok, first_membership} =
@@ -253,7 +253,7 @@ defmodule Lex.Accounts.MembershipTest do
   test "privilege managers cannot change their own privileges", %{scope: scope} do
     scope = scope |> activate_owner()
     manager = create_user("Privilege Manager")
-    {:ok, membership} = scope |> Membership.invite(manager.id)
+    {:ok, membership} = scope |> grant_access(manager)
     manager_scope = scope |> membership_scope(manager, membership)
     {:ok, membership} = manager_scope |> Membership.accept(membership, "Manager")
 
@@ -293,9 +293,9 @@ defmodule Lex.Accounts.MembershipTest do
     viewer = create_user("Viewer")
     pending_user = create_user("Pending")
     disabled_user = create_user("Disabled")
-    {:ok, viewer_membership} = scope |> Membership.invite(viewer.id)
-    {:ok, pending_membership} = scope |> Membership.invite(pending_user.id)
-    {:ok, disabled_membership} = scope |> Membership.invite(disabled_user.id)
+    {:ok, viewer_membership} = scope |> grant_access(viewer)
+    {:ok, pending_membership} = scope |> grant_access(pending_user)
+    {:ok, disabled_membership} = scope |> grant_access(disabled_user)
     viewer_scope = scope |> membership_scope(viewer, viewer_membership)
     disabled_scope = scope |> membership_scope(disabled_user, disabled_membership)
 

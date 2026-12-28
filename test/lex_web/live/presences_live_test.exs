@@ -27,7 +27,7 @@ defmodule LexWeb.PresencesLiveTest do
 
   test "lists current-space memberships once with profile links", %{conn: conn, scope: scope} do
     member = create_user("Account Name")
-    {:ok, membership} = Membership.invite(scope, member.id)
+    {:ok, membership} = grant_access(scope, member)
     member_scope = %{scope | user: member, membership: membership}
     {:ok, membership} = Membership.accept(member_scope, membership, "Space Name")
     create_scope("Other Space", member)
@@ -71,7 +71,7 @@ defmodule LexWeb.PresencesLiveTest do
     end
 
     activate_membership(allowed, scope.user)
-    {:ok, invitation} = Membership.invite(pending, scope.user.id)
+    {:ok, invitation} = grant_access(pending, scope.user)
     invited = %{pending | user: scope.user, membership: invitation}
 
     {:ok, view, _html} = live(conn, ~p"/test-space")
@@ -145,7 +145,7 @@ defmodule LexWeb.PresencesLiveTest do
   end
 
   defp activate_membership(space_scope, user) do
-    {:ok, membership} = Membership.invite(space_scope, user.id)
+    {:ok, membership} = grant_access(space_scope, user)
     member_scope = %{space_scope | user: user, membership: membership}
     {:ok, _membership} = Membership.accept(member_scope, membership, "Viewer")
   end

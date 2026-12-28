@@ -32,7 +32,7 @@ defmodule LexWeb.CollaborationSocketTest do
   test "connects active members without editing privileges as read-only", %{conn: conn} do
     owner_scope = create_scope()
     member = create_user("Reader")
-    {:ok, membership} = owner_scope |> Membership.invite(member.id)
+    {:ok, membership} = owner_scope |> grant_access(member)
     member_scope = %{owner_scope | membership: membership, user: member}
     {:ok, membership} = member_scope |> Membership.accept(membership, "Reader")
     {:ok, membership} = owner_scope |> Membership.set_privileges(membership, [])

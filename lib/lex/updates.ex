@@ -12,7 +12,7 @@ defmodule Lex.Updates do
   @sources [
     {Page.Version, %{create: :created, rename: :renamed}},
     {Topic.Version, %{create: :created, rename: :renamed}},
-    {Membership.Version, %{invite: :invited, accept: :joined}}
+    {Membership.Version, %{accept: :joined}}
   ]
 
   def recent(scope, now \\ DateTime.utc_now()) do

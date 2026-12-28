@@ -22,7 +22,7 @@ defmodule LexWeb.PageLiveFlowsTest do
     embedded_page = Page.ensure!(scope, "Reusable Page")
     page_id = embedded_page.id
     viewer = create_user("Embed Viewer")
-    {:ok, membership} = Membership.invite(scope, viewer.id)
+    {:ok, membership} = grant_access(scope, viewer)
     viewer_scope = %{scope | user: viewer, membership: membership}
     {:ok, _membership} = Membership.accept(viewer_scope, membership, viewer.display_name)
 
@@ -118,7 +118,7 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", owner)
     user = create_user("Wiki Viewer")
-    {:ok, membership} = Membership.invite(scope, user.id)
+    {:ok, membership} = grant_access(scope, user)
     viewer_scope = %{scope | user: user, membership: membership}
     {:ok, _membership} = Membership.accept(viewer_scope, membership, user.dev_key)
 
@@ -151,7 +151,7 @@ defmodule LexWeb.PageLiveFlowsTest do
 
     for {name, interest} <- Enum.zip(names, [2, 8, 5]) do
       member = create_user(name)
-      {:ok, membership} = Membership.invite(scope, member.id)
+      {:ok, membership} = grant_access(scope, member)
       member_scope = %{scope | user: member, membership: membership}
       {:ok, membership} = Membership.accept(member_scope, membership, name)
       member_scope = %{member_scope | membership: membership}
@@ -264,7 +264,7 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", user)
     author = create_user("Sandra")
-    {:ok, membership} = scope |> Membership.invite(author.id)
+    {:ok, membership} = scope |> grant_access(author)
     author_scope = %{scope | user: author, membership: membership}
     {:ok, _membership} = author_scope |> Membership.accept(membership, author.display_name)
 

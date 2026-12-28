@@ -12,7 +12,7 @@ defmodule Lex.Accounts.Space.Changes.CreateOwnerMembership do
     Ash.Changeset.after_action(changeset, fn _changeset, space ->
       Membership
       |> Ash.Changeset.for_create(
-        :invite,
+        :provision,
         %{user_id: actor.id},
         actor: actor,
         authorize?: false,

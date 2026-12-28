@@ -90,7 +90,7 @@ defmodule Lex.Topics.TopicTest do
 
   defp invite_member(scope, display_name) do
     user = create_user(display_name)
-    {:ok, membership} = scope |> Membership.invite(user.id)
+    {:ok, membership} = scope |> grant_access(user)
 
     %Scope{
       membership: membership,

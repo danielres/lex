@@ -44,6 +44,26 @@ defmodule Lex.DataCase do
     Ash.Seed.seed!(Lex.Accounts.User, %{dev_key: display_name})
   end
 
+  def grant_access(scope, user) do
+    :ok =
+      Lex.Access.Reconciliation.apply_changes(fn ->
+        Ash.create!(
+          Lex.Access.Grant,
+          %{
+            user_id: user.id,
+            space_id: scope.space.id,
+            granted_at: DateTime.utc_now(),
+            granted_by_user_id: scope.user.id
+          },
+          authorize?: false
+        )
+
+        [{user.id, scope.space.id}]
+      end)
+
+    Lex.Accounts.Membership.get(%{scope | user: user, membership: nil})
+  end
+
   def create_scope(name \\ "Test Space", current_user \\ create_user()) do
     scope = %Lex.Scope{user: current_user}
     space = Lex.Accounts.Space.create!(%{name: name}, scope: scope)

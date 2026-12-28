@@ -87,7 +87,7 @@ defmodule Lex.Wiki.PageLinkTest do
     topic = Ash.create!(Topic, %{name: "Topic Source"}, action: :create, scope: scope)
     {:ok, topic_page} = Page.description(scope, topic)
     user = create_user("Member")
-    {:ok, invitation} = Membership.invite(scope, user.id)
+    {:ok, invitation} = grant_access(scope, user)
     member_scope = %{scope | user: user, membership: invitation}
     {:ok, membership} = Membership.accept(member_scope, invitation, "Member")
     member_scope = %{member_scope | membership: membership}

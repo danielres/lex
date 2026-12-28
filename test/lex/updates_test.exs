@@ -44,26 +44,26 @@ defmodule Lex.UpdatesTest do
              Enum.filter(entries, &(&1.target.id == page.id))
   end
 
-  test "invitations remain owner-only after acceptance, while joins are visible" do
+  test "access grants stay private while joins are visible" do
     scope = create_scope()
     viewer = create_user("Viewer")
-    {:ok, invitation} = Membership.invite(scope, viewer.id)
+    {:ok, invitation} = grant_access(scope, viewer)
     viewer_scope = %{scope | user: viewer, membership: invitation}
     {:ok, viewer_membership} = Membership.accept(viewer_scope, invitation, "Viewer")
     viewer_scope = %{viewer_scope | membership: viewer_membership}
 
     invitee = create_user("Invitee")
-    {:ok, invitation} = Membership.invite(scope, invitee.id)
+    {:ok, invitation} = grant_access(scope, invitee)
     invitee_scope = %{scope | user: invitee, membership: invitation}
 
     matching_entries = fn current_scope ->
       current_scope |> Updates.recent() |> Enum.filter(&(&1.target.id == invitation.id))
     end
 
-    assert [%{kind: :invited}] = matching_entries.(scope)
+    assert [] = matching_entries.(scope)
     assert [] = matching_entries.(viewer_scope)
     assert {:ok, _} = Membership.accept(invitee_scope, invitation, "Invitee")
-    assert [%{kind: :joined}, %{kind: :invited}] = matching_entries.(scope)
+    assert [%{kind: :joined}] = matching_entries.(scope)
     assert [%{kind: :joined}] = matching_entries.(viewer_scope)
   end
 

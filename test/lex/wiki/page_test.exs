@@ -17,7 +17,7 @@ defmodule Lex.Wiki.PageTest do
 
   test "reactivating a member keeps the original backing page", %{scope: scope} do
     user = create_user("Profile Member")
-    assert {:ok, invitation} = scope |> Membership.invite(user.id)
+    assert {:ok, invitation} = scope |> grant_access(user)
     profile_scope = %{scope | user: user, membership: invitation}
 
     assert {:ok, member} = profile_scope |> Membership.accept(invitation, "Profile Member")
@@ -33,7 +33,7 @@ defmodule Lex.Wiki.PageTest do
   test "creating a topic provisions its backing page even without description editing permission",
        %{scope: scope} do
     user = create_user("Topic Creator")
-    assert {:ok, invitation} = scope |> Membership.invite(user.id)
+    assert {:ok, invitation} = scope |> grant_access(user)
     creator_scope = %{scope | user: user, membership: invitation}
     assert {:ok, member} = creator_scope |> Membership.accept(invitation, "Topic Creator")
     creator_scope = %{creator_scope | membership: member}

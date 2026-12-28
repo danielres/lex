@@ -59,7 +59,7 @@ defmodule LexWeb.OnboardingLiveTest do
     owner = create_user("Owner")
     owner_scope = create_scope("Test Space", owner)
     invited_user = create_user("Invited User")
-    {:ok, invitation} = owner_scope |> Membership.invite(invited_user.id)
+    {:ok, invitation} = owner_scope |> grant_access(invited_user)
     conn = conn |> log_in_user(invited_user)
 
     {:ok, view, _html} = live(conn, ~p"/test-space/join")
