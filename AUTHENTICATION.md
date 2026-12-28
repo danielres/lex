@@ -34,9 +34,10 @@ and request logs. Use a separate bot per environment.
 
 2.3. The sign-in page is `/sign-in`. Development users are available at
 `/dev/auth/sign-in` in enabled builds. To use multiple providers, sign in
-with the first one and select **Link an account** before authenticating the
-second. Signing in separately creates independent users. Existing accounts
-cannot be merged through this flow.
+with the first one, open **Account** from the space navbar and select
+**Link Google** or **Link Telegram**. The space slug `account` is reserved. Signing in
+separately creates independent users. Existing accounts cannot be merged
+through this flow.
 
 ## 3. Manage spaces
 
@@ -78,8 +79,8 @@ The expiry worker checks every 30 seconds. Eligibility queries apply the
 cutoff directly. Temporary expiry preserves privileges until a confirmed loss.
 
 4.2. Watch for stale-verification and verification-failure warnings. Check the
-webhook secret, bot administrator status and worker health before requesting
-a refresh. **Refresh Telegram access** queues checks for the current identity.
+webhook secret, bot administrator status and worker health.
+Signing in automatically queues checks for the linked Telegram identity.
 The worker is disabled in tests. Use one application node for the initial
 rollout. Queue polling and live cursor allocation currently run per node.
 

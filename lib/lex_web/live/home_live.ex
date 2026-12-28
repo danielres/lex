@@ -34,11 +34,6 @@ defmodule LexWeb.HomeLive do
   end
 
   @impl true
-  def handle_event("refresh-groups", _, socket) do
-    :ok = Lex.Access.Telegram.Sync.refresh_user(socket.assigns.scope.user.id)
-    {:noreply, put_flash(socket, :info, "Group membership refresh requested.")}
-  end
-
   def handle_event("show_space_form", _params, socket) do
     socket = socket |> assign(creating_space?: true)
 
@@ -91,13 +86,6 @@ defmodule LexWeb.HomeLive do
       "flex items-center justify-center"
     ]}>
       <div class="w-full max-w-md">
-        <button
-          type="button"
-          class="btn btn-sm btn-ghost"
-          id="refresh-groups"
-          phx-click="refresh-groups"
-        >Refresh Telegram access</button>
-        <.link navigate="/sign-in" class="link text-sm">Link an account</.link>
         <.list_spaces
           :if={!@creating_space?}
           memberships={@memberships}

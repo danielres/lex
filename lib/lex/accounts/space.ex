@@ -43,6 +43,17 @@ defmodule Lex.Accounts.Space do
     end
   end
 
+  validations do
+    validate match(:name, ~r/\A(?![^\p{L}\p{N}]*account[^\p{L}\p{N}]*\z)/iu),
+      where: [changing(:name)],
+      message: "This space name is reserved"
+
+    validate match(:slug, ~r/\A(?!account\z)/i),
+      where: [changing(:slug)],
+      on: [:update],
+      message: "This space slug is reserved"
+  end
+
   attributes do
     uuid_v7_primary_key :id
     timestamps()

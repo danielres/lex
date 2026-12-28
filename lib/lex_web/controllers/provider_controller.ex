@@ -48,7 +48,7 @@ defmodule LexWeb.ProviderController do
       :ok = Lex.Access.WhitelistedEmails.match_verified(user)
       :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
 
-      destination = get_session(conn, :return_to) || ~p"/"
+      destination = if id, do: ~p"/account", else: get_session(conn, :return_to) || ~p"/"
 
       conn
       |> delete_session(:return_to)
@@ -66,7 +66,7 @@ defmodule LexWeb.ProviderController do
     do:
       conn
       |> put_flash(:error, "Could not verify or link that identity.")
-      |> redirect(to: "/sign-in")
+      |> redirect(to: if(actor_id(conn), do: ~p"/account", else: ~p"/sign-in"))
 
   defp authenticate(:google, state, %{"provider" => "google"} = params, actor) do
     with {:ok, config} <- google_config(),

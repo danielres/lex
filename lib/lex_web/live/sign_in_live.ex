@@ -1,40 +1,29 @@
 defmodule LexWeb.SignInLive do
   use LexWeb, :live_view
+  alias LexWeb.Components.LoginProviders
 
-  def mount(_, _, socket) do
-    providers =
-      for {provider, key} <- [{"Google", "GOOGLE_CLIENT_ID"}, {"Telegram", "TELEGRAM_BOT_TOKEN"}],
-          System.get_env(key) not in [nil, ""],
-          provider != "Google" or System.get_env("GOOGLE_CLIENT_SECRET") not in [nil, ""],
-          do: provider
-
-    {:ok,
-     assign(socket,
-       providers: providers,
-       form: to_form(%{}, as: :login),
-       dev?: AshAuthenticationDevUsers.enabled?()
-     )}
+  @impl true
+  def mount(params, _, socket) do
+    # The Telegram callback script needs this page to process the signed fragment.
+    if socket.assigns.current_user && !Map.has_key?(params, "state") do
+      {:ok, redirect(socket, to: ~p"/account")}
+    else
+      providers = Enum.filter([:google, :telegram], &LoginProviders.enabled?/1)
+      {:ok, assign(socket, providers: providers, dev?: AshAuthenticationDevUsers.enabled?())}
+    end
   end
 
+  @impl true
   def render(assigns) do
     ~H"""
     <main class="mx-auto max-w-sm space-y-4 py-20">
-      <h1 class="text-xl font-semibold">
-        {if @current_user, do: "Link an account", else: "Sign in"}
-      </h1>
-      <.form
-        :for={provider <- @providers}
-        for={@form}
-        id={"login-#{provider}"}
-        action={"/login/" <> String.downcase(provider)}
-      >
-        <button class="btn btn-block" type="submit">{if @current_user,
-          do: "Link",
-          else: "Continue with"} {provider}</button>
-      </.form>
-      <p :if={@providers == [] and !@dev?}>Sign-in is currently unavailable.</p>
-      <.link :if={@dev?} href="/dev/auth/sign-in" class="link">Development users</.link>
-      <.link :if={@current_user} navigate="/" class="link">Back to spaces</.link>
+      <.link :if={@current_user} navigate={~p"/account"} class="link">Back to account</.link>
+      <div :if={!@current_user} class="space-y-4">
+        <h1 class="text-xl font-semibold">Sign in</h1>
+        <LoginProviders.button :for={provider <- @providers} provider={provider} />
+        <p :if={@providers == [] and !@dev?}>Sign-in is currently unavailable.</p>
+        <.link :if={@dev?} href="/dev/auth/sign-in" class="link">Development users</.link>
+      </div>
     </main>
     """
   end

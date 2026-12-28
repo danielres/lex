@@ -68,6 +68,12 @@ defmodule LexWeb.Layouts.Navbar do
 
             <hr class={["border-base-content/20", "my-2"]} />
 
+            <.link navigate={Path.account()} class={list_item_class}>
+              Account <.icon name="hero-identification-micro" />
+            </.link>
+
+            <hr class={["border-base-content/20", "my-2"]} />
+
             <ThemeToggle.render />
           </Dropdown.wrapper>
         </:content>

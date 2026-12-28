@@ -50,6 +50,7 @@ defmodule LexWeb.Router.Path do
   def slug_prefix(%Topic{}), do: "/topics/"
   def slug_prefix(%Page{}), do: "/wiki/"
 
+  def account, do: ~p"/account"
   def spaces, do: ~p"/"
   def sign_in, do: ~p"/sign-in"
   def dev_sign_in, do: ~p"/dev/auth/sign-in"

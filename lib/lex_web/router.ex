@@ -24,6 +24,9 @@ defmodule LexWeb.Router do
          _
        ) do
     case String.split(path, "/", parts: 2) do
+      ["account"] ->
+        put_session(conn, :return_to, "/account")
+
       [space, _] when space not in ["", "login", "dev", "assets", "auth", "webhooks"] ->
         if Regex.match?(~r/^[a-z0-9-]+$/, space) and not String.contains?(path, "\\") and
              byte_size(path) < 1024 do
@@ -74,6 +77,7 @@ defmodule LexWeb.Router do
         {Router.LiveSpaceAccess, :default}
       ] do
       live "/", HomeLive
+      live "/account", AccountLive
 
       scope "/:space_slug" do
         live "/join", OnboardingLive, :join
