@@ -2,15 +2,36 @@ defmodule LexWeb.AccountLive do
   use LexWeb, :live_view
 
   alias Lex.Access.Account
+  alias Lex.Access.Reconciliation
+  alias Lex.Accounts.Membership
   alias LexWeb.AccountLive.Identities
+  alias LexWeb.AccountLive.Spaces
   alias LexWeb.Router.Path
 
   @impl true
   def mount(_, _, socket) do
     scope = socket.assigns.scope
 
-    {:ok, assign(socket, :identities, Account.identities(scope))}
+    if connected?(socket) do
+      Membership.subscribe_access(scope)
+      Reconciliation.subscribe(scope)
+    end
+
+    socket =
+      socket
+      |> assign(:identities, Account.identities(scope))
+      |> reload_spaces()
+
+    {:ok, socket}
   end
+
+  @impl true
+  def handle_info(%Ash.Notifier.Notification{resource: Membership}, socket),
+    do: {:noreply, reload_spaces(socket)}
+
+  def handle_info({Reconciliation, :changed}, socket), do: {:noreply, reload_spaces(socket)}
+
+  defp reload_spaces(socket), do: assign(socket, :spaces, Account.spaces(socket.assigns.scope))
 
   @impl true
   def render(assigns) do
@@ -32,6 +53,17 @@ defmodule LexWeb.AccountLive do
             provider={provider}
             identity={@identities[provider]}
           />
+        </div>
+      </section>
+
+      <section aria-labelledby="account-spaces">
+        <h2 id="account-spaces" class="small-caps">Your spaces</h2>
+        <p :if={@spaces == []} class="mt-2 text-sm text-base-content/70">You have no spaces yet.</p>
+        <div
+          :if={@spaces != []}
+          class="mt-3 divide-y divide-base-300 rounded-lg bg-card"
+        >
+          <Spaces.render :for={entry <- @spaces} entry={entry} />
         </div>
       </section>
     </main>
