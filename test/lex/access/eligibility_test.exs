@@ -85,6 +85,33 @@ defmodule Lex.Access.EligibilityTest do
     assert Enum.count(Ash.read!(Grant, authorize?: false)) == 3
   end
 
+  test "renewals and temporary failures stay quiet until eligibility changes" do
+    owner = create_scope()
+    source = group("Group", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Sync.identity(user.id)
+    :ok = Sync.observe(source, identity, 1, :member)
+    [grant] = Ash.read!(Grant, authorize?: false)
+    previous = DateTime.add(DateTime.utc_now(), -60, :second)
+    Ash.update!(grant, %{last_verified_at: previous}, action: :verify, authorize?: false)
+    :ok = Lex.Access.Reconciliation.subscribe(%Lex.Scope{user: user})
+
+    :ok = Sync.observe(source, identity, 2, :member)
+    renewed = Ash.get!(Grant, grant.id, authorize?: false)
+    assert DateTime.after?(renewed.last_verified_at, previous)
+    :ok = Sync.observe(source, identity, 3, :unknown)
+    refute_received {Lex.Access.Reconciliation, :changed}
+
+    Ash.update!(renewed, %{last_verified_at: Lex.Access.cutoff()},
+      action: :verify,
+      authorize?: false
+    )
+
+    :ok = Sync.observe(source, identity, 4, :member)
+    assert_receive {Lex.Access.Reconciliation, :changed}
+    assert Lex.Access.eligible?(user.id, owner.space.id)
+  end
+
   test "expired grants disappear from access details while another grant keeps access" do
     owner = create_scope()
     user = create_user("Ada")

@@ -50,29 +50,30 @@ defmodule Lex.Access.SourceGrants do
       |> Ash.Query.filter(
         user_id == ^identity.user_id and source_id == ^source.id and is_nil(revoked_at)
       )
+      |> Ash.Query.lock("FOR UPDATE")
       |> Ash.read_one!(authorize?: false)
 
     cond do
       not source.available or not is_nil(source.disabled_at) ->
         []
 
+      result in [:creator, :member] and not is_nil(grant) ->
+        Ash.update!(grant, %{last_verified_at: now}, action: :verify, authorize?: false)
+        if current?(grant, now), do: [], else: affected(source, identity)
+
       result in [:creator, :member] ->
-        if grant do
-          Ash.update!(grant, %{last_verified_at: now}, action: :verify, authorize?: false)
-        else
-          Ash.create!(
-            Grant,
-            %{
-              user_id: identity.user_id,
-              external_identity_id: identity.id,
-              source_id: source.id,
-              granted_at: now,
-              last_verified_at: now,
-              granted_by_user_id: source.claimed_by_user_id
-            },
-            authorize?: false
-          )
-        end
+        Ash.create!(
+          Grant,
+          %{
+            user_id: identity.user_id,
+            external_identity_id: identity.id,
+            source_id: source.id,
+            granted_at: now,
+            last_verified_at: now,
+            granted_by_user_id: source.claimed_by_user_id
+          },
+          authorize?: false
+        )
 
         affected(source, identity)
 
@@ -80,12 +81,15 @@ defmodule Lex.Access.SourceGrants do
         Ash.update!(grant, %{revoked_at: now}, authorize?: false)
         affected(source, identity)
 
-      grant ->
-        affected(source, identity)
-
       true ->
         []
     end
+  end
+
+  defp current?(%{last_verified_at: nil}, _now), do: false
+
+  defp current?(grant, now) do
+    DateTime.after?(grant.last_verified_at, Lex.Access.cutoff(now))
   end
 
   defp affected(source, identity),
