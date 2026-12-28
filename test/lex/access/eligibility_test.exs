@@ -147,6 +147,24 @@ defmodule Lex.Access.EligibilityTest do
     assert {:ok, %{status: :disabled}} = Membership.get(scope)
   end
 
+  test "absence stops polling until rediscovery or a join" do
+    owner = create_scope()
+    source = group("Group", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Sync.identity(user.id)
+    :ok = Sync.observe(source, identity, 1, :absent)
+    [job] = Ash.read!(Lex.Access.Verification, authorize?: false)
+    assert is_nil(job.next_check_at)
+    assert job.last_update_id == 1
+
+    :ok = Sync.refresh_user(user.id)
+    assert Ash.get!(Lex.Access.Verification, job.id, authorize?: false).next_check_at
+    :ok = Sync.observe(source, identity, 2, :absent)
+    :ok = Sync.observe(source, identity, 3, :member)
+    assert Ash.get!(Lex.Access.Verification, job.id, authorize?: false).next_check_at
+    assert Lex.Access.eligible?(user.id, owner.space.id)
+  end
+
   test "verification skips groups only after the last space disconnects" do
     previous = Application.fetch_env(:lex, :telegram_provider)
     Application.put_env(:lex, :telegram_provider, __MODULE__)

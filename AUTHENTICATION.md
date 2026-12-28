@@ -74,7 +74,11 @@ completion for any access source. Older profiles have an unknown join date.
 
 ## 4. Verify synchronization
 
-4.1. Verification records persist pending checks. The default interval is
+4.1. Verification records persist pending checks. Allow null values in
+`access_verifications.next_check_at` before deploying this change. A confirmed
+non-member has no scheduled check until discovery or a Telegram join event.
+Connecting a group queues discovery for existing Telegram identities.
+The default interval for confirmed members is
 900 seconds and the maximum verification age is 3600 seconds. Configure
 `:verification_interval` and `:verification_ttl` under `:lex` in seconds.
 Retries use 60, 300 and 900 seconds, subject to provider rate limits.

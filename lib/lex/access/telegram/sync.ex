@@ -101,15 +101,17 @@ defmodule Lex.Access.Telegram.Sync do
     now = DateTime.utc_now()
 
     {delay, failures} = interval(result, job.failures)
+    next_check_at = if delay, do: DateTime.add(now, delay, :second)
 
-    Ash.update!(job, %{next_check_at: DateTime.add(now, delay, :second), failures: failures},
-      authorize?: false
-    )
+    Ash.update!(job, %{next_check_at: next_check_at, failures: failures}, authorize?: false)
 
     SourceGrants.observe(job.source_id, identity, result, now)
   end
 
-  def interval(result, _) when result in [:creator, :member, :absent],
+  # Retain the webhook cursor while waiting for the next discovery or join.
+  def interval(:absent, _), do: {nil, 0}
+
+  def interval(result, _) when result in [:creator, :member],
     do: {Application.get_env(:lex, :verification_interval, 900), 0}
 
   def interval(result, failures) do
