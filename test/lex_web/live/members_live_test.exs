@@ -39,6 +39,20 @@ defmodule LexWeb.MembersLiveTest do
              live(conn, ~p"/test-space/members")
   end
 
+  test "losing member management hides an open whitelist", %{conn: conn, scope: scope} do
+    user = create_user("Manager")
+    manager = add_member(scope, user, "Manager")
+    {:ok, membership} = Membership.set_privileges(scope, manager.membership, [:manage_members])
+    :ok = Lex.Access.WhitelistedEmails.add(scope, "private@example.org")
+    conn = conn |> recycle() |> log_in_user(user)
+    {:ok, view, _} = live(conn, ~p"/test-space/members")
+    view |> element("[data-testid=manage-access-button]") |> render_click()
+    assert has_element?(view, "[data-testid=whitelisted-email]")
+    {:ok, _} = Membership.set_privileges(scope, membership, [])
+    refute has_element?(view, "[data-testid=whitelisted-email]")
+    refute has_element?(view, "[data-testid=manage-access-button]")
+  end
+
   defp add_member(scope, user, display_name) do
     {:ok, membership} = scope |> grant_access(user)
     member_scope = %{scope | membership: membership, user: user}

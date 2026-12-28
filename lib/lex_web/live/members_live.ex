@@ -3,10 +3,11 @@ defmodule LexWeb.MembersLive do
   use LiveDelegate
 
   alias __MODULE__, as: This
+  alias LexWeb.Live.WhitelistedEmails
   alias LexWeb.UI
 
   delegate(:memberships, This.Memberships, info: false)
-  delegate(:whitelisted_emails, LexWeb.AdminLive.WhitelistedEmails, info: false)
+  delegate(:whitelisted_emails, WhitelistedEmails, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -17,6 +18,9 @@ defmodule LexWeb.MembersLive do
 
   @impl true
   def render(assigns) do
+    managing? = assigns.whitelisted_emails.open? and can?(assigns.scope, :manage_members)
+    assigns = assign(assigns, :managing?, managing?)
+
     ~H"""
     <Layouts.app
       active="members"
@@ -26,17 +30,17 @@ defmodule LexWeb.MembersLive do
       ui={@ui}
     >
       <:page_head>
-        <Layouts.page_head dialog?={@whitelisted_emails.open?} collapse?={@whitelisted_emails.open?}>
+        <Layouts.page_head dialog?={@managing?} collapse?={@managing?}>
           <:crumb><span class="opacity-80">Members</span></:crumb>
           <:title>Overview</:title>
           <:actions>
-            <LexWeb.AdminLive.WhitelistedEmails.button_toggle
+            <WhitelistedEmails.button_toggle
               whitelisted_emails={@whitelisted_emails}
               scope={@scope}
             />
           </:actions>
-          <:dialog :if={@whitelisted_emails.open?}>
-            <LexWeb.AdminLive.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
+          <:dialog :if={@managing?}>
+            <WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
           </:dialog>
         </Layouts.page_head>
       </:page_head>

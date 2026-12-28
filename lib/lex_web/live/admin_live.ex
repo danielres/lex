@@ -3,12 +3,14 @@ defmodule LexWeb.AdminLive do
   use LiveDelegate
 
   alias __MODULE__, as: This
+  alias Lex.Access.Telegram.Bot
+  alias Lex.Access.Telegram.Groups
   alias Lex.Scope
-  alias Lex.Access.Telegram.{Bot, Groups}
+  alias LexWeb.Live.WhitelistedEmails
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:whitelisted_emails, This.WhitelistedEmails, info: false)
+  delegate(:whitelisted_emails, WhitelistedEmails, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -21,6 +23,7 @@ defmodule LexWeb.AdminLive do
 
         socket
         |> delegate_mount(params, session)
+        |> WhitelistedEmails.open()
         |> assign(:bot_username, Bot.username())
         |> reload_groups()
       else
@@ -64,7 +67,7 @@ defmodule LexWeb.AdminLive do
 
     case result do
       :ok -> {:noreply, reload_groups(socket)}
-      _ -> {:noreply, put_flash(socket, :error, "Could not update group access.")}
+      _ -> {:noreply, Toast.put_toast(socket, :error, "Could not update group access.")}
     end
   end
 
@@ -72,7 +75,7 @@ defmodule LexWeb.AdminLive do
   def render(assigns) do
     ~H"""
     <This.Layout.page active={:access} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
-      <section class="mb-5 rounded border border-base-300 p-4">
+      <section data-testid="telegram-groups" class="mb-5 rounded border border-base-300 p-4">
         <h2 class="font-semibold">Telegram groups</h2>
         <p class="mt-1 text-sm opacity-70">
           Link Telegram, then add {@bot_username || "the bot"} as an administrator to a group you created.
@@ -85,6 +88,7 @@ defmodule LexWeb.AdminLive do
             type="button"
             class="btn btn-sm"
             id={"disconnect-#{link.id}"}
+            data-testid="disconnect"
             phx-click="disconnect"
             phx-value-id={link.source_id}
             data-confirm="Remove this group’s access to this space?"
@@ -116,19 +120,24 @@ defmodule LexWeb.AdminLive do
                 type="button"
                 class="btn btn-primary btn-sm"
                 id={"connect-#{item.id}"}
+                data-testid="connect"
                 phx-click="connect"
                 phx-value-id={item.id}
                 data-confirm="Give all group members access to this space?"
               >Connect</button>
             </div>
-            <p :if={discovery.incomplete?} class="mt-2 text-sm text-warning">
+            <p
+              :if={discovery.incomplete?}
+              data-testid="discovery-incomplete"
+              class="mt-2 text-sm text-warning"
+            >
               Telegram could not verify some groups. Reload to try again.
             </p>
           </.async_result>
         </div>
       </section>
       <section class="rounded border border-base-300 p-4">
-        <This.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
+        <WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
       </section>
     </This.Layout.page>
     """

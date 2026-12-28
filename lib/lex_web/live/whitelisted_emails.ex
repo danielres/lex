@@ -1,21 +1,31 @@
-defmodule LexWeb.AdminLive.WhitelistedEmails do
+defmodule LexWeb.Live.WhitelistedEmails do
   use LexWeb, :live_view
   use LiveDelegate, path: [:whitelisted_emails]
 
   alias Lex.Access.WhitelistedEmails
   alias LexWeb.Layouts
 
-  def on_mount(_, _, socket), do: socket |> delegate_assign(%{open?: false}) |> reload()
+  def on_mount(_, _, socket), do: close(socket)
 
-  def reload(socket) do
+  defp close(socket), do: delegate_assign(socket, %{open?: false, entries: [], form: nil})
+
+  def open(socket) do
+    socket |> delegate_assign(:open?, true) |> reload()
+  end
+
+  defp reload(socket) do
     socket
     |> delegate_assign(:entries, WhitelistedEmails.list(socket.assigns.scope))
     |> delegate_assign(:form, to_form(%{}, as: :whitelisted_email))
   end
 
   @impl true
-  def handle_event("toggle", _, socket),
-    do: {:noreply, delegate_assign(socket, :open?, !socket.assigns.whitelisted_emails.open?)}
+  def handle_event("toggle", _, socket) do
+    scope = socket.assigns.scope
+    open? = socket.assigns.whitelisted_emails.open?
+    socket = if !open? and can?(scope, :manage_members), do: open(socket), else: close(socket)
+    {:noreply, socket}
+  end
 
   def handle_event("add", %{"whitelisted_email" => %{"email" => email}}, socket),
     do: finish(socket, WhitelistedEmails.add(socket.assigns.scope, email))
@@ -41,7 +51,7 @@ defmodule LexWeb.AdminLive.WhitelistedEmails do
       </div>
       <.form
         for={@whitelisted_emails.form}
-        id="whitelist-email"
+        data-testid="whitelist-email"
         phx-submit={delegate_event("add")}
         class="space-y-2"
       >
@@ -51,16 +61,16 @@ defmodule LexWeb.AdminLive.WhitelistedEmails do
           label="Google account email"
           required
         />
-        <button id="add-whitelisted-email" class="btn btn-info" type="submit">Add</button>
+        <button class="btn btn-info" type="submit">Add</button>
       </.form>
       <div
         :for={entry <- @whitelisted_emails.entries}
-        id={"whitelisted-email-#{entry.id}"}
+        data-testid="whitelisted-email"
         class="flex items-center justify-between gap-3"
       >
         <span class="min-w-0 break-all">{entry.email}</span>
         <button
-          id={"remove-email-#{entry.id}"}
+          data-testid="remove-email"
           type="button"
           class="btn btn-sm"
           aria-label={"Remove #{entry.email}"}

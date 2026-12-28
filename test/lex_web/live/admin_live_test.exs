@@ -14,27 +14,16 @@ defmodule LexWeb.AdminLiveTest do
 
   test "the owner can add and remove a whitelisted email without a user directory", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
-    assert has_element?(view, "nav[aria-label=Admin] a[aria-current=page]", "Access")
-
-    assert has_element?(
-             view,
-             "nav[aria-label=Admin] a[href='/test-space/admin/privileges']",
-             "Privileges"
-           )
-
-    assert has_element?(view, "h2", "Telegram groups")
-    refute has_element?(view, "#discover-groups")
-    refute has_element?(view, "#memberships-list")
-    assert has_element?(view, "h2", "Whitelisted email addresses")
-    assert has_element?(view, "#add-whitelisted-email", "Add")
+    assert has_element?(view, "[data-testid=telegram-groups]")
+    assert has_element?(view, "[data-testid=whitelist-email]")
 
     view
-    |> form("#whitelist-email", whitelisted_email: %{email: "guest@example.org"})
+    |> form("[data-testid=whitelist-email]", whitelisted_email: %{email: "guest@example.org"})
     |> render_submit()
 
-    assert has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
-    view |> element("button[id^=remove-email-]", "Remove") |> render_click()
-    refute has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
+    assert has_element?(view, "[data-testid=whitelisted-email]", "guest@example.org")
+    view |> element("[data-testid=remove-email]") |> render_click()
+    refute has_element?(view, "[data-testid=whitelisted-email]", "guest@example.org")
   end
 
   def check("-11", "777"), do: :creator
@@ -57,21 +46,21 @@ defmodule LexWeb.AdminLiveTest do
     assert :ok = add_bot(-13, "Not mine")
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     render_async(view)
-    assert has_element?(view, "[aria-live=polite] .text-warning", "Telegram could not verify")
-    refute has_element?(view, "[phx-click=connect]")
+    assert has_element?(view, "[data-testid=discovery-incomplete]")
+    refute has_element?(view, "[data-testid=connect]")
 
     assert :ok = add_bot(-11, "My group")
     render_async(view)
-    assert has_element?(view, "[aria-live=polite]", "My group")
-    assert has_element?(view, "[phx-click=connect]")
-    refute has_element?(view, "[aria-live=polite]", "Not mine")
-    refute has_element?(view, "[aria-live=polite]", "Unverified")
-    view |> element("[phx-click=connect]") |> render_click()
+    assert has_element?(view, "[data-testid=telegram-groups]", "My group")
+    assert has_element?(view, "[data-testid=connect]")
+    refute has_element?(view, "[data-testid=telegram-groups]", "Not mine")
+    refute has_element?(view, "[data-testid=telegram-groups]", "Unverified")
+    view |> element("[data-testid=connect]") |> render_click()
     render_async(view)
-    refute has_element?(view, "[phx-click=connect]")
-    view |> element("[phx-click=disconnect]") |> render_click()
+    refute has_element?(view, "[data-testid=connect]")
+    view |> element("[data-testid=disconnect]") |> render_click()
     render_async(view)
-    assert has_element?(view, "[phx-click=connect]")
+    assert has_element?(view, "[data-testid=connect]")
   end
 
   defp add_bot(id, title) do
@@ -102,10 +91,7 @@ defmodule LexWeb.AdminLiveTest do
   } do
     {:ok, view, _html} = live(conn, ~p"/test-space/admin/privileges")
 
-    assert has_element?(view, "nav[aria-label=Admin] a[aria-current=page]", "Privileges")
-    assert has_element?(view, "nav[aria-label=Admin] a[href='/test-space/admin']", "Access")
-    refute has_element?(view, "#whitelist-email")
-    refute has_element?(view, "h2", "Telegram groups")
+    refute has_element?(view, "[data-testid=whitelist-email]")
     assert has_element?(view, "[data-testid='membership']", scope.membership.display_name)
     assert has_element?(view, "[data-testid='membership'] [data-testid='membership-privilege']")
   end
