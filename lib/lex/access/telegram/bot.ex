@@ -34,7 +34,7 @@ defmodule Lex.Access.Telegram.Bot do
     available = status == "administrator"
 
     with :ok <- update_group(id, subject, chat, available) do
-      # TODO: optimize for scale
+      # TODO: Reduce repeated group discovery. See scaling.md.
       #
       # Each open AdminLive with a linked Telegram account rechecks every
       # candidate group with Telegram, even when only one group changed.

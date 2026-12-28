@@ -30,6 +30,7 @@ defmodule Lex.Access.Telegram.Worker do
   end
 
   defp run(:verify) do
+    # TODO: Coordinate polling before running multiple nodes. See scaling.md.
     case Sync.run_due() do
       :more -> 0
       :ok -> 5_000

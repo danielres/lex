@@ -96,6 +96,7 @@ defmodule Lex.Access.SourceGrants do
     do: Enum.map(connections(source.id), &{identity.user_id, &1.space_id})
 
   def expire do
+    # TODO: Consider bounded batches if outages cause long lock waits. See scaling.md.
     cutoff = Lex.Access.cutoff()
 
     Reconciliation.apply_changes(fn ->
