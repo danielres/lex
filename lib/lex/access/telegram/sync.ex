@@ -67,7 +67,7 @@ defmodule Lex.Access.Telegram.Sync do
     provider = Application.get_env(:lex, :telegram_provider, Lex.Access.Telegram.Provider)
     result = provider.check(job.source.subject, job.external_identity.subject)
 
-    Reconciliation.transaction(fn ->
+    Reconciliation.apply_changes(fn ->
       current =
         Verification
         |> Ash.Query.filter(id == ^job.id)
@@ -88,7 +88,7 @@ defmodule Lex.Access.Telegram.Sync do
            |> Ash.exists?(authorize?: false),
            do: schedule(source, identity)
 
-    Reconciliation.transaction(fn ->
+    Reconciliation.apply_changes(fn ->
       job =
         Verification
         |> Ash.Query.filter(source_id == ^source.id and external_identity_id == ^identity.id)
@@ -220,7 +220,7 @@ defmodule Lex.Access.Telegram.Sync do
     if stale != [] do
       Logger.warning("Stale Telegram verifications: #{length(stale)}")
 
-      Reconciliation.transaction(fn ->
+      Reconciliation.apply_changes(fn ->
         for grant <- stale,
             link <- connections(grant.source_id),
             do: {grant.user_id, link.space_id}

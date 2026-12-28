@@ -18,7 +18,7 @@ defmodule Lex.Access.WhitelistedEmails do
     email = input |> String.trim() |> String.downcase()
 
     if manager?(scope) and Regex.match?(~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/, email) do
-      Reconciliation.transaction(fn ->
+      Reconciliation.apply_changes(fn ->
         case Ash.create(
                WhitelistedEmail,
                %{email: email, space_id: scope.space.id, added_by_user_id: scope.user.id},
@@ -51,7 +51,7 @@ defmodule Lex.Access.WhitelistedEmails do
         :ok
 
       identity ->
-        Reconciliation.transaction(fn ->
+        Reconciliation.apply_changes(fn ->
           WhitelistedEmail
           |> Ash.Query.filter(
             email == ^identity.email and is_nil(matched_at) and is_nil(removed_at)
@@ -86,7 +86,7 @@ defmodule Lex.Access.WhitelistedEmails do
 
   def remove(scope, id) do
     with true <- manager?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.transaction(fn ->
+      Reconciliation.apply_changes(fn ->
         entry =
           WhitelistedEmail
           |> Ash.Query.filter(id == ^id and space_id == ^scope.space.id and is_nil(removed_at))

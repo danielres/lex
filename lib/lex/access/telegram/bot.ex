@@ -63,7 +63,7 @@ defmodule Lex.Access.Telegram.Bot do
   def receive_update(_), do: :ok
 
   defp update_group(id, subject, chat, available) do
-    Reconciliation.transaction(fn ->
+    Reconciliation.apply_changes(fn ->
       source =
         Source
         |> Ash.Query.filter(provider == :telegram and subject == ^subject)

@@ -57,7 +57,7 @@ defmodule Lex.Access.Telegram.Groups do
          {:ok, %Source{} = source} <- Ash.get(Source, id, authorize?: false),
          :creator <- check(source, identity) do
       result =
-        Reconciliation.transaction(fn ->
+        Reconciliation.apply_changes(fn ->
           current = lock(id)
 
           unless current.available and is_nil(current.disabled_at) and
@@ -98,7 +98,7 @@ defmodule Lex.Access.Telegram.Groups do
 
   def disconnect(scope, id) do
     with true <- owner?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.transaction(fn ->
+      Reconciliation.apply_changes(fn ->
         lock(id)
 
         link =
@@ -120,7 +120,7 @@ defmodule Lex.Access.Telegram.Groups do
 
   def disable(scope, id) do
     with true <- owner?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.transaction(fn ->
+      Reconciliation.apply_changes(fn ->
         source = lock(id)
         unless source.claimed_by_user_id == scope.user.id, do: Lex.Repo.rollback(:forbidden)
         Ash.update!(source, %{disabled_at: DateTime.utc_now()}, authorize?: false)

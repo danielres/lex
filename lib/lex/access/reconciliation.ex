@@ -7,10 +7,18 @@ defmodule Lex.Access.Reconciliation do
     Phoenix.PubSub.subscribe(Lex.PubSub, "account:access:#{id}")
   end
 
-  def transaction(fun) do
+  @doc """
+  Apply grant changes and reconcile the returned user and space ID pairs
+  in one transaction. Publish notifications only after the commit.
+  """
+  @spec apply_changes((-> [{String.t(), String.t()}])) :: :ok | {:error, term()}
+  def apply_changes(fun) do
     case Lex.Repo.transaction(fn ->
            pairs = fun.() |> Enum.uniq() |> Enum.sort()
-           notifications = Enum.flat_map(pairs, fn {uid, sid} -> reconcile(uid, sid) end)
+
+           notifications =
+             Enum.flat_map(pairs, fn {user_id, space_id} -> reconcile(user_id, space_id) end)
+
            {notifications, Enum.map(pairs, &elem(&1, 0)) |> Enum.uniq()}
          end) do
       {:ok, {notifications, user_ids}} ->
@@ -27,18 +35,18 @@ defmodule Lex.Access.Reconciliation do
     end
   end
 
-  defp reconcile(uid, sid) do
+  defp reconcile(user_id, space_id) do
     Lex.Accounts.User
-    |> Ash.Query.filter(id == ^uid)
+    |> Ash.Query.filter(id == ^user_id)
     |> Ash.Query.lock("FOR UPDATE")
     |> Ash.read_one!(authorize?: false)
 
     membership =
       Membership
-      |> Ash.Query.filter(user_id == ^uid)
-      |> Ash.read_one!(tenant: sid, authorize?: false)
+      |> Ash.Query.filter(user_id == ^user_id)
+      |> Ash.read_one!(tenant: space_id, authorize?: false)
 
-    state = Lex.Access.status(uid, sid)
+    state = Lex.Access.status(user_id, space_id)
 
     case transition(membership, state) do
       :none ->
@@ -46,9 +54,9 @@ defmodule Lex.Access.Reconciliation do
 
       :create ->
         {_, notifications} =
-          Ash.create!(Membership, %{user_id: uid},
+          Ash.create!(Membership, %{user_id: user_id},
             action: :provision,
-            tenant: sid,
+            tenant: space_id,
             authorize?: false,
             return_notifications?: true
           )
@@ -59,7 +67,7 @@ defmodule Lex.Access.Reconciliation do
         {_, notifications} =
           Ash.update!(membership, attrs,
             action: :reconcile,
-            tenant: sid,
+            tenant: space_id,
             authorize?: false,
             return_notifications?: true
           )
