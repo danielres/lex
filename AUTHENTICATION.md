@@ -78,7 +78,7 @@ completion for any access source. Older profiles have an unknown join date.
 900 seconds and the maximum verification age is 3600 seconds. Configure
 `:verification_interval` and `:verification_ttl` under `:lex` in seconds.
 Retries use 60, 300 and 900 seconds, subject to provider rate limits.
-The expiry worker checks every 30 seconds. Eligibility queries apply the
+The expiry worker checks every 30 seconds, even without a bot token. Eligibility queries apply the
 cutoff directly. Temporary expiry preserves privileges until a confirmed loss.
 
 4.2. Watch for stale-verification and verification-failure warnings. Check the
