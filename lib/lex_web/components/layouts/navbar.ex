@@ -52,7 +52,7 @@ defmodule LexWeb.Layouts.Navbar do
             </h3>
 
             <div class="grid gap-1">
-              <% list_item_class = "btn btn-sm justify-between btn-ghost hover:btn-info" %>
+              <% list_item_class = "btn btn-sm flex justify-between btn-ghost hover:btn-info" %>
 
               <Shortcut.render key="9" direction="left">
                 <.link
