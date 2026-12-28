@@ -3,6 +3,7 @@ defmodule LexWeb.HomeLive do
   use LiveDelegate
 
   alias Lex.Access.Telegram.Sync
+  alias Lex.Access.Changes
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Space
   alias LexWeb.Router.Path
@@ -17,7 +18,11 @@ defmodule LexWeb.HomeLive do
     socket = socket |> delegate_mount(params, session)
     scope = socket.assigns.scope
 
-    if connected?(socket), do: Membership.subscribe_access(scope)
+    if connected?(socket) do
+      Changes.subscribe(scope)
+      Membership.subscribe_access(scope)
+    end
+
     space_form = scope |> space_form()
     telegram? = not is_nil(Sync.identity(scope.user.id))
 
@@ -33,6 +38,8 @@ defmodule LexWeb.HomeLive do
   end
 
   @impl true
+  def handle_info({Changes, _space_ids}, socket), do: {:noreply, reload_spaces(socket)}
+
   def handle_info(%Ash.Notifier.Notification{resource: Membership}, socket),
     do: {:noreply, reload_spaces(socket)}
 

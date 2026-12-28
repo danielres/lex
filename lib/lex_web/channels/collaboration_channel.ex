@@ -18,6 +18,7 @@ defmodule LexWeb.CollaborationChannel do
 
     with {:ok, %{page: page}} <- Collaboration.fetch_room(scope, room),
          :ok <- Membership.subscribe(scope),
+         :ok <- Lex.Access.Changes.subscribe(scope),
          :ok <- subscribe_profile(scope, page),
          {:ok, shared_doc} <- Collaboration.open_document(scope, room),
          :ok <- SharedDoc.observe(shared_doc) do
@@ -129,17 +130,21 @@ defmodule LexWeb.CollaborationChannel do
     {:noreply, socket}
   end
 
-  def handle_info(%Notification{resource: Membership}, socket) do
-    case refresh_scope(socket) do
-      {:ok, socket} -> {:noreply, socket}
-      :inactive -> {:stop, :normal, socket}
-      {:unavailable, socket} -> {:noreply, socket}
-    end
+  def handle_info({Lex.Access.Changes, space_ids}, socket) do
+    if socket.assigns.scope.space.id in space_ids,
+      do: revalidate(socket),
+      else: {:noreply, socket}
   end
+
+  def handle_info(%Notification{resource: Membership}, socket), do: revalidate(socket)
 
   def handle_info(:retry_membership, socket) do
     socket = socket |> assign(:membership_retry_timer, nil)
 
+    revalidate(socket)
+  end
+
+  defp revalidate(socket) do
     case refresh_scope(socket) do
       {:ok, socket} -> {:noreply, socket}
       :inactive -> {:stop, :normal, socket}

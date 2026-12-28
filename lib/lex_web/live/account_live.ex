@@ -2,7 +2,7 @@ defmodule LexWeb.AccountLive do
   use LexWeb, :live_view
 
   alias Lex.Access.Account
-  alias Lex.Access.Reconciliation
+  alias Lex.Access.Changes
   alias Lex.Accounts.Membership
   alias __MODULE__, as: This
   alias LexWeb.Router.Path
@@ -13,7 +13,7 @@ defmodule LexWeb.AccountLive do
 
     if connected?(socket) do
       Membership.subscribe_access(scope)
-      Reconciliation.subscribe(scope)
+      Changes.subscribe(scope)
     end
 
     socket =
@@ -28,7 +28,7 @@ defmodule LexWeb.AccountLive do
   def handle_info(%Ash.Notifier.Notification{resource: Membership}, socket),
     do: {:noreply, reload_spaces(socket)}
 
-  def handle_info({Reconciliation, :changed}, socket), do: {:noreply, reload_spaces(socket)}
+  def handle_info({Changes, _space_ids}, socket), do: {:noreply, reload_spaces(socket)}
 
   defp reload_spaces(socket), do: assign(socket, :spaces, Account.spaces(socket.assigns.scope))
 

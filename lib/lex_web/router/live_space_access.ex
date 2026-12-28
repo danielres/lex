@@ -23,6 +23,7 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
     socket =
       if connected?(socket) do
+        :ok = Lex.Access.Changes.subscribe(scope)
         :ok = scope |> Membership.subscribe()
         socket |> attach_hook(:space_access, :handle_info, &revalidate_space_access/2)
       else
@@ -39,10 +40,19 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
   def on_mount(:default, _params, _session, socket), do: {:cont, socket}
 
+  defp revalidate_space_access({Lex.Access.Changes, space_ids}, socket) do
+    if socket.assigns.scope.space.id in space_ids, do: revalidate(socket), else: {:halt, socket}
+  end
+
   defp revalidate_space_access(
          %Notification{resource: Membership, data: %{user_id: user_id, space_id: space_id}},
          %{assigns: %{scope: %{user: %{id: user_id}, space: %{id: space_id}}}} = socket
-       ) do
+       ),
+       do: revalidate(socket)
+
+  defp revalidate_space_access(_message, socket), do: {:cont, socket}
+
+  defp revalidate(socket) do
     {socket, destination} = refresh_membership(socket)
 
     socket =
@@ -53,8 +63,6 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
     {:halt, socket}
   end
-
-  defp revalidate_space_access(_message, socket), do: {:cont, socket}
 
   defp refresh_membership(socket) do
     scope = socket.assigns.scope

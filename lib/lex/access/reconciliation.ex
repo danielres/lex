@@ -3,10 +3,6 @@ defmodule Lex.Access.Reconciliation do
   alias Lex.Accounts.Membership
   require Ash.Query
 
-  def subscribe(%Lex.Scope{user: %{id: id}}) do
-    Phoenix.PubSub.subscribe(Lex.PubSub, "account:access:#{id}")
-  end
-
   @doc """
   Apply grant changes and reconcile the returned user and space ID pairs
   in one transaction. Publish notifications only after the commit.
@@ -19,14 +15,10 @@ defmodule Lex.Access.Reconciliation do
            notifications =
              Enum.flat_map(pairs, fn {user_id, space_id} -> reconcile(user_id, space_id) end)
 
-           {notifications, Enum.map(pairs, &elem(&1, 0)) |> Enum.uniq()}
+           {notifications, pairs}
          end) do
-      {:ok, {notifications, user_ids}} ->
-        # A grant can change without changing membership status.
-        for id <- user_ids do
-          Phoenix.PubSub.broadcast(Lex.PubSub, "account:access:#{id}", {__MODULE__, :changed})
-        end
-
+      {:ok, {notifications, pairs}} ->
+        Lex.Access.Changes.publish(pairs)
         Ash.Notifier.notify(notifications)
         :ok
 
