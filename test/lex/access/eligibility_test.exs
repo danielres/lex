@@ -1,6 +1,6 @@
 defmodule Lex.Access.EligibilityTest do
   use Lex.DataCase
-  alias Lex.Access.{Grant, WhitelistedEmails, Source, SpaceSource}
+  alias Lex.Access.{Grant, WhitelistedEmails}
   alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.{Identities, Membership}
 
@@ -58,8 +58,8 @@ defmodule Lex.Access.EligibilityTest do
   test "overlapping groups retain access until the final departure and preserve the persona" do
     owner = create_scope()
     other = create_scope("Another space", owner.user)
-    first = group("A", [owner, other])
-    second = group("B", [owner])
+    first = telegram_group("A", [owner, other])
+    second = telegram_group("B", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 42)
     assert {:error, :replay} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 42)
     identity = Sync.identity(user.id)
@@ -87,7 +87,7 @@ defmodule Lex.Access.EligibilityTest do
 
   test "renewals and temporary failures stay quiet until eligibility changes" do
     owner = create_scope()
-    source = group("Group", [owner])
+    source = telegram_group("Group", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
     :ok = Sync.observe(source, identity, 1, :member)
@@ -118,7 +118,7 @@ defmodule Lex.Access.EligibilityTest do
     {:ok, pending} = grant_access(owner, user)
     scope = %{owner | user: user, membership: pending}
     {:ok, member} = Membership.accept(scope, pending, "Ada")
-    source = group("Group", [owner])
+    source = telegram_group("Group", [owner])
     {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
     identity = Sync.identity(user.id)
     :ok = Sync.observe(source, identity, 1, :member)
@@ -149,7 +149,7 @@ defmodule Lex.Access.EligibilityTest do
 
   test "absence stops polling until rediscovery or a join" do
     owner = create_scope()
-    source = group("Group", [owner])
+    source = telegram_group("Group", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
     :ok = Sync.observe(source, identity, 1, :absent)
@@ -167,7 +167,7 @@ defmodule Lex.Access.EligibilityTest do
 
   test "discovery preserves pending checks and provider backoff" do
     owner = create_scope()
-    source = group("Group", [owner])
+    source = telegram_group("Group", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
     :ok = Sync.refresh_user(user.id)
@@ -199,9 +199,9 @@ defmodule Lex.Access.EligibilityTest do
 
     owner = create_scope()
     other = create_scope("Another space", owner.user)
-    shared = group("Shared", [owner, other])
-    single = group("Single", [owner])
-    group("Unused", [])
+    shared = telegram_group("Shared", [owner, other])
+    single = telegram_group("Single", [owner])
+    telegram_group("Unused", [])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     :ok = Sync.refresh_user(user.id)
     jobs = Ash.read!(Lex.Access.Verification, authorize?: false)
@@ -216,29 +216,4 @@ defmodule Lex.Access.EligibilityTest do
   end
 
   def check(_group, _user), do: :member
-
-  defp group(title, scopes) do
-    source =
-      Ash.create!(
-        Source,
-        %{
-          provider: :telegram,
-          subject: title,
-          title: title,
-          available: true,
-          claimed_at: DateTime.utc_now()
-        },
-        authorize?: false
-      )
-
-    for scope <- scopes do
-      Ash.create!(
-        SpaceSource,
-        %{source_id: source.id, space_id: scope.space.id, connected_by_user_id: scope.user.id},
-        authorize?: false
-      )
-    end
-
-    source
-  end
 end

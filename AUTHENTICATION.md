@@ -89,6 +89,8 @@ cutoff directly. Temporary expiry preserves privileges until a confirmed loss.
 4.2. Watch for stale-verification and verification-failure warnings. Check the
 webhook secret, bot administrator status and worker health.
 Signing in automatically queues checks for the linked Telegram identity.
+Linked users can also select **Refresh access** beside **Your spaces** on Home
+if a Telegram join event was missed. The button has a 30-second cooldown.
 The worker is disabled in tests. Use one application node for the initial
 rollout. Queue polling and live cursor allocation currently run per node.
 

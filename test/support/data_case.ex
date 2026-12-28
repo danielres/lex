@@ -44,6 +44,31 @@ defmodule Lex.DataCase do
     Ash.Seed.seed!(Lex.Accounts.User, %{dev_key: display_name})
   end
 
+  def telegram_group(title, scopes) do
+    source =
+      Ash.create!(
+        Lex.Access.Source,
+        %{
+          provider: :telegram,
+          subject: title,
+          title: title,
+          available: true,
+          claimed_at: DateTime.utc_now()
+        },
+        authorize?: false
+      )
+
+    for scope <- scopes do
+      Ash.create!(
+        Lex.Access.SpaceSource,
+        %{source_id: source.id, space_id: scope.space.id, connected_by_user_id: scope.user.id},
+        authorize?: false
+      )
+    end
+
+    source
+  end
+
   def grant_access(scope, user) do
     :ok =
       Lex.Access.Reconciliation.apply_changes(fn ->
