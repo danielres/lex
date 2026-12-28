@@ -48,8 +48,7 @@ defmodule LexWeb.HomeLive do
 
   defp reload_spaces(socket) do
     scope = socket.assigns.scope
-    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
-    assign(socket, :memberships, user.memberships)
+    assign(socket, :spaces, Lex.Access.Account.available_spaces(scope))
   end
 
   @impl true
@@ -126,7 +125,7 @@ defmodule LexWeb.HomeLive do
       <div class="w-full max-w-md">
         <.list_spaces
           :if={!@creating_space?}
-          memberships={@memberships}
+          spaces={@spaces}
           refresh_queued?={@refresh_queued?}
           telegram?={@telegram?}
         />
@@ -210,8 +209,8 @@ defmodule LexWeb.HomeLive do
 
       <div class="autogrid gap-4 [--autogrid-min:8rem]">
         <.link
-          :for={membership <- @memberships}
-          navigate={Path.to(membership.space)}
+          :for={entry <- @spaces}
+          navigate={Path.to(entry.space)}
           data-testid="space"
           class={[
             @grid_item_class,
@@ -219,9 +218,9 @@ defmodule LexWeb.HomeLive do
             "leading-tight"
           ]}
         >
-          <span>{membership.space.name}</span>
+          <span>{entry.space.name}</span>
           <span
-            :if={membership.status == :invited}
+            :if={entry.onboarding?}
             class="mt-2 block text-xs font-normal text-base-content/60"
           >
             Choose a display name

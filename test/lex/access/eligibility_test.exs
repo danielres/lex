@@ -94,13 +94,13 @@ defmodule Lex.Access.EligibilityTest do
     [grant] = Ash.read!(Grant, authorize?: false)
     previous = DateTime.add(DateTime.utc_now(), -60, :second)
     Ash.update!(grant, %{last_verified_at: previous}, action: :verify, authorize?: false)
-    :ok = Lex.Access.Reconciliation.subscribe(%Lex.Scope{user: user})
+    :ok = Lex.Access.Changes.subscribe(%Lex.Scope{user: user})
 
     :ok = Sync.observe(source, identity, 2, :member)
     renewed = Ash.get!(Grant, grant.id, authorize?: false)
     assert DateTime.after?(renewed.last_verified_at, previous)
     :ok = Sync.observe(source, identity, 3, :unknown)
-    refute_received {Lex.Access.Reconciliation, :changed}
+    refute_received {Lex.Access.Changes, [_space_id]}
 
     Ash.update!(renewed, %{last_verified_at: Lex.Access.cutoff()},
       action: :verify,
@@ -108,7 +108,7 @@ defmodule Lex.Access.EligibilityTest do
     )
 
     :ok = Sync.observe(source, identity, 4, :member)
-    assert_receive {Lex.Access.Reconciliation, :changed}
+    assert_receive {Lex.Access.Changes, [_space_id]}
     assert Lex.Access.eligible?(user.id, owner.space.id)
   end
 
@@ -132,12 +132,12 @@ defmodule Lex.Access.EligibilityTest do
       authorize?: false
     )
 
-    :ok = Lex.Access.Reconciliation.subscribe(scope)
+    :ok = Lex.Access.Changes.subscribe(scope)
     assert :ok = Lex.Access.SourceGrants.expire()
-    assert_receive {Lex.Access.Reconciliation, :changed}
+    assert_receive {Lex.Access.Changes, [_space_id]}
     assert is_nil(Ash.get!(Grant, grant.id, authorize?: false).last_verified_at)
     assert :ok = Lex.Access.SourceGrants.expire()
-    refute_received {Lex.Access.Reconciliation, :changed}
+    refute_received {Lex.Access.Changes, [_space_id]}
     assert Lex.Access.eligible?(user.id, owner.space.id)
     assert [%{groups: []}] = Lex.Access.Account.spaces(%{scope | membership: member})
     assert [{:direct, _}] = Lex.Access.origins(owner, [member])[user.id]

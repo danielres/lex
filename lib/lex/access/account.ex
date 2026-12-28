@@ -17,23 +17,43 @@ defmodule Lex.Access.Account do
     |> Map.new(&{&1.provider, &1})
   end
 
-  def spaces(%Scope{user: %User{id: id} = user} = scope) do
-    memberships = Ash.load!(user, [memberships: :space], scope: scope).memberships
-    ids = Enum.map(memberships, & &1.space_id)
-    direct = direct_access(id, ids)
-    groups = telegram_access(id, ids)
+  def available_spaces(%Scope{user: user} = scope) do
+    user_id = user.id
 
-    for membership <- memberships do
-      space = membership.space
+    memberships =
+      Ash.load!(user, :memberships, scope: scope).memberships
+      |> Map.new(&{&1.space_id, &1})
+
+    user_id
+    |> Access.eligible_spaces()
+    |> Ash.Query.filter(not exists(memberships, user_id == ^user_id and status == :disabled))
+    |> Ash.Query.sort(:name)
+    |> Ash.read!()
+    |> Enum.map(fn space ->
+      membership = memberships[space.id]
 
       %{
         space: space,
-        display_name: membership.display_name,
-        onboarding?: membership.status == :invited,
+        onboarding?: is_nil(membership) or membership.status == :invited,
+        display_name: membership && membership.display_name
+      }
+    end)
+  end
+
+  def spaces(%Scope{user: %User{id: id}} = scope) do
+    entries = available_spaces(scope)
+    ids = Enum.map(entries, & &1.space.id)
+    direct = direct_access(id, ids)
+    groups = telegram_access(id, ids)
+
+    for entry <- entries do
+      space = entry.space
+
+      Map.merge(entry, %{
         owner?: space.owner_id == id,
         direct: Map.get(direct, space.id, []),
         groups: Map.get(groups, space.id, [])
-      }
+      })
     end
   end
 
