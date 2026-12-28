@@ -38,7 +38,7 @@ defmodule LexWeb.AdminLive.Invites do
         <p class="mb-3 text-sm opacity-70">
           Share the sign-in address yourself. No email will be sent.
         </p>
-        <button id="submit-invite" class="btn btn-primary" type="submit">Invite</button>
+        <button id="submit-invite" class="btn btn-info" type="submit">Invite</button>
       </.form>
       <div
         :for={invite <- @invites.entries}

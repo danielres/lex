@@ -96,7 +96,7 @@ defmodule LexWeb.AdminLive do
         <p class="my-3 text-sm">
           Link Telegram, then add the bot as an administrator to a group you created. Connecting gives every group member access.
         </p>
-        <button type="button" class="btn btn-sm" id="discover-groups" phx-click="discover">Find my groups</button>
+        <button type="button" class="btn btn-sm btn-info" id="discover-groups" phx-click="discover">Find my groups</button>
         <div :for={item <- @available} class="mt-2 flex items-center justify-between">
           {item.title}
           <button
@@ -117,7 +117,9 @@ defmodule LexWeb.AdminLive do
             phx-click="disconnect"
             phx-value-id={link.source_id}
             data-confirm="Remove this group’s access to this space?"
-          >Disconnect</button>
+          >
+            Disconnect
+          </button>
           <button
             :if={link.source.claimed_by_user_id == @scope.user.id}
             type="button"
