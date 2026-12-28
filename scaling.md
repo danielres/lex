@@ -4,7 +4,7 @@
 are how long a renewal waits in the Telegram queue and how much work one access
 change causes. Total registered users alone tell us little about either.
 
-See [authentication and space access](AUTHENTICATION.md) for the user journeys. The
+See [authentication and space access](auth.md) for the user journeys. The
 capacity numbers below are estimates from the code. No production benchmark
 or database query plan was available for this review.
 
