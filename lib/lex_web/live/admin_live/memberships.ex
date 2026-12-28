@@ -65,7 +65,7 @@ defmodule LexWeb.AdminLive.Memberships do
         scope |> Membership.reinvite(membership)
       end
 
-    socket = socket |> apply_membership_update(result, "Could not reinvite member")
+    socket = socket |> apply_membership_update(result, "Could not reopen onboarding")
     {:noreply, socket}
   end
 
@@ -253,7 +253,7 @@ defmodule LexWeb.AdminLive.Memberships do
       phx-value-membership_id={@membership.id}
       type="button"
     >
-      Reinvite
+      Reopen onboarding
     </button>
     """
   end

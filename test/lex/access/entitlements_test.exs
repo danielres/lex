@@ -1,26 +1,34 @@
 defmodule Lex.Access.EntitlementsTest do
   use Lex.DataCase
-  alias Lex.Access.{Grant, Invitations, Source, SpaceSource}
+  alias Lex.Access.{Grant, WhitelistedEmails, Source, SpaceSource}
   alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.{Identities, Membership}
 
-  test "an invitation waits for verified email and can be revoked independently" do
+  test "whitelisting and verified matching are separate from joining" do
     owner = create_scope()
-    assert :ok = Invitations.invite(owner, "Ada@example.org")
+    assert :ok = WhitelistedEmails.add(owner, "Ada@example.org")
     claims = %{"sub" => "google-1", "email" => "ada@example.org"}
     {:ok, user} = Identities.resolve(:google, claims, nil, nil)
-    assert :ok = Invitations.match_verified(user)
+    assert :ok = WhitelistedEmails.match_verified(user)
     refute Lex.Access.eligible?(user.id, owner.space.id)
+    [pending] = WhitelistedEmails.list(owner)
+    assert pending.inserted_at
+    refute pending.matched_at
+    refute pending.matched_user_id
 
     {:ok, returning} =
       Identities.resolve(:google, Map.put(claims, "email_verified", true), nil, nil)
 
     assert returning.id == user.id
-    assert :ok = Invitations.match_verified(user)
+    assert :ok = WhitelistedEmails.match_verified(user)
     assert Lex.Access.eligible?(user.id, owner.space.id)
-    [invite] = Invitations.list(owner)
-    assert invite.invited_by_user_id == owner.user.id
-    assert :ok = Invitations.revoke(owner, invite.id)
+    [entry] = WhitelistedEmails.list(owner)
+    assert entry.id == pending.id
+    assert entry.inserted_at == pending.inserted_at
+    assert entry.matched_user_id == user.id
+    assert entry.matched_at
+    assert entry.added_by_user_id == owner.user.id
+    assert :ok = WhitelistedEmails.remove(owner, entry.id)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     assert Lex.Access.eligible?(owner.user.id, owner.space.id)
   end

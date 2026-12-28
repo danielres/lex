@@ -143,8 +143,11 @@ defmodule Lex.Access.Telegram.Groups do
       |> Ash.read!(authorize?: false)
       |> Enum.group_by(& &1.user_id, fn grant ->
         case grant.source_id do
-          nil -> "Invited by " <> Map.get(members, grant.granted_by_user_id, "former member")
-          id -> "Telegram · " <> Map.fetch!(titles, id)
+          nil ->
+            "Access granted by " <> Map.get(members, grant.granted_by_user_id, "former member")
+
+          id ->
+            "Telegram · " <> Map.fetch!(titles, id)
         end
       end)
     else

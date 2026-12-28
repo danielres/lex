@@ -26,7 +26,7 @@ defmodule LexWeb.MembersLiveTest do
     refute has_element?(view, "[data-testid='membership']", "Invited Person")
     refute has_element?(view, "[data-testid='membership-privilege']")
     refute has_element?(view, "[data-testid='disable-member']")
-    refute has_element?(view, "[data-testid='invite-members']")
+    refute has_element?(view, "[data-testid='manage-access-button']")
     assert member_scope.membership.status == :active
   end
 

@@ -4,7 +4,7 @@ defmodule Lex.Access do
   resources do
     resource Lex.Access.Source
     resource Lex.Access.SpaceSource
-    resource Lex.Access.Invitation
+    resource Lex.Access.WhitelistedEmail
     resource Lex.Access.Grant
     resource Lex.Access.Verification
     resource Lex.Access.Grant.Version

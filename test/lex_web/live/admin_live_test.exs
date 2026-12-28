@@ -12,13 +12,19 @@ defmodule LexWeb.AdminLiveTest do
     {:ok, scope: create_scope("Test Space", current_user)}
   end
 
-  test "the owner can invite and revoke an email without a user directory", %{conn: conn} do
+  test "the owner can add and remove a whitelisted email without a user directory", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
-    view |> element("[data-testid=add-members-button]") |> render_click()
-    view |> form("#invite-email", invitation: %{email: "guest@example.org"}) |> render_submit()
-    assert has_element?(view, "[id^=invite-] span", "guest@example.org")
-    view |> element("button[phx-value-id]", "Revoke") |> render_click()
-    refute has_element?(view, "[id^=invite-] span", "guest@example.org")
+    view |> element("[data-testid=manage-access-button]") |> render_click()
+    assert has_element?(view, "h2", "Whitelisted email addresses")
+    assert has_element?(view, "#add-whitelisted-email", "Add")
+
+    view
+    |> form("#whitelist-email", whitelisted_email: %{email: "guest@example.org"})
+    |> render_submit()
+
+    assert has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
+    view |> element("button[id^=remove-email-]", "Remove") |> render_click()
+    refute has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
   end
 
   test "renders the owner and privilege controls", %{

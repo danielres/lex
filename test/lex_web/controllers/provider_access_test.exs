@@ -2,7 +2,7 @@ defmodule LexWeb.ProviderAccessTest do
   use LexWeb.ConnCase
   import Phoenix.LiveViewTest
 
-  alias Lex.Access.{Invitations, Source}
+  alias Lex.Access.{WhitelistedEmails, Source}
   alias Lex.Access.Telegram.Groups
   alias Lex.Accounts.{Identities, Membership}
 
@@ -35,17 +35,17 @@ defmodule LexWeb.ProviderAccessTest do
     assert {:error, :forbidden} = Groups.disconnect(outsider, source.id)
   end
 
-  test "revoking the final email invitation removes a connected member", %{conn: conn} do
+  test "removing the final whitelisted email removes a connected member", %{conn: conn} do
     owner = create_scope()
     claims = %{"sub" => "google-guest", "email" => "guest@example.org", "email_verified" => true}
     {:ok, guest} = Identities.resolve(:google, claims, nil, nil)
-    assert :ok = Invitations.invite(owner, claims["email"])
-    [invite] = Invitations.list(owner)
+    assert :ok = WhitelistedEmails.add(owner, claims["email"])
+    [entry] = WhitelistedEmails.list(owner)
     scope = %Lex.Scope{space: owner.space, user: guest}
     {:ok, pending} = Membership.get(scope)
     {:ok, _} = Membership.accept(scope, pending, "Local name")
     {:ok, view, _} = conn |> log_in_user(guest) |> live(~p"/test-space/members")
-    assert :ok = Invitations.revoke(owner, invite.id)
+    assert :ok = WhitelistedEmails.remove(owner, entry.id)
     assert_redirect(view, ~p"/")
     assert {:ok, nil} = Membership.get(scope)
   end

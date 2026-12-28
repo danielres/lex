@@ -9,7 +9,7 @@ defmodule LexWeb.AdminLive do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:invites, This.Invites, info: false)
+  delegate(:whitelisted_emails, This.WhitelistedEmails, info: false)
   delegate(:memberships, This.Memberships, info: false)
   delegate(:ui, UI)
 
@@ -73,19 +73,22 @@ defmodule LexWeb.AdminLive do
     >
       <:page_head>
         <Layouts.page_head
-          collapse?={@invites.open?}
-          dialog?={@invites.open?}
+          collapse?={@whitelisted_emails.open?}
+          dialog?={@whitelisted_emails.open?}
         >
           <:crumb><span class="opacity-80">Admin</span></:crumb>
           <:title>Members</:title>
 
-          <:dialog :if={@invites.open?}>
-            <This.Invites.render invites={@invites} />
+          <:dialog :if={@whitelisted_emails.open?}>
+            <This.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
           </:dialog>
 
           <:actions>
             <Shortcut.render key="a">
-              <This.Invites.button_toggle invites={@invites} scope={@scope} />
+              <This.WhitelistedEmails.button_toggle
+                whitelisted_emails={@whitelisted_emails}
+                scope={@scope}
+              />
             </Shortcut.render>
           </:actions>
         </Layouts.page_head>

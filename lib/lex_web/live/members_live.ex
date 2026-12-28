@@ -6,7 +6,7 @@ defmodule LexWeb.MembersLive do
   alias LexWeb.UI
 
   delegate(:memberships, This.Memberships, info: false)
-  delegate(:invites, LexWeb.AdminLive.Invites, info: false)
+  delegate(:whitelisted_emails, LexWeb.AdminLive.WhitelistedEmails, info: false)
   delegate(:ui, UI)
 
   @impl true
@@ -26,14 +26,17 @@ defmodule LexWeb.MembersLive do
       ui={@ui}
     >
       <:page_head>
-        <Layouts.page_head dialog?={@invites.open?} collapse?={@invites.open?}>
+        <Layouts.page_head dialog?={@whitelisted_emails.open?} collapse?={@whitelisted_emails.open?}>
           <:crumb><span class="opacity-80">Members</span></:crumb>
           <:title>Overview</:title>
           <:actions>
-            <LexWeb.AdminLive.Invites.button_toggle invites={@invites} scope={@scope} />
+            <LexWeb.AdminLive.WhitelistedEmails.button_toggle
+              whitelisted_emails={@whitelisted_emails}
+              scope={@scope}
+            />
           </:actions>
-          <:dialog :if={@invites.open?}>
-            <LexWeb.AdminLive.Invites.render invites={@invites} />
+          <:dialog :if={@whitelisted_emails.open?}>
+            <LexWeb.AdminLive.WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
           </:dialog>
         </Layouts.page_head>
       </:page_head>

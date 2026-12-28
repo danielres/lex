@@ -48,6 +48,7 @@ defmodule Lex.Access.Grant do
   attributes do
     uuid_v7_primary_key :id
     timestamps()
+    attribute :whitelisted_email_id, :uuid, source: :invitation_id, public?: true
     attribute :granted_by_user_id, :uuid, public?: true, allow_nil?: true
     attribute :granted_at, :utc_datetime_usec, public?: true, allow_nil?: false
     attribute :last_verified_at, :utc_datetime_usec, public?: true, allow_nil?: true
@@ -59,7 +60,7 @@ defmodule Lex.Access.Grant do
     belongs_to :user, Lex.Accounts.User, attribute_public?: true, allow_nil?: false
     belongs_to :source, Lex.Access.Source, attribute_public?: true, allow_nil?: true
     belongs_to :space, Lex.Accounts.Space, attribute_public?: true, allow_nil?: true
-    belongs_to :invitation, Lex.Access.Invitation, attribute_public?: true, allow_nil?: true
+    belongs_to :whitelisted_email, Lex.Access.WhitelistedEmail, define_attribute?: false
 
     belongs_to :external_identity, Lex.Accounts.ExternalIdentity,
       attribute_public?: true,

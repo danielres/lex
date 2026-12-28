@@ -1,4 +1,4 @@
-defmodule Lex.Access.Invitation do
+defmodule Lex.Access.WhitelistedEmail do
   use Ash.Resource,
     otp_app: :lex,
     domain: Lex.Access,
@@ -28,10 +28,26 @@ defmodule Lex.Access.Invitation do
     uuid_v7_primary_key :id
     timestamps()
     attribute :email, :ci_string, public?: true, allow_nil?: false
-    attribute :invited_by_user_id, :uuid, public?: true, allow_nil?: false
-    attribute :accepted_by_user_id, :uuid, public?: true, allow_nil?: true
-    attribute :accepted_at, :utc_datetime_usec, public?: true, allow_nil?: true
-    attribute :revoked_at, :utc_datetime_usec, public?: true, allow_nil?: true
+
+    attribute :added_by_user_id, :uuid,
+      source: :invited_by_user_id,
+      public?: true,
+      allow_nil?: false
+
+    attribute :matched_user_id, :uuid,
+      source: :accepted_by_user_id,
+      public?: true,
+      allow_nil?: true
+
+    attribute :matched_at, :utc_datetime_usec,
+      source: :accepted_at,
+      public?: true,
+      allow_nil?: true
+
+    attribute :removed_at, :utc_datetime_usec,
+      source: :revoked_at,
+      public?: true,
+      allow_nil?: true
   end
 
   relationships do

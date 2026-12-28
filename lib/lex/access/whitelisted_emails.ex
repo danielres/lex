@@ -1,12 +1,12 @@
-defmodule Lex.Access.Invitations do
-  alias Lex.Access.{Grant, Invitation, Reconciliation}
+defmodule Lex.Access.WhitelistedEmails do
+  alias Lex.Access.{Grant, WhitelistedEmail, Reconciliation}
   alias Lex.Accounts.{ExternalIdentity, Membership}
   require Ash.Query
 
   def list(scope) do
     if manager?(scope) do
-      Invitation
-      |> Ash.Query.filter(space_id == ^scope.space.id and is_nil(revoked_at))
+      WhitelistedEmail
+      |> Ash.Query.filter(space_id == ^scope.space.id and is_nil(removed_at))
       |> Ash.Query.sort(inserted_at: :desc)
       |> Ash.read!(authorize?: false)
     else
@@ -14,30 +14,30 @@ defmodule Lex.Access.Invitations do
     end
   end
 
-  def invite(scope, input) when is_binary(input) do
+  def add(scope, input) when is_binary(input) do
     email = input |> String.trim() |> String.downcase()
 
     if manager?(scope) and Regex.match?(~r/\A[^\s@]+@[^\s@]+\.[^\s@]+\z/, email) do
       Reconciliation.transaction(fn ->
         case Ash.create(
-               Invitation,
-               %{email: email, space_id: scope.space.id, invited_by_user_id: scope.user.id},
+               WhitelistedEmail,
+               %{email: email, space_id: scope.space.id, added_by_user_id: scope.user.id},
                authorize?: false
              ) do
-          {:ok, invitation} ->
+          {:ok, entry} ->
             case ExternalIdentity
                  |> Ash.Query.filter(provider == :google and email_verified and email == ^email)
                  |> Ash.read!(authorize?: false) do
-              [identity] -> accept(invitation, identity)
+              [identity] -> match_entry(entry, identity)
               _ -> []
             end
 
           {:error, _} ->
-            Lex.Repo.rollback(:invalid_invitation)
+            Lex.Repo.rollback(:invalid_email)
         end
       end)
     else
-      {:error, :invalid_invitation}
+      {:error, :invalid_email}
     end
   end
 
@@ -52,55 +52,53 @@ defmodule Lex.Access.Invitations do
 
       identity ->
         Reconciliation.transaction(fn ->
-          Invitation
+          WhitelistedEmail
           |> Ash.Query.filter(
-            email == ^identity.email and is_nil(accepted_at) and is_nil(revoked_at)
+            email == ^identity.email and is_nil(matched_at) and is_nil(removed_at)
           )
           |> Ash.Query.lock("FOR UPDATE")
           |> Ash.read!(authorize?: false)
-          |> Enum.flat_map(&accept(&1, identity))
+          |> Enum.flat_map(&match_entry(&1, identity))
         end)
     end
   end
 
-  defp accept(invitation, identity) do
+  defp match_entry(entry, identity) do
     now = DateTime.utc_now()
 
-    Ash.update!(invitation, %{accepted_by_user_id: identity.user_id, accepted_at: now},
-      authorize?: false
-    )
+    Ash.update!(entry, %{matched_user_id: identity.user_id, matched_at: now}, authorize?: false)
 
     Ash.create!(
       Grant,
       %{
-        space_id: invitation.space_id,
-        invitation_id: invitation.id,
+        space_id: entry.space_id,
+        whitelisted_email_id: entry.id,
         user_id: identity.user_id,
         external_identity_id: identity.id,
         granted_at: now,
-        granted_by_user_id: invitation.invited_by_user_id
+        granted_by_user_id: entry.added_by_user_id
       },
       authorize?: false
     )
 
-    [{identity.user_id, invitation.space_id}]
+    [{identity.user_id, entry.space_id}]
   end
 
-  def revoke(scope, id) do
+  def remove(scope, id) do
     with true <- manager?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
       Reconciliation.transaction(fn ->
-        invitation =
-          Invitation
-          |> Ash.Query.filter(id == ^id and space_id == ^scope.space.id and is_nil(revoked_at))
+        entry =
+          WhitelistedEmail
+          |> Ash.Query.filter(id == ^id and space_id == ^scope.space.id and is_nil(removed_at))
           |> Ash.Query.lock("FOR UPDATE")
           |> Ash.read_one!(authorize?: false)
 
-        if !invitation, do: Lex.Repo.rollback(:missing)
+        if !entry, do: Lex.Repo.rollback(:missing)
         now = DateTime.utc_now()
-        Ash.update!(invitation, %{revoked_at: now}, authorize?: false)
+        Ash.update!(entry, %{removed_at: now}, authorize?: false)
 
         Grant
-        |> Ash.Query.filter(invitation_id == ^id and is_nil(revoked_at))
+        |> Ash.Query.filter(whitelisted_email_id == ^id and is_nil(revoked_at))
         |> Ash.read!(authorize?: false)
         |> Enum.map(fn grant ->
           Ash.update!(grant, %{revoked_at: now, revoked_by_user_id: scope.user.id},

@@ -22,7 +22,7 @@ credentials are unnecessary for the simulated tests.
 `https://<host>/login/google/callback` with Google and supply
 `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` at runtime. The callback uses
 Assent and resolves a user by provider and subject. Only verified Google
-email addresses qualify for invitation matching.
+email addresses qualify for whitelist matching.
 
 2.2. Configure the Telegram bot login domain for the same host and set
 `TELEGRAM_BOT_TOKEN`. Supply a separate random `TELEGRAM_WEBHOOK_SECRET`.
@@ -48,8 +48,8 @@ Repeat in other spaces you own. A group can supply access to multiple spaces.
 disables a claimed source across its connected spaces. A source may be
 disabled globally only by its claimant through the owner controls.
 
-3.3. Use **Members** to invite by email or revoke an invitation. Share the
-sign-in address yourself. In-app invitations send no mail. The user chooses
+3.3. Under **Members → Manage access**, add or remove whitelisted Google
+account addresses. Share the sign-in address yourself. The user chooses
 a space-specific name on first entry. The existing `:invited` membership
 state represents pending onboarding, including Telegram eligibility.
 
@@ -77,8 +77,8 @@ rollout. Queue polling and live cursor allocation currently run per node.
 Connect the first group to both spaces and the second to only one. Remove
 the user from the first group with both editors open. Only the space without
 another grant should close. Remove the final grant and verify that rejoining
-restores the original profile with default privileges. Repeat with a direct
-email invitation, an owner suspension, and a temporary verification outage.
+restores the original profile with default privileges. Repeat with a whitelisted
+email address, an owner suspension, and a temporary verification outage.
 
 ## 5. Review the change
 
