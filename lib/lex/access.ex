@@ -57,7 +57,7 @@ defmodule Lex.Access do
   end
 
   def available_link do
-    Ash.Expr.expr(is_nil(disabled_at) and source.available and is_nil(source.disabled_at))
+    Ash.Expr.expr(is_nil(disabled_at) and source.available)
   end
 
   def current_source_grant do
@@ -72,7 +72,7 @@ defmodule Lex.Access do
 
       Grant
       |> Ash.Query.filter(
-        user_id == ^user_id and is_nil(revoked_at) and is_nil(source.disabled_at) and
+        user_id == ^user_id and is_nil(revoked_at) and
             exists(source.connections, space_id == ^space_id and is_nil(disabled_at))
       )
       |> Ash.exists?(authorize?: false) ->

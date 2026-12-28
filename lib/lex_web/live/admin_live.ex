@@ -55,14 +55,13 @@ defmodule LexWeb.AdminLive do
 
   @impl true
   def handle_event(event, %{"id" => id}, socket)
-      when event in ["connect", "disconnect", "disable_source"] do
+      when event in ["connect", "disconnect"] do
     scope = socket.assigns.scope
 
     result =
       case event do
         "connect" -> Groups.connect(scope, id)
         "disconnect" -> Groups.disconnect(scope, id)
-        "disable_source" -> Groups.disable(scope, id)
       end
 
     case result do
@@ -95,15 +94,6 @@ defmodule LexWeb.AdminLive do
           >
             Disconnect
           </button>
-          <button
-            :if={link.source.claimed_by_user_id == @scope.user.id}
-            type="button"
-            class="btn btn-error btn-sm"
-            id={"disable-#{link.id}"}
-            phx-click="disable_source"
-            phx-value-id={link.source_id}
-            data-confirm="Permanently disable this source in every connected space?"
-          >Disable everywhere</button>
         </div>
         <div aria-live="polite" class="mt-4">
           <.async_result :let={discovery} assign={@discovery}>

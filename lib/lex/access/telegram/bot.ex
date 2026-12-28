@@ -57,8 +57,7 @@ defmodule Lex.Access.Telegram.Bot do
     with %Source{} = source <-
            Source
            |> Ash.Query.filter(
-             provider == :telegram and subject == ^to_string(chat) and not is_nil(claimed_at) and
-               is_nil(disabled_at)
+             provider == :telegram and subject == ^to_string(chat) and not is_nil(claimed_at)
            )
            |> Ash.read_one!(authorize?: false),
          %ExternalIdentity{} = identity <-

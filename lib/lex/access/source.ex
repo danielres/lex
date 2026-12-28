@@ -29,7 +29,6 @@ defmodule Lex.Access.Source do
     attribute :title, :string, public?: true, allow_nil?: false
     attribute :claimed_by_user_id, :uuid, public?: true, allow_nil?: true
     attribute :claimed_at, :utc_datetime_usec, public?: true, allow_nil?: true
-    attribute :disabled_at, :utc_datetime_usec, public?: true, allow_nil?: true
     attribute :available, :boolean, public?: true, allow_nil?: false
   end
 

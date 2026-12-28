@@ -13,7 +13,7 @@ defmodule Lex.Access.Telegram.Groups do
          %{} = identity <- Sync.identity(scope.user.id) do
       Source
       |> Ash.Query.filter(
-        provider == :telegram and available and is_nil(disabled_at) and id not in ^connected_ids and
+        provider == :telegram and available and id not in ^connected_ids and
           (is_nil(claimed_by_user_id) or claimed_by_user_id == ^scope.user.id)
       )
       |> Ash.Query.sort(title: :asc)
@@ -43,9 +43,7 @@ defmodule Lex.Access.Telegram.Groups do
   def connections(scope) do
     if owner?(scope) do
       SpaceSource
-      |> Ash.Query.filter(
-        space_id == ^scope.space.id and is_nil(disabled_at) and is_nil(source.disabled_at)
-      )
+      |> Ash.Query.filter(space_id == ^scope.space.id and is_nil(disabled_at))
       |> Ash.Query.load(:source)
       |> Ash.read!(authorize?: false)
     else
@@ -63,7 +61,7 @@ defmodule Lex.Access.Telegram.Groups do
         Reconciliation.apply_changes(fn ->
           current = lock(id)
 
-          unless current.available and is_nil(current.disabled_at) and
+          unless current.available and
                    current.claimed_by_user_id in [nil, scope.user.id] and owner?(scope),
                  do: Lex.Repo.rollback(:forbidden)
 
@@ -119,19 +117,6 @@ defmodule Lex.Access.Telegram.Groups do
 
         Ash.update!(link, %{disabled_at: DateTime.utc_now()}, authorize?: false)
         affected
-      end)
-    else
-      _ -> {:error, :forbidden}
-    end
-  end
-
-  def disable(scope, id) do
-    with true <- owner?(scope), {:ok, id} <- Ecto.UUID.cast(id) do
-      Reconciliation.apply_changes(fn ->
-        source = lock(id)
-        unless source.claimed_by_user_id == scope.user.id, do: Lex.Repo.rollback(:forbidden)
-        Ash.update!(source, %{disabled_at: DateTime.utc_now()}, authorize?: false)
-        SourceGrants.affected_memberships(id)
       end)
     else
       _ -> {:error, :forbidden}

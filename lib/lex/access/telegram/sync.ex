@@ -19,7 +19,7 @@ defmodule Lex.Access.Telegram.Sync do
 
   defp active_source do
     Ash.Expr.expr(
-      available and is_nil(disabled_at) and not is_nil(claimed_at) and
+      available and not is_nil(claimed_at) and
         exists(connections, is_nil(disabled_at))
     )
   end
