@@ -115,6 +115,6 @@ defmodule Lex.Access.WhitelistedEmails do
 
   defp manager?(scope),
     do:
-      Membership.Access.check_privilege(scope.user, scope.space.id, :manage_members) ==
+      Membership.Permissions.check_privilege(scope.user, scope.space.id, :manage_members) ==
         {:ok, true}
 end

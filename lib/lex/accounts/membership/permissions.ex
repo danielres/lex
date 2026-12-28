@@ -1,4 +1,4 @@
-defmodule Lex.Accounts.Membership.Access do
+defmodule Lex.Accounts.Membership.Permissions do
   require Ash.Query
 
   alias Lex.Accounts.Membership

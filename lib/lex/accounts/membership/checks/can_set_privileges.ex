@@ -1,7 +1,7 @@
 defmodule Lex.Accounts.Membership.Checks.CanSetPrivileges do
   use Ash.Policy.SimpleCheck
 
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
 
   @impl true
   def describe(_options), do: "actor can change the membership's privileges"
@@ -14,13 +14,13 @@ defmodule Lex.Accounts.Membership.Checks.CanSetPrivileges do
       {:ok, false}
     else
       membership.user_id
-      |> Access.check_owner(membership.space_id)
+      |> Permissions.check_owner(membership.space_id)
       |> case do
         {:ok, true} ->
           {:ok, false}
 
         {:ok, false} ->
-          actor |> Access.check_privilege(membership.space_id, :manage_privileges)
+          actor |> Permissions.check_privilege(membership.space_id, :manage_privileges)
 
         {:error, error} ->
           {:error, error}

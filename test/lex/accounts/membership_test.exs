@@ -2,7 +2,7 @@ defmodule Lex.Accounts.MembershipTest do
   use Lex.DataCase
 
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
   alias Lex.Accounts.Privilege
   alias Lex.Accounts.Space
   alias Lex.Scope
@@ -131,7 +131,7 @@ defmodule Lex.Accounts.MembershipTest do
 
   test "the owner can set a member's privileges", %{scope: scope} do
     scope = scope |> activate_owner()
-    assert Access.effective_privileges(scope) == Privilege.values()
+    assert Permissions.effective_privileges(scope) == Privilege.values()
 
     member = create_user("Member")
     {:ok, membership} = scope |> Membership.invite(member.id)

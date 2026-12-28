@@ -86,7 +86,7 @@ defmodule LexWeb do
       import Phoenix.HTML
       # Core UI components
       import LexWeb.CoreComponents
-      import Lex.Accounts.Membership.Access, only: [can?: 2]
+      import Lex.Accounts.Membership.Permissions, only: [can?: 2]
 
       # Common modules used in templates
       alias Phoenix.LiveView.JS

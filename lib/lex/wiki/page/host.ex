@@ -5,16 +5,16 @@ defmodule Lex.Wiki.Page.Host do
   alias Lex.Wiki.Page
 
   def can_edit_page?(%Scope{} = scope, %Page{} = page) do
-    is_binary(page.slug) and Membership.Access.can?(scope, :author_shared_content) and
+    is_binary(page.slug) and Membership.Permissions.can?(scope, :author_shared_content) and
       page.space_id == scope.space.id
   end
 
   def can_edit_page?(%Scope{} = scope, %Topic{} = topic) do
-    Membership.Access.can?(scope, :edit_topics) and topic.space_id == scope.space.id
+    Membership.Permissions.can?(scope, :edit_topics) and topic.space_id == scope.space.id
   end
 
   def can_edit_page?(%Scope{} = scope, %Membership{} = profile) do
-    privileges = Membership.Access.effective_privileges(scope)
+    privileges = Membership.Permissions.effective_privileges(scope)
     can_edit_all? = :edit_all_member_pages in privileges
     can_edit_own? = :edit_own_member_page in privileges and profile.user_id == scope.user.id
 

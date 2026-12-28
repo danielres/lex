@@ -30,7 +30,7 @@ defmodule Lex.Access.Telegram.Groups do
   end
 
   defp owner?(scope),
-    do: Membership.Access.check_owner(scope.user.id, scope.space.id) == {:ok, true}
+    do: Membership.Permissions.check_owner(scope.user.id, scope.space.id) == {:ok, true}
 
   defp check(source, identity) do
     provider = Application.get_env(:lex, :telegram_provider, Lex.Access.Telegram.Provider)

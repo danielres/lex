@@ -5,7 +5,7 @@ defmodule LexWeb.AdminLive.Memberships do
   require Logger
 
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
   alias Lex.Accounts.Privilege
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
@@ -119,7 +119,8 @@ defmodule LexWeb.AdminLive.Memberships do
       not protected? and membership.status in [:active, :disabled, :declined] and
         can?(scope, :manage_members)
 
-    privileges = if self?, do: Access.effective_privileges(scope), else: membership.privileges
+    privileges =
+      if self?, do: Permissions.effective_privileges(scope), else: membership.privileges
 
     assigns =
       assigns

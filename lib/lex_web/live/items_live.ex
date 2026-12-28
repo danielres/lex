@@ -4,7 +4,7 @@ defmodule LexWeb.ItemsLive do
 
   alias __MODULE__, as: This
   alias Ash.Notifier.Notification
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
   alias Lex.Items
   alias Lex.Scope
   alias Lex.Topics.Topic
@@ -48,7 +48,7 @@ defmodule LexWeb.ItemsLive do
   def handle_event("add", _params, %{assigns: %{mode: :list}} = socket) do
     types = This.Types.listed(socket.assigns.types, socket.assigns.visibility)
 
-    if types != [] and Access.can?(socket.assigns.scope, :author_shared_content) do
+    if types != [] and Permissions.can?(socket.assigns.scope, :author_shared_content) do
       type = Items.find_type_schema(types, socket.assigns.index.filter_key)
       socket = socket |> assign(:mode, :add_item) |> This.Form.open(type, nil)
       {:noreply, socket}
@@ -58,7 +58,7 @@ defmodule LexWeb.ItemsLive do
   end
 
   def handle_event("edit", _params, %{assigns: %{mode: :view}} = socket) do
-    if Access.can?(socket.assigns.scope, :author_shared_content) do
+    if Permissions.can?(socket.assigns.scope, :author_shared_content) do
       item = Item.to_entry(socket.assigns.item)
       type = This.Types.for_item(socket.assigns.types, item)
 
@@ -180,7 +180,7 @@ defmodule LexWeb.ItemsLive do
 
     assigns =
       assigns
-      |> assign(:can_author?, Access.can?(assigns.scope, :author_shared_content))
+      |> assign(:can_author?, Permissions.can?(assigns.scope, :author_shared_content))
       |> assign(:index_path, This.Index.path(assigns))
       |> assign(:listed_types, This.Types.listed(assigns.types, assigns.visibility))
       |> assign(:selected, selected)
