@@ -24,12 +24,20 @@ defmodule Lex.Access.Telegram.Worker do
 
   @impl true
   def handle_info(:tick, mode) do
-    case mode do
-      :verify -> Sync.run_due()
-      :expire -> SourceGrants.expire()
-    end
-
-    Process.send_after(self(), :tick, if(mode == :verify, do: 5_000, else: 30_000))
+    delay = run(mode)
+    Process.send_after(self(), :tick, delay)
     {:noreply, mode}
+  end
+
+  defp run(:verify) do
+    case Sync.run_due() do
+      :more -> 0
+      :ok -> 5_000
+    end
+  end
+
+  defp run(:expire) do
+    SourceGrants.expire()
+    30_000
   end
 end

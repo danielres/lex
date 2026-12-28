@@ -9,6 +9,8 @@ defmodule Lex.Access.Telegram.Sync do
   require Ash.Query
   require Logger
 
+  @batch_size 40
+
   def identity(user_id) do
     ExternalIdentity
     |> Ash.Query.filter(user_id == ^user_id and provider == :telegram)
@@ -134,19 +136,22 @@ defmodule Lex.Access.Telegram.Sync do
   def run_due do
     now = DateTime.utc_now()
 
+    # TODO: Investigate prioritizing renewals if large discovery batches
+    # delay active grants past their expiry. See scaling.md.
     jobs =
       Verification
       |> Ash.Query.filter(next_check_at <= ^now and exists(source, ^active_source()))
       |> Ash.Query.sort(:next_check_at)
-      |> Ash.Query.limit(40)
+      |> Ash.Query.limit(@batch_size)
       |> Ash.Query.load([:source, :external_identity])
       |> Ash.read!(authorize?: false)
 
-    jobs
-    |> Task.async_stream(&verify/1, max_concurrency: 4, timeout: 15_000, on_timeout: :kill_task)
-    |> Enum.each(fn
-      {:ok, :ok} -> :ok
-      _ -> Logger.warning("Telegram verification failed")
-    end)
+    completed =
+      jobs
+      |> Task.async_stream(&verify/1, max_concurrency: 4, timeout: 15_000, on_timeout: :kill_task)
+      |> Enum.count(&(&1 == {:ok, :ok}))
+
+    if completed < length(jobs), do: Logger.warning("Telegram verification failed")
+    if completed == @batch_size, do: :more, else: :ok
   end
 end

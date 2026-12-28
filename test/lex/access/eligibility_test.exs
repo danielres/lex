@@ -186,7 +186,7 @@ defmodule Lex.Access.EligibilityTest do
     assert job.failures == 1
   end
 
-  test "verification skips groups only after the last space disconnects" do
+  defp use_test_provider do
     previous = Application.fetch_env(:lex, :telegram_provider)
     Application.put_env(:lex, :telegram_provider, __MODULE__)
 
@@ -196,7 +196,24 @@ defmodule Lex.Access.EligibilityTest do
         :error -> Application.delete_env(:lex, :telegram_provider)
       end
     end)
+  end
 
+  test "a full verification batch requests another pass without waiting" do
+    use_test_provider()
+    owner = create_scope()
+    for id <- 1..41, do: telegram_group("Batch #{id}", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    :ok = Sync.refresh_user(user.id)
+
+    assert :more = Sync.run_due()
+    assert :ok = Sync.run_due()
+    jobs = Ash.read!(Lex.Access.Verification, authorize?: false)
+    assert length(jobs) == 41
+    assert Enum.all?(jobs, &is_nil(&1.next_check_at))
+  end
+
+  test "verification skips groups only after the last space disconnects" do
+    use_test_provider()
     owner = create_scope()
     other = create_scope("Another space", owner.user)
     shared = telegram_group("Shared", [owner, other])
@@ -215,5 +232,6 @@ defmodule Lex.Access.EligibilityTest do
     assert Lex.Access.eligible?(user.id, other.space.id)
   end
 
+  def check("Batch " <> _id, _user), do: :absent
   def check(_group, _user), do: :member
 end
