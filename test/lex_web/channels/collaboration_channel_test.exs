@@ -312,6 +312,23 @@ defmodule LexWeb.CollaborationChannelTest do
     close_channel(socket)
   end
 
+  test "losing the final grant closes the channel without disabling the member", %{scope: owner} do
+    group = telegram_group("Hikers", [owner])
+    {:ok, user} = Lex.Accounts.Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Lex.Access.Telegram.Sync.identity(user.id)
+    :ok = Lex.Access.Telegram.Sync.observe(group, identity, 1, :member)
+    scope = %Lex.Scope{space: owner.space, user: user}
+    {:ok, member} = Membership.join(scope, "Reader")
+    socket = join_channel(%{scope | membership: member}, unique_room(owner))
+    pid = socket.channel_pid
+    Process.unlink(pid)
+    monitor = Process.monitor(pid)
+
+    :ok = Lex.Access.Telegram.Sync.observe(group, identity, 2, :absent)
+    assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1000
+    assert {:ok, %{status: :active}} = Membership.get(owner, member.id)
+  end
+
   test "disabling a member stops their existing channel", %{scope: scope} do
     page = scope |> Page.ensure!(unique_slug())
     room = "#{page.id}/main"

@@ -92,6 +92,55 @@ defmodule Lex.Access.EligibilityTest do
     assert Enum.count(Ash.read!(Grant, authorize?: false)) == 3
   end
 
+  test "enabling a membership and restoring access are independent" do
+    owner = create_scope()
+    source = telegram_group("Hikers", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Sync.identity(user.id)
+    scope = %Lex.Scope{space: owner.space, user: user}
+    :ok = Sync.observe(source, identity, 1, :member)
+    {:ok, member} = Membership.join(scope, "Bob")
+    {:ok, member} = Membership.set_privileges(owner, member, [:manage_members])
+    {:ok, disabled} = Membership.disable(owner, member)
+
+    :ok = Sync.observe(source, identity, 2, :absent)
+    :ok = Sync.observe(source, identity, 3, :member)
+    assert :denied = Lex.Access.entry(scope)
+    assert [] == Lex.Access.Account.available_spaces(scope)
+    assert {:error, _} = Membership.join(scope, "Bob again")
+
+    :ok = Sync.observe(source, identity, 4, :absent)
+    {:ok, enabled} = Membership.enable(owner, disabled)
+    assert :denied = Lex.Access.entry(scope)
+    :ok = Sync.observe(source, identity, 5, :member)
+    assert {:ok, restored} = Lex.Access.entry(scope)
+    assert restored.id == enabled.id
+    assert restored.privileges == [:manage_members]
+    assert [%{onboarding?: false}] = Lex.Access.Account.available_spaces(scope)
+  end
+
+  test "expiry blocks access until verification succeeds" do
+    owner = create_scope()
+    source = telegram_group("Hikers", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Sync.identity(user.id)
+    scope = %Lex.Scope{space: owner.space, user: user}
+    :ok = Sync.observe(source, identity, 1, :member)
+    {:ok, member} = Membership.join(scope, "Bob")
+    [grant] = Ash.read!(Grant, authorize?: false)
+
+    Ash.update!(grant, %{last_verified_at: Lex.Access.cutoff()},
+      action: :verify,
+      authorize?: false
+    )
+
+    assert :denied = Lex.Access.entry(scope)
+    :ok = Lex.Access.SourceGrants.expire()
+    :ok = Sync.observe(source, identity, 2, :member)
+    assert {:ok, restored} = Lex.Access.entry(scope)
+    assert restored.id == member.id
+  end
+
   test "renewals and temporary failures stay quiet until eligibility changes" do
     owner = create_scope()
     source = telegram_group("Group", [owner])
