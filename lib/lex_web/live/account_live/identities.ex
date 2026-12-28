@@ -24,7 +24,7 @@ defmodule LexWeb.AccountLive.Identities do
         <p :if={!@identity} class="text-sm text-base-content/60">Not linked</p>
       </div>
       <div :if={!@identity}>
-        <%= if LoginProviders.enabled?(@provider) do %>
+        <%= if LexWeb.ProviderConfig.enabled?(@provider) do %>
           <LoginProviders.button provider={@provider} link? />
         <% else %>
           <span class="text-sm text-base-content/60">Unavailable</span>

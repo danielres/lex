@@ -8,7 +8,7 @@ defmodule LexWeb.SignInLive do
     if socket.assigns.current_user && !Map.has_key?(params, "state") do
       {:ok, redirect(socket, to: ~p"/account")}
     else
-      providers = Enum.filter([:google, :telegram], &LoginProviders.enabled?/1)
+      providers = Enum.filter([:google, :telegram], &LexWeb.ProviderConfig.enabled?/1)
       {:ok, assign(socket, providers: providers, dev?: AshAuthenticationDevUsers.enabled?())}
     end
   end

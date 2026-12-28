@@ -1,10 +1,13 @@
 defmodule LexWeb.ProviderController do
   use LexWeb, :controller
-  alias Assent.Strategy.{Google, Telegram}
-  alias Lex.Accounts.{Identities, User}
+  alias Assent.Strategy.Google
+  alias Assent.Strategy.Telegram
+  alias Lex.Accounts.Identities
+  alias Lex.Accounts.User
+  alias LexWeb.ProviderConfig
 
   def start(conn, %{"provider" => "google"}) do
-    with {:ok, config} <- google_config(),
+    with {:ok, config} <- ProviderConfig.config(:google),
          {:ok, %{url: url, session_params: state}} <- Google.authorize_url(config) do
       begin_login(conn, :google, state, url)
     else
@@ -16,7 +19,7 @@ defmodule LexWeb.ProviderController do
     state = Base.url_encode64(:crypto.strong_rand_bytes(32))
     origin = LexWeb.Endpoint.url()
 
-    with {:ok, token} <- System.fetch_env("TELEGRAM_BOT_TOKEN"),
+    with {:ok, token} <- ProviderConfig.config(:telegram),
          {:ok, %{url: url}} <-
            Telegram.authorize_url(
              bot_token: token,
@@ -69,7 +72,7 @@ defmodule LexWeb.ProviderController do
       |> redirect(to: if(actor_id(conn), do: ~p"/account", else: ~p"/sign-in"))
 
   defp authenticate(:google, state, %{"provider" => "google"} = params, actor) do
-    with {:ok, config} <- google_config(),
+    with {:ok, config} <- ProviderConfig.config(:google),
          {:ok, %{user: claims}} <-
            Google.callback(
              Keyword.put(config, :session_params, state),
@@ -92,16 +95,4 @@ defmodule LexWeb.ProviderController do
   end
 
   defp authenticate(_, _, _, _), do: :error
-
-  defp google_config do
-    with {:ok, id} <- System.fetch_env("GOOGLE_CLIENT_ID"),
-         {:ok, secret} <- System.fetch_env("GOOGLE_CLIENT_SECRET") do
-      {:ok,
-       [
-         client_id: id,
-         client_secret: secret,
-         redirect_uri: LexWeb.Endpoint.url() <> "/login/google/callback"
-       ]}
-    end
-  end
 end
