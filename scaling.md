@@ -15,8 +15,8 @@ or database query plan was available for this review.
 | Sign in with a linked Telegram identity or refresh Home | Schedule a check for each available, claimed group with a live space connection. |
 | Connect a group | Schedule a check for every linked Telegram identity, including people in unrelated spaces. |
 | Renew access | Recheck confirmed identity–group pairs every 15 minutes by default. Multiple spaces sharing a group share the check. |
-| Change a grant | Reconcile the affected user in each connected space. |
-| Lose a group or expire many grants | Reconcile potentially many users across many spaces in one transaction. |
+| Change a grant | Notify the affected account of changes to its spaces. |
+| Lose a group or expire many grants | Collect affected accounts and notify them after commit. |
 | Change the bot's group status | Every open Access admin view may repeat group discovery. |
 
 **Example.** With 1,000 linked identities, 50 groups and two memberships per
@@ -31,12 +31,12 @@ manual refreshes, new connections, retries and admin checks add work.
   Discovery preserves due work and outstanding retries. Disconnected groups
   are excluded from sign-in discovery and worker polling.
 - [SourceGrants](lib/lex/access/source_grants.ex) renews a current grant
-  without reconciling memberships. Expiry clears the verification timestamp
+  without notifying subscribers. Expiry clears the verification timestamp
   once, groups expired grants by source and loads connections once per group.
   The old timestamp is lost. A subsequent successful check restores it.
-- [Reconciliation](lib/lex/access/reconciliation.ex) deduplicates affected
-  user and space pairs, skips unchanged membership writes and publishes after
-  commit. Account details can change even when membership status stays active.
+- [Changes](lib/lex/access/changes.ex) deduplicates affected user and space
+  pairs and sends one notification per account after commit. Grant changes
+  never write to memberships.
 
 ### 1.2. Remaining discovery cost
 
@@ -130,16 +130,13 @@ The worker calls Telegram before locking the verification row. It checks
 locks the source and current grant. This serializes updates to a popular
 group even for different members.
 
-Reconciliation sorts pairs and locks each user before reading the membership
-and recomputing eligibility. One user across several spaces repeats that work.
 Expiry locks all stale grants in a single transaction. Disconnecting one space
 currently builds all affected pairs for the group before filtering to that space.
 
 Measure lock waits, pool checkout time, transaction duration and affected
 pairs per operation. First narrow disconnect queries to the requested space.
 For large outages, investigate bounded expiry batches with a consistent lock
-order. Keep grant changes and their membership transitions atomic and emit
-notifications after commit. Avoid moving network calls inside transactions.
+order. Keep grant notifications after commit. Avoid moving network calls inside transactions.
 
 ## 4. Before adding another node
 
@@ -173,4 +170,4 @@ and failed tasks, but a normal retry can occur without a warning.
 Use a simulated provider for load tests. Exercise a large group connection
 during routine renewals, a provider outage followed by recovery, and a
 disconnect during a pending poll. Verify that unrelated spaces stay usable,
-temporary expiry preserves privileges and confirmed departures revoke access.
+confirmed departures revoke access through that group and privileges survive.

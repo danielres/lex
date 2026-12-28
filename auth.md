@@ -4,7 +4,7 @@
 
 - One Lex account per user
 - One or more external identities per account (Google, Telegram)
-- A separate membership for each space
+- One membership for each space the user has joined
 
 Alice can link Google and Telegram to the same account. Her display name
 and privileges can differ by space.
@@ -16,7 +16,6 @@ External identities
   Telegram account ──┘                      └── Runners space   (Ali)
 ```
 
-
 When Alice signs in, Lex matches her Google or Telegram identity to her
 Lex account. She can sign in even if she has no spaces.
 
@@ -27,8 +26,8 @@ Alice receives a grant in either of these cases.
 - Her verified Google email matches a whitelisted address.
 - Telegram confirms she belongs to a connected Telegram group.
 
-Lex creates Alice’s membership when she receives her first grant for a
-space. The membership becomes active when she joins.
+Lex creates Alice’s membership only when she joins the space.
+Alice can ignore spaces she doesn’t want to join.
 
 **Space owners can always join their own spaces.**
 Their membership can’t be disabled.
@@ -42,8 +41,7 @@ If an administrator disables Alice’s membership, she loses access to that
 space even if her grant is still valid.
 
 Regular members never see Alice’s account details. Her membership is her
-public persona within each space, she can have a completely different display 
-name and profile in each space.
+public persona within each space.
 
 ## 2. How people join
 
@@ -52,6 +50,10 @@ name and profile in each space.
 1. Charlie owns the Gardeners space. He whitelists Alice’s email.
 2. Alice signs in with Google using that email.
 3. Alice can now join the Gardeners space.
+
+The whitelist shows **Invited** until the account linked to that email
+has joined the space. **Joined** means the person has joined before,
+even if their membership is now disabled.
 
 ### 2.2. Charlie connects the Hikers Telegram group to the Gardeners space
 
@@ -98,7 +100,8 @@ Two Telegram groups give Bob access to the Gardeners space.
 2. Bob leaves the Cyclists Telegram group. He loses access to
    the Gardeners space.
 
-Losing his last grant resets Bob’s privileges in the Gardeners space.
+Bob’s profile and ratings remain visible. If he rejoins either Telegram
+group, he can enter the Gardeners space again with the same privileges.
 
 ### 3.2. What if Bob still belongs to the Telegram group?
 
@@ -107,8 +110,12 @@ one hour after the last successful check. If it expires and Bob has no
 other grant, he temporarily loses access. He keeps his privileges.
 
 **Charlie disables Bob’s membership in the Gardeners space.** Bob loses
-access immediately and his privileges reset. Rejoining the Hikers Telegram
-group won’t restore access. Charlie must reopen onboarding first.
+access immediately. His profile and ratings are hidden. Rejoining a
+Telegram group won’t restore access.
+
+Charlie can click "Enable" under **Admin → Privileges**. If Bob has a
+valid grant, he can enter again without rejoining the space. His privileges
+stay unchanged unless an administrator edits them.
 
 ### 3.3. Telegram bot roles
 
@@ -127,8 +134,6 @@ With a member bot, failed checks can delay or interrupt access.
 ### 3.4. What if Charlie disconnects the Hikers Telegram group?
 
 - **Disconnect** ends access through that group for one space.
-- **Disable everywhere** permanently ends access through that group for
-  all spaces. Only the person who first connected it can do this.
 - **Removing the bot** suspends access through that Telegram group.
 
 Other grants still count in each space.
@@ -150,8 +155,8 @@ Other grants still count in each space.
   - [Sync] checks membership periodically and handles Telegram updates.
 
 - **Why did Bob lose access?**
-  - [Reconciliation] updates [memberships] when grants change.
-  - [Open views] and [editors] then recheck access.
+  - [Changes] notifies affected accounts after grant changes.
+  - [Open views] and [editors] recheck grants and [memberships].
 
 - **Can Alice edit a page?**
   - Check [membership permissions] and the page’s Ash policies.
@@ -185,9 +190,8 @@ Check the linked accounts and grants under **Account**.
   loses its grant. Remove and re-add the whitelist entry to match it again.
 - **Telegram.** If you rejoined a Telegram group, click "Refresh access"
   on Home.
-- **Disabled or declined membership.** Ask an administrator to click
-  "Reopen onboarding" under **Admin → Privileges**. You still need a
-  valid grant to join.
+- **Disabled membership.** Ask an administrator to click
+  "Enable" under **Admin → Privileges**. You still need a valid grant.
 
 Lex trusts Google’s email verification. [Google warns]
 that third-party addresses can change hands after verification.
@@ -216,7 +220,7 @@ request a longer delay. Configure `:verification_interval` and
 [Groups]: lib/lex/access/telegram/groups.ex
 [Bot]: lib/lex/access/telegram/bot.ex
 [Sync]: lib/lex/access/telegram/sync.ex
-[Reconciliation]: lib/lex/access/reconciliation.ex
+[Changes]: lib/lex/access/changes.ex
 [memberships]: lib/lex/accounts/membership.ex
 [Open views]: lib/lex_web/router/live_space_access.ex
 [editors]: lib/lex_web/channels/collaboration_channel.ex
