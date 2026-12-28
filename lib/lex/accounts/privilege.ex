@@ -8,7 +8,6 @@ defmodule Lex.Accounts.Privilege do
       manage_members: "Members: manage access",
       manage_privileges: "Members: manage others’ privileges, including ones you don’t hold",
       manage_space: "Space: change settings",
-      view_pending_memberships: "Members: view pending",
       view_disabled_memberships: "Members: view suspended"
     ]
 end

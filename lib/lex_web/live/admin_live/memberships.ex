@@ -115,9 +115,7 @@ defmodule LexWeb.AdminLive.Memberships do
     self? = membership.user_id == scope.user.id
     protected? = owner? or self?
 
-    show_actions? =
-      not protected? and membership.status in [:active, :disabled] and
-        can?(scope, :manage_members)
+    show_actions? = not protected? and can?(scope, :manage_members)
 
     privileges =
       if self?, do: Permissions.effective_privileges(scope), else: membership.privileges
@@ -212,9 +210,7 @@ defmodule LexWeb.AdminLive.Memberships do
             "rounded-box",
             "grid gap-2"
           ]}>
-            <%!-- <Dropdown.wrapper> --%>
             <.membership_actions membership={@membership} />
-            <%!-- </Dropdown.wrapper> --%>
           </div>
         </:content>
       </Dropdown.render>
@@ -229,10 +225,7 @@ defmodule LexWeb.AdminLive.Memberships do
 
   defp status_label(_status, true), do: {"Owner", "btn-info pointer-events-none"}
   defp status_label(:active, false), do: {"Active", "btn-success"}
-  defp status_label(:inactive, false), do: {"Inactive", ""}
-  defp status_label(:unverified, false), do: {"Verification pending", ""}
   defp status_label(:disabled, false), do: {"Disabled", ""}
-  defp status_label(:invited, false), do: {"Pending", "btn-warning"}
 
   attr :membership, Membership, required: true
 
@@ -304,17 +297,5 @@ defmodule LexWeb.AdminLive.Memberships do
     socket |> Toast.put_toast(:error, message)
   end
 
-  defp sort_key(%Membership{status: :active} = member), do: {0, name_sort_key(member)}
-
-  defp sort_key(%Membership{status: :invited, inserted_at: at}),
-    do: {1, DateTime.to_unix(at, :microsecond)}
-
-  defp sort_key(%Membership{status: status} = member) when status in [:inactive, :unverified],
-    do: {4, name_sort_key(member)}
-
-  defp sort_key(%Membership{status: :disabled} = member), do: {3, name_sort_key(member)}
-
-  defp name_sort_key(%Membership{display_name: name, inserted_at: at}) do
-    {is_nil(name), name, DateTime.to_unix(at, :microsecond)}
-  end
+  defp sort_key(member), do: {member.status == :disabled, member.display_name}
 end
