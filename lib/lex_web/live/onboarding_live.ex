@@ -1,8 +1,6 @@
 defmodule LexWeb.OnboardingLive do
   use LexWeb, :live_view
 
-  alias Lex.Accounts.Membership
-  alias Lex.Scope
   alias LexWeb.Router.Path
 
   @impl true
@@ -48,22 +46,6 @@ defmodule LexWeb.OnboardingLive do
     end
   end
 
-  def handle_event("decline", _params, socket) do
-    scope = socket.assigns.scope
-
-    scope
-    |> Membership.decline(scope.membership)
-    |> case do
-      {:ok, _membership} ->
-        socket = socket |> push_navigate(to: Path.spaces())
-
-        {:noreply, socket}
-
-      {:error, error} ->
-        raise error
-    end
-  end
-
   @impl true
   def render(assigns) do
     ~H"""
@@ -91,16 +73,6 @@ defmodule LexWeb.OnboardingLive do
           />
 
           <div class="flex justify-between gap-3">
-            <button
-              :if={!Scope.space_owner?(@scope)}
-              class="btn btn-ghost"
-              data-testid="decline-membership"
-              phx-click="decline"
-              type="button"
-            >
-              Decline
-            </button>
-
             <button class="btn btn-info ml-auto" type="submit">Join</button>
           </div>
         </.form>

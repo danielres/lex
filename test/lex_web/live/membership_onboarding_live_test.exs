@@ -54,25 +54,4 @@ defmodule LexWeb.OnboardingLiveTest do
 
     assert scope.membership.status == :active
   end
-
-  test "lets an invited member decline", %{conn: conn} do
-    owner = create_user("Owner")
-    owner_scope = create_scope("Test Space", owner)
-    invited_user = create_user("Invited User")
-    {:ok, invitation} = owner_scope |> grant_access(invited_user)
-    conn = conn |> log_in_user(invited_user)
-
-    {:ok, view, _html} = live(conn, ~p"/test-space/join")
-
-    view
-    |> element("[data-testid='decline-membership']")
-    |> render_click()
-
-    assert_redirect(view, ~p"/")
-
-    invited_scope = %Lex.Scope{space: owner_scope.space, user: invited_user}
-    assert {:ok, membership} = invited_scope |> Membership.get()
-    assert membership.id == invitation.id
-    assert membership.status == :declined
-  end
 end

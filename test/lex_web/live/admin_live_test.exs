@@ -122,10 +122,11 @@ defmodule LexWeb.AdminLiveTest do
     assert membership.status == :disabled
 
     view
-    |> element("[data-testid='reinvite-member'][phx-value-membership_id='#{membership.id}']")
+    |> element("[data-testid='enable-member'][phx-value-membership_id='#{membership.id}']")
     |> render_click()
 
     assert {:ok, membership} = scope |> Membership.get(membership.id)
-    assert membership.status == :invited
+    assert membership.status == :active
+    assert membership.privileges == []
   end
 end

@@ -57,15 +57,15 @@ defmodule LexWeb.AdminLive.Memberships do
     {:noreply, socket}
   end
 
-  def handle_event("reinvite", %{"membership_id" => membership_id}, socket) do
+  def handle_event("enable", %{"membership_id" => membership_id}, socket) do
     scope = socket.assigns.scope
 
     result =
       with {:ok, membership} <- scope |> Membership.get(membership_id) do
-        scope |> Membership.reinvite(membership)
+        scope |> Membership.enable(membership)
       end
 
-    socket = socket |> apply_membership_update(result, "Could not reopen onboarding")
+    socket = socket |> apply_membership_update(result, "Could not enable member")
     {:noreply, socket}
   end
 
@@ -116,7 +116,7 @@ defmodule LexWeb.AdminLive.Memberships do
     protected? = owner? or self?
 
     show_actions? =
-      not protected? and membership.status in [:active, :disabled, :declined] and
+      not protected? and membership.status in [:active, :disabled] and
         can?(scope, :manage_members)
 
     privileges =
@@ -231,7 +231,6 @@ defmodule LexWeb.AdminLive.Memberships do
   defp status_label(:active, false), do: {"Active", "btn-success"}
   defp status_label(:inactive, false), do: {"Inactive", ""}
   defp status_label(:unverified, false), do: {"Verification pending", ""}
-  defp status_label(:declined, false), do: {"Declined", ""}
   defp status_label(:disabled, false), do: {"Disabled", ""}
   defp status_label(:invited, false), do: {"Pending", "btn-warning"}
 
@@ -250,14 +249,14 @@ defmodule LexWeb.AdminLive.Memberships do
       Disable
     </button>
     <button
-      :if={@membership.status in [:declined, :disabled]}
+      :if={@membership.status == :disabled}
       class="btn btn-sm btn-success rounded-full"
-      data-testid="reinvite-member"
-      phx-click={delegate_event("reinvite")}
+      data-testid="enable-member"
+      phx-click={delegate_event("enable")}
       phx-value-membership_id={@membership.id}
       type="button"
     >
-      Reopen onboarding
+      Enable
     </button>
     """
   end
@@ -309,8 +308,6 @@ defmodule LexWeb.AdminLive.Memberships do
 
   defp sort_key(%Membership{status: :invited, inserted_at: at}),
     do: {1, DateTime.to_unix(at, :microsecond)}
-
-  defp sort_key(%Membership{status: :declined} = member), do: {2, name_sort_key(member)}
 
   defp sort_key(%Membership{status: status} = member) when status in [:inactive, :unverified],
     do: {4, name_sort_key(member)}

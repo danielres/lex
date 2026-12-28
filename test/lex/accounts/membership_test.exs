@@ -26,7 +26,7 @@ defmodule Lex.Accounts.MembershipTest do
     assert membership.privileges == [:edit_own_member_page]
   end
 
-  test "reaccepting without a display name retains the normalized identity", %{scope: scope} do
+  test "enabling a membership retains the normalized identity", %{scope: scope} do
     scope = scope |> activate_owner()
     member = create_user("Member")
     {:ok, membership} = scope |> grant_access(member)
@@ -41,29 +41,10 @@ defmodule Lex.Accounts.MembershipTest do
 
     assert {:ok, membership} = scope |> Membership.disable(membership)
     assert membership.status == :disabled
-    assert {:ok, membership} = scope |> Membership.reinvite(membership)
-    assert {:ok, membership} = member_scope |> Membership.accept(membership, nil)
-
+    assert {:ok, membership} = scope |> Membership.enable(membership)
     assert membership.status == :active
     assert membership.display_name == "Téam Member"
     assert membership.slug == "téam-member"
-  end
-
-  test "reaccepting with a display name updates the name and profile slug", %{
-    scope: scope
-  } do
-    scope = activate_owner(scope)
-    member = create_user("Member")
-    {:ok, invitation} = grant_access(scope, member)
-    member_scope = membership_scope(scope, member, invitation)
-    {:ok, membership} = Membership.accept(member_scope, invitation, "Original Name")
-    {:ok, disabled} = Membership.disable(scope, membership)
-    {:ok, reinvited} = Membership.reinvite(scope, disabled)
-
-    assert {:ok, membership} = Membership.accept(member_scope, reinvited, "  New   Name  ")
-    assert membership.status == :active
-    assert membership.display_name == "New Name"
-    assert membership.slug == "new-name"
   end
 
   test "stale acceptance cannot overwrite an established identity", %{scope: scope} do
@@ -92,22 +73,8 @@ defmodule Lex.Accounts.MembershipTest do
     assert reloaded.privileges == [:manage_space]
   end
 
-  test "declining an invitation preserves a declined membership", %{scope: scope} do
-    scope = scope |> activate_owner()
-    member = create_user("Member")
-    {:ok, membership} = scope |> grant_access(member)
-    member_scope = scope |> membership_scope(member, membership)
-
-    assert {:ok, membership} = member_scope |> Membership.decline(membership)
-    assert membership.status == :declined
-    assert {:ok, membership} = scope |> Membership.reinvite(membership)
-    assert membership.status == :invited
-  end
-
-  test "the owner cannot decline or disable their membership", %{scope: scope} do
-    {:ok, membership} = scope |> Membership.get()
-
-    assert {:error, _error} = scope |> Membership.decline(membership)
+  test "the owner cannot be disabled", %{scope: scope} do
+    {:ok, membership} = Membership.get(scope)
     assert {:ok, membership} = scope |> Membership.accept(membership, "Owner")
     assert {:error, _error} = scope |> Membership.disable(membership)
   end
@@ -209,27 +176,6 @@ defmodule Lex.Accounts.MembershipTest do
              |> Membership.set_privileges(membership, [:author_shared_content, :manage_space])
 
     assert membership.privileges == [:author_shared_content, :manage_space]
-  end
-
-  test "privilege managers cannot read declined memberships", %{scope: scope} do
-    scope = scope |> activate_owner()
-    manager = create_user("Privilege Manager")
-    member = create_user("Declined Member")
-    {:ok, manager_membership} = scope |> grant_access(manager)
-    {:ok, membership} = scope |> grant_access(member)
-    manager_scope = scope |> membership_scope(manager, manager_membership)
-    member_scope = scope |> membership_scope(member, membership)
-
-    {:ok, manager_membership} =
-      manager_scope |> Membership.accept(manager_membership, "Privilege Manager")
-
-    {:ok, manager_membership} =
-      scope |> Membership.set_privileges(manager_membership, [:manage_privileges])
-
-    {:ok, membership} = member_scope |> Membership.decline(membership)
-    manager_scope = %{manager_scope | membership: manager_membership}
-
-    assert {:error, _error} = manager_scope |> Membership.get(membership.id)
   end
 
   test "ordinary members cannot change privileges", %{scope: scope} do
@@ -359,14 +305,6 @@ defmodule Lex.Accounts.MembershipTest do
              Ash.read!(Lex.Accounts.User, actor: viewer_scope.user),
              &(&1.id == pending_user.id)
            )
-  end
-
-  test "invalid lifecycle transitions are rejected", %{scope: scope} do
-    {:ok, membership} = scope |> Membership.get()
-
-    assert {:error, _error} = scope |> Membership.disable(membership)
-    assert {:ok, membership} = scope |> Membership.accept(membership, "Member")
-    assert {:error, _error} = scope |> Membership.decline(membership)
   end
 
   test "a first acceptance requires a usable display name", %{scope: scope} do

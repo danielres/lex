@@ -120,20 +120,10 @@ defmodule Lex.Accounts.Membership do
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
 
-    update :decline do
+    update :enable do
       require_atomic? false
-
-      validate attribute_equals(:status, :invited)
-      validate OwnerMustRemainMember
-      change set_attribute(:status, :declined)
-    end
-
-    update :reinvite do
-      require_atomic? false
-
-      validate attribute_in(:status, [:declined, :disabled])
-      change set_attribute(:onboarding_required, true)
-      change set_attribute(:status, :invited)
+      validate attribute_equals(:status, :disabled)
+      change set_attribute(:status, :active)
     end
 
     update :disable do
@@ -142,7 +132,6 @@ defmodule Lex.Accounts.Membership do
       validate attribute_equals(:status, :active)
       validate OwnerMustRemainMember
       change set_attribute(:status, :disabled)
-      change set_attribute(:privileges, @default_privileges)
     end
 
     update :set_privileges do
@@ -178,11 +167,6 @@ defmodule Lex.Accounts.Membership do
     end
 
     policy action(:read) do
-      authorize_if expr(status != :declined or user_id == ^actor(:id))
-      authorize_if {HasPrivilege, privilege: :manage_members}
-    end
-
-    policy action(:read) do
       authorize_if expr(
                      status not in [:disabled, :unverified, :inactive] or user_id == ^actor(:id)
                    )
@@ -196,11 +180,11 @@ defmodule Lex.Accounts.Membership do
       authorize_if ActiveMember
     end
 
-    policy action([:accept, :decline]) do
+    policy action(:accept) do
       authorize_if expr(user_id == ^actor(:id))
     end
 
-    policy action([:disable, :reinvite]) do
+    policy action([:disable, :enable]) do
       authorize_if {HasPrivilege, privilege: :manage_members}
     end
 
@@ -215,7 +199,8 @@ defmodule Lex.Accounts.Membership do
     prefix "membership"
 
     publish_all :update, [:space_id, :user_id]
-    publish :reinvite, ["access", :user_id]
+    publish :enable, ["profiles", :space_id]
+    publish :enable, ["access", :user_id]
     publish :provision, ["access", :user_id]
     publish :reconcile, ["access", :user_id]
     publish :reconcile, ["profiles", :space_id]
@@ -248,7 +233,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :status, :atom do
       allow_nil? false
-      constraints one_of: [:invited, :active, :declined, :disabled, :inactive, :unverified]
+      constraints one_of: [:invited, :active, :disabled, :inactive, :unverified]
       default :invited
       public? true
     end
@@ -312,21 +297,15 @@ defmodule Lex.Accounts.Membership do
     |> Ash.update()
   end
 
-  def decline(scope, membership) do
-    membership
-    |> Ash.Changeset.for_update(:decline, %{}, scope: scope)
-    |> Ash.update()
-  end
-
   def disable(scope, membership) do
     membership
     |> Ash.Changeset.for_update(:disable, %{}, scope: scope)
     |> Ash.update()
   end
 
-  def reinvite(scope, membership) do
+  def enable(scope, membership) do
     membership
-    |> Ash.Changeset.for_update(:reinvite, %{}, scope: scope)
+    |> Ash.Changeset.for_update(:enable, %{}, scope: scope)
     |> Ash.update()
   end
 

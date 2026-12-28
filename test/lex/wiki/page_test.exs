@@ -24,9 +24,7 @@ defmodule Lex.Wiki.PageTest do
     assert {:ok, %Page{id: page_id}} = scope |> Page.description(member)
 
     assert {:ok, disabled} = scope |> Membership.disable(member)
-    assert {:ok, reinvited} = scope |> Membership.reinvite(disabled)
-    assert {:ok, reactivated} = profile_scope |> Membership.accept(reinvited, "Returning Member")
-
+    assert {:ok, reactivated} = scope |> Membership.enable(disabled)
     assert {:ok, %Page{id: ^page_id}} = scope |> Page.description(reactivated)
   end
 

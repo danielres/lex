@@ -70,7 +70,7 @@ defmodule Lex.Access.Reconciliation do
 
   def transition(nil, :eligible), do: :create
   def transition(nil, _), do: :none
-  def transition(%{status: status}, _) when status in [:disabled, :declined], do: :none
+  def transition(%{status: status}, _) when status == :disabled, do: :none
 
   def transition(member, eligibility) do
     status =
