@@ -5,28 +5,36 @@ defmodule Lex.Access.Telegram.Groups do
   alias Lex.Accounts.Membership
   require Ash.Query
 
-  def discover(scope) do
+  def discover(scope, connected_ids) do
     with true <- owner?(scope),
          %{} = identity <- Sync.identity(scope.user.id) do
       Source
       |> Ash.Query.filter(
-        provider == :telegram and available and is_nil(disabled_at) and
+        provider == :telegram and available and is_nil(disabled_at) and id not in ^connected_ids and
           (is_nil(claimed_by_user_id) or claimed_by_user_id == ^scope.user.id)
       )
+      |> Ash.Query.sort(title: :asc)
       |> Ash.read!(authorize?: false)
-      |> Enum.filter(&creator?(&1, identity))
-      |> Enum.map(&Map.take(&1, [:id, :title]))
+      |> Enum.reduce(%{groups: [], incomplete?: false}, fn source, result ->
+        case check(source, identity) do
+          :creator -> %{result | groups: [Map.take(source, [:id, :title]) | result.groups]}
+          :unknown -> %{result | incomplete?: true}
+          {:retry, _} -> %{result | incomplete?: true}
+          _ -> result
+        end
+      end)
+      |> Map.update!(:groups, &Enum.reverse/1)
     else
-      _ -> []
+      _ -> %{groups: [], incomplete?: false}
     end
   end
 
   defp owner?(scope),
     do: Membership.Access.check_owner(scope.user.id, scope.space.id) == {:ok, true}
 
-  defp creator?(source, identity) do
+  defp check(source, identity) do
     provider = Application.get_env(:lex, :telegram_provider, Lex.Access.Telegram.Provider)
-    provider.check(source.subject, identity.subject) == :creator
+    provider.check(source.subject, identity.subject)
   end
 
   def connections(scope) do
@@ -47,7 +55,7 @@ defmodule Lex.Access.Telegram.Groups do
          {:ok, id} <- Ecto.UUID.cast(id),
          %{} = identity <- Sync.identity(scope.user.id),
          {:ok, %Source{} = source} <- Ash.get(Source, id, authorize?: false),
-         true <- creator?(source, identity) do
+         :creator <- check(source, identity) do
       result =
         Reconciliation.transaction(fn ->
           current = lock(id)

@@ -4,7 +4,7 @@ defmodule LexWeb.AdminLive do
 
   alias __MODULE__, as: This
   alias Lex.Scope
-  alias Lex.Access.Telegram.Groups
+  alias Lex.Access.Telegram.{Bot, Groups}
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
@@ -17,7 +17,12 @@ defmodule LexWeb.AdminLive do
 
     socket =
       if scope |> Scope.space_owner?() do
-        socket |> delegate_mount(params, session) |> reload_groups()
+        if connected?(socket), do: Bot.subscribe_groups()
+
+        socket
+        |> delegate_mount(params, session)
+        |> assign(:bot_username, Bot.username())
+        |> reload_groups()
       else
         socket |> redirect(to: Path.members(scope))
       end
@@ -28,19 +33,24 @@ defmodule LexWeb.AdminLive do
   defp reload_groups(socket) do
     scope = socket.assigns.scope
 
-    assign(socket,
-      groups: Groups.connections(scope),
-      available: []
+    groups = Groups.connections(scope)
+    connected_ids = Enum.map(groups, & &1.source_id)
+
+    socket
+    |> assign(:groups, groups)
+    |> assign_async(
+      :discovery,
+      fn ->
+        {:ok, %{discovery: Groups.discover(scope, connected_ids)}}
+      end,
+      reset: true
     )
   end
 
   @impl true
-  def handle_event("discover", _, socket) do
-    candidates = Groups.discover(socket.assigns.scope)
-    ids = Enum.map(socket.assigns.groups, & &1.source_id)
-    {:noreply, assign(socket, :available, Enum.reject(candidates, &(&1.id in ids)))}
-  end
+  def handle_info({Bot, :groups_changed}, socket), do: {:noreply, reload_groups(socket)}
 
+  @impl true
   def handle_event(event, %{"id" => id}, socket)
       when event in ["connect", "disconnect", "disable_source"] do
     scope = socket.assigns.scope
@@ -64,21 +74,11 @@ defmodule LexWeb.AdminLive do
     <This.Layout.page active={:access} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
       <section class="mb-5 rounded border border-base-300 p-4">
         <h2 class="font-semibold">Telegram groups</h2>
-        <p class="my-3 text-sm">
-          Link Telegram, then add the bot as an administrator to a group you created. Connecting gives every group member access.
+        <p class="mt-1 text-sm opacity-70">
+          Link Telegram, then add {@bot_username || "the bot"} as an administrator to a group you created.
+          Connecting a group gives all its members access to this space.
         </p>
-        <button type="button" class="btn btn-sm btn-info" id="discover-groups" phx-click="discover">Find my groups</button>
-        <div :for={item <- @available} class="mt-2 flex items-center justify-between">
-          {item.title}
-          <button
-            type="button"
-            class="btn btn-primary btn-sm"
-            id={"connect-#{item.id}"}
-            phx-click="connect"
-            phx-value-id={item.id}
-            data-confirm="Give all group members access to this space?"
-          >Connect</button>
-        </div>
+        <h3 :if={@groups != []} class="mt-4 text-sm font-semibold">Connected</h3>
         <div :for={link <- @groups} class="mt-3 flex flex-wrap items-center gap-2">
           <span class="mr-auto">{link.source.title}</span>
           <button
@@ -100,6 +100,31 @@ defmodule LexWeb.AdminLive do
             phx-value-id={link.source_id}
             data-confirm="Permanently disable this source in every connected space?"
           >Disable everywhere</button>
+        </div>
+        <div aria-live="polite" class="mt-4">
+          <.async_result :let={discovery} assign={@discovery}>
+            <:loading>
+              <p class="text-sm opacity-70">Checking Telegram groups…</p>
+            </:loading>
+            <:failed>
+              <p class="text-sm text-warning">Could not load Telegram groups. Reload to try again.</p>
+            </:failed>
+            <h3 :if={discovery.groups != []} class="text-sm font-semibold">Available</h3>
+            <div :for={item <- discovery.groups} class="mt-2 flex items-center justify-between">
+              {item.title}
+              <button
+                type="button"
+                class="btn btn-primary btn-sm"
+                id={"connect-#{item.id}"}
+                phx-click="connect"
+                phx-value-id={item.id}
+                data-confirm="Give all group members access to this space?"
+              >Connect</button>
+            </div>
+            <p :if={discovery.incomplete?} class="mt-2 text-sm text-warning">
+              Telegram could not verify some groups. Reload to try again.
+            </p>
+          </.async_result>
         </div>
       </section>
       <section class="rounded border border-base-300 p-4">

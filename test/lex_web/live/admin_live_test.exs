@@ -23,7 +23,7 @@ defmodule LexWeb.AdminLiveTest do
            )
 
     assert has_element?(view, "h2", "Telegram groups")
-    assert has_element?(view, "#discover-groups")
+    refute has_element?(view, "#discover-groups")
     refute has_element?(view, "#memberships-list")
     assert has_element?(view, "h2", "Whitelisted email addresses")
     assert has_element?(view, "#add-whitelisted-email", "Add")
@@ -35,6 +35,53 @@ defmodule LexWeb.AdminLiveTest do
     assert has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
     view |> element("button[id^=remove-email-]", "Remove") |> render_click()
     refute has_element?(view, "[id^=whitelisted-email-] span", "guest@example.org")
+  end
+
+  def check("-11", "777"), do: :creator
+  def check("-12", "777"), do: :unknown
+  def check(_, _), do: :member
+
+  test "Access discovers groups on mount and after bot updates", %{conn: conn, current_user: user} do
+    previous = Application.fetch_env(:lex, :telegram_provider)
+    Application.put_env(:lex, :telegram_provider, __MODULE__)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, provider} -> Application.put_env(:lex, :telegram_provider, provider)
+        :error -> Application.delete_env(:lex, :telegram_provider)
+      end
+    end)
+
+    {:ok, _} = Lex.Accounts.Identities.resolve(:telegram, %{"sub" => 777}, user, 1)
+    assert :ok = add_bot(-12, "Unverified")
+    assert :ok = add_bot(-13, "Not mine")
+    {:ok, view, _} = live(conn, ~p"/test-space/admin")
+    render_async(view)
+    assert has_element?(view, "[aria-live=polite] .text-warning", "Telegram could not verify")
+    refute has_element?(view, "[phx-click=connect]")
+
+    assert :ok = add_bot(-11, "My group")
+    render_async(view)
+    assert has_element?(view, "[aria-live=polite]", "My group")
+    assert has_element?(view, "[phx-click=connect]")
+    refute has_element?(view, "[aria-live=polite]", "Not mine")
+    refute has_element?(view, "[aria-live=polite]", "Unverified")
+    view |> element("[phx-click=connect]") |> render_click()
+    render_async(view)
+    refute has_element?(view, "[phx-click=connect]")
+    view |> element("[phx-click=disconnect]") |> render_click()
+    render_async(view)
+    assert has_element?(view, "[phx-click=connect]")
+  end
+
+  defp add_bot(id, title) do
+    Lex.Access.Telegram.Bot.receive_update(%{
+      "update_id" => -id,
+      "my_chat_member" => %{
+        "chat" => %{"id" => id, "title" => title, "type" => "group"},
+        "new_chat_member" => %{"status" => "administrator"}
+      }
+    })
   end
 
   test "members cannot open either admin tab", %{conn: conn, scope: scope} do

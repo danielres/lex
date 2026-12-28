@@ -24,8 +24,9 @@ credentials are unnecessary for the simulated tests.
 Assent and resolves a user by provider and subject. Only verified Google
 email addresses qualify for whitelist matching.
 
-2.2. Configure the Telegram bot login domain for the same host and set
-`TELEGRAM_BOT_TOKEN`. Supply a separate random `TELEGRAM_WEBHOOK_SECRET`.
+2.2. Configure the Telegram bot login domain for the same host. Set
+`TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME` to the public bot username
+(with or without `@`). Supply a separate random `TELEGRAM_WEBHOOK_SECRET`.
 Register the bot webhook at `https://<host>/webhooks/telegram` with the
 matching secret_token and allowed_updates containing both
 `my_chat_member` and `chat_member`. Keep credentials out of version control
@@ -41,7 +42,7 @@ cannot be merged through this flow.
 
 3.1. Create a space, choose a local display name and open **Admin → Access**.
 Link Telegram and add the bot as an administrator to a Telegram group that you created.
-Under **Telegram groups**, select **Find my groups** and connect the group.
+The group appears automatically under **Available**. Select **Connect**.
 Repeat in other spaces you own. A group can supply access to multiple spaces.
 
 3.2. **Disconnect** affects one space. **Disable everywhere** permanently

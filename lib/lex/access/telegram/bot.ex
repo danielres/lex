@@ -4,6 +4,21 @@ defmodule Lex.Access.Telegram.Bot do
   alias Lex.Accounts.ExternalIdentity
   require Ash.Query
 
+  @topic "telegram:groups"
+
+  def subscribe_groups do
+    Phoenix.PubSub.subscribe(Lex.PubSub, @topic)
+  end
+
+  def username do
+    case System.get_env("TELEGRAM_BOT_USERNAME", "")
+         |> String.trim()
+         |> String.trim_leading("@") do
+      "" -> nil
+      name -> "@" <> name
+    end
+  end
+
   def receive_update(%{
         "update_id" => id,
         "my_chat_member" => %{
@@ -15,6 +30,39 @@ defmodule Lex.Access.Telegram.Bot do
     subject = to_string(chat_id)
     available = status == "administrator"
 
+    with :ok <- update_group(id, subject, chat, available) do
+      Phoenix.PubSub.broadcast(Lex.PubSub, @topic, {__MODULE__, :groups_changed})
+    end
+  end
+
+  def receive_update(%{
+        "update_id" => id,
+        "chat_member" => %{
+          "chat" => %{"id" => chat},
+          "new_chat_member" => %{"user" => %{"id" => uid}} = member
+        }
+      })
+      when is_integer(id) do
+    with %Source{} = source <-
+           Source
+           |> Ash.Query.filter(
+             provider == :telegram and subject == ^to_string(chat) and not is_nil(claimed_at) and
+               is_nil(disabled_at)
+           )
+           |> Ash.read_one!(authorize?: false),
+         %ExternalIdentity{} = identity <-
+           ExternalIdentity
+           |> Ash.Query.filter(provider == :telegram and subject == ^to_string(uid))
+           |> Ash.read_one!(authorize?: false) do
+      Sync.observe(source, identity, id, Provider.classify(member))
+    else
+      nil -> :ok
+    end
+  end
+
+  def receive_update(_), do: :ok
+
+  defp update_group(id, subject, chat, available) do
     Reconciliation.transaction(fn ->
       source =
         Source
@@ -50,31 +98,4 @@ defmodule Lex.Access.Telegram.Bot do
       end
     end)
   end
-
-  def receive_update(%{
-        "update_id" => id,
-        "chat_member" => %{
-          "chat" => %{"id" => chat},
-          "new_chat_member" => %{"user" => %{"id" => uid}} = member
-        }
-      })
-      when is_integer(id) do
-    with %Source{} = source <-
-           Source
-           |> Ash.Query.filter(
-             provider == :telegram and subject == ^to_string(chat) and not is_nil(claimed_at) and
-               is_nil(disabled_at)
-           )
-           |> Ash.read_one!(authorize?: false),
-         %ExternalIdentity{} = identity <-
-           ExternalIdentity
-           |> Ash.Query.filter(provider == :telegram and subject == ^to_string(uid))
-           |> Ash.read_one!(authorize?: false) do
-      Sync.observe(source, identity, id, Provider.classify(member))
-    else
-      nil -> :ok
-    end
-  end
-
-  def receive_update(_), do: :ok
 end
