@@ -29,8 +29,7 @@ defmodule LexWeb.Live.PageRepository do
   @impl true
   def handle_info(%Notification{resource: Topic}, socket), do: {:noreply, reload(socket)}
 
-  def handle_info(%Notification{resource: Membership, action: %{name: action}}, socket)
-      when action in [:accept, :disable] do
+  def handle_info(%Notification{resource: Membership}, socket) do
     {:noreply, reload(socket)}
   end
 

@@ -61,7 +61,7 @@ defmodule LexWeb.TopicsLive.Graph do
   def handle_info(%{resource: resource, action: %{name: action}}, socket)
       when resource in [Graph, Topic] and action in [:create, :update, :rename, :destroy]
       when resource in [Items.Item, Wiki.Page] and action == :destroy
-      when resource == Membership and action in [:accept, :disable] do
+      when resource == Membership do
     {:noreply, reload_data(socket)}
   end
 

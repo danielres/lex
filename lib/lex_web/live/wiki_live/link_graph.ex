@@ -40,7 +40,7 @@ defmodule LexWeb.WikiLive.LinkGraph do
   def handle_info(%Notification{resource: resource, action: %{name: action}}, socket)
       when resource == PageLink and action in [:create, :destroy]
       when resource == Topic and action in [:rename, :destroy]
-      when resource == Membership and action in [:accept, :disable] do
+      when resource == Membership do
     {:noreply, schedule_refresh(socket)}
   end
 

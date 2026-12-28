@@ -52,7 +52,7 @@ defmodule LexWeb.PageLive.Backlinks do
 
   def handle_info(%Notification{resource: resource, action: %{name: action}}, socket)
       when resource in [Page, Topic] and action == :destroy
-      when resource == Membership and action in [:accept, :disable] do
+      when resource == Membership do
     {:noreply, refresh(socket)}
   end
 
