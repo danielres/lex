@@ -1,5 +1,5 @@
 defmodule Lex.Access.Reconciliation do
-  @moduledoc "Apply entitlement changes and publish membership notifications after commit."
+  @moduledoc "Reconcile memberships when eligibility changes and publish membership notifications after commit."
   alias Lex.Accounts.Membership
   require Ash.Query
 

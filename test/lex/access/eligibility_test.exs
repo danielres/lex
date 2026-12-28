@@ -1,4 +1,4 @@
-defmodule Lex.Access.EntitlementsTest do
+defmodule Lex.Access.EligibilityTest do
   use Lex.DataCase
   alias Lex.Access.{Grant, WhitelistedEmails, Source, SpaceSource}
   alias Lex.Access.Telegram.Sync
