@@ -10,7 +10,11 @@ defmodule Lex.Access.SourceGrants do
   def invalidate(source_id) do
     source_id
     |> grants()
-    |> Enum.each(&Ash.update!(&1, %{last_verified_at: nil}, action: :verify, authorize?: false))
+    |> Enum.each(&clear_verification/1)
+  end
+
+  defp clear_verification(grant) do
+    Ash.update!(grant, %{last_verified_at: nil}, action: :verify, authorize?: false)
   end
 
   defp grants(source_id) do
@@ -20,7 +24,10 @@ defmodule Lex.Access.SourceGrants do
   end
 
   def affected_memberships(source_id) do
-    grants = grants(source_id)
+    affected_memberships(source_id, grants(source_id))
+  end
+
+  defp affected_memberships(source_id, grants) do
     spaces = connections(source_id)
     for grant <- grants, link <- spaces, do: {grant.user_id, link.space_id}
   end
@@ -87,21 +94,23 @@ defmodule Lex.Access.SourceGrants do
   def expire do
     cutoff = Lex.Access.cutoff()
 
-    stale =
-      Grant
-      |> Ash.Query.filter(
-        not is_nil(source_id) and is_nil(revoked_at) and last_verified_at <= ^cutoff
-      )
-      |> Ash.read!(authorize?: false)
+    Reconciliation.apply_changes(fn ->
+      stale =
+        Grant
+        |> Ash.Query.filter(
+          not is_nil(source_id) and is_nil(revoked_at) and last_verified_at <= ^cutoff
+        )
+        |> Ash.Query.lock("FOR UPDATE")
+        |> Ash.read!(authorize?: false)
 
-    if stale != [] do
-      Logger.warning("Stale Telegram verifications: #{length(stale)}")
+      if stale != [], do: Logger.warning("Stale Telegram verifications: #{length(stale)}")
 
-      Reconciliation.apply_changes(fn ->
-        for grant <- stale,
-            link <- connections(grant.source_id),
-            do: {grant.user_id, link.space_id}
+      stale
+      |> Enum.group_by(& &1.source_id)
+      |> Enum.flat_map(fn {source_id, grants} ->
+        Enum.each(grants, &clear_verification/1)
+        affected_memberships(source_id, grants)
       end)
-    end
+    end)
   end
 end

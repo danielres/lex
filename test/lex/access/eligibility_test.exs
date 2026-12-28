@@ -105,7 +105,12 @@ defmodule Lex.Access.EligibilityTest do
       authorize?: false
     )
 
-    Lex.Access.SourceGrants.expire()
+    :ok = Lex.Access.Reconciliation.subscribe(scope)
+    assert :ok = Lex.Access.SourceGrants.expire()
+    assert_receive {Lex.Access.Reconciliation, :changed}
+    assert is_nil(Ash.get!(Grant, grant.id, authorize?: false).last_verified_at)
+    assert :ok = Lex.Access.SourceGrants.expire()
+    refute_received {Lex.Access.Reconciliation, :changed}
     assert Lex.Access.eligible?(user.id, owner.space.id)
     assert [%{groups: []}] = Lex.Access.Account.spaces(%{scope | membership: member})
     assert [{:direct, _}] = Lex.Access.origins(owner, [member])[user.id]
