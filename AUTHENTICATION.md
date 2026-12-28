@@ -34,7 +34,7 @@ and request logs. Exclude callback query strings from reverse-proxy logs. Use a 
 
 2.3. The sign-in page is `/sign-in`. Development users are available at
 `/dev/auth/sign-in` in enabled builds. To use multiple providers, sign in
-with the first one, open **Account** from the space navbar and select
+with the first one, open **Account** from Home or the space navbar and select
 **Link Google** or **Link Telegram**. The private page at `/account` also
 lists current access sources. The space slug `account` is reserved. Signing in
 separately creates independent users. Existing accounts cannot be merged

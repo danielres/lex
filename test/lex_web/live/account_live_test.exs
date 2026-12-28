@@ -34,7 +34,7 @@ defmodule LexWeb.AccountLiveTest do
       assert has_element?(view, "#account-spaces")
       {:ok, home, _} = live(conn, ~p"/")
       refute has_element?(home, "a[href='/sign-in']")
-      refute has_element?(home, "a[href='/account']")
+      assert has_element?(home, "[data-testid=account]")
     end
 
     test "shows the navbar entry and only the user's identities and memberships", %{

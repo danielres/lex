@@ -4,8 +4,7 @@ defmodule LexWeb.AccountLive do
   alias Lex.Access.Account
   alias Lex.Access.Reconciliation
   alias Lex.Accounts.Membership
-  alias LexWeb.AccountLive.Identities
-  alias LexWeb.AccountLive.Spaces
+  alias __MODULE__, as: This
   alias LexWeb.Router.Path
 
   @impl true
@@ -48,7 +47,7 @@ defmodule LexWeb.AccountLive do
       <section aria-labelledby="linked-accounts">
         <h2 id="linked-accounts" class="small-caps">Linked accounts</h2>
         <div class="mt-3 divide-y divide-base-300 rounded-lg bg-card">
-          <Identities.render
+          <This.Identities.render
             :for={provider <- [:google, :telegram]}
             provider={provider}
             identity={@identities[provider]}
@@ -63,7 +62,7 @@ defmodule LexWeb.AccountLive do
           :if={@spaces != []}
           class="mt-3 divide-y divide-base-300 rounded-lg bg-card"
         >
-          <Spaces.render :for={entry <- @spaces} entry={entry} />
+          <This.Spaces.render :for={entry <- @spaces} entry={entry} />
         </div>
       </section>
     </main>

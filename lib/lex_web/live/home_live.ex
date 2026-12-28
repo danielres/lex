@@ -151,9 +151,10 @@ defmodule LexWeb.HomeLive do
 
     ~H"""
     <div class="p-4">
-      <h1 class="text-xl font-semibold border-b border-base-content/30 pb-2 mb-4">
-        Your spaces
-      </h1>
+      <div class="flex items-center justify-between border-b border-base-content/30 pb-2 mb-4">
+        <h1 class="text-xl font-semibold">Your spaces</h1>
+        <.link class="clickable" navigate={Path.account()} data-testid="account">Account</.link>
+      </div>
 
       <div class="autogrid gap-4 [--autogrid-min:8rem]">
         <.link
