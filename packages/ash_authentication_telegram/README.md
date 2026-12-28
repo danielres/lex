@@ -16,7 +16,7 @@ end
 ```
 
 The token option names an environment variable. The strategy accepts Telegram
-Login Widget fields as strings and verifies signed responses up to five minutes
+Login Widget fields as strings and verifies signed responses up to 60 seconds
 old through Assent. It invokes
 `resolver.resolve(:telegram, claims, actor, verified_timestamp)`.
 Resolve by the stable subject, atomically reject reused or older timestamps,

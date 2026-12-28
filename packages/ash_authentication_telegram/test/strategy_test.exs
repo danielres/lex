@@ -25,6 +25,6 @@ defmodule AshAuthenticationTelegram.StrategyTest do
     params = %{"auth_date" => to_string(now), "first_name" => "Ada", "id" => "42", "hash" => hash}
     assert {:ok, %{"sub" => 42}, ^now} = Strategy.verify_login(params, token)
     assert {:error, _} = Strategy.verify_login(Map.put(params, "id", "43"), token)
-    assert {:error, _} = Strategy.verify_login(params, token, now + 301)
+    assert {:error, _} = Strategy.verify_login(params, token, now + 61)
   end
 end

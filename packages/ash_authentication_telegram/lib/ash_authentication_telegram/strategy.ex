@@ -23,7 +23,7 @@ defmodule AshAuthenticationTelegram.Strategy do
          true <- Enum.all?(params, fn {_, value} -> is_binary(value) end),
          true <- Regex.match?(~r/\A[0-9a-f]{64}\z/, hash),
          {number, ""} when number > 0 <- Integer.parse(id),
-         {time, ""} when (now - time) in 0..300 <- Integer.parse(date),
+         {time, ""} when (now - time) in 0..60 <- Integer.parse(date),
          {:ok, %{user: user}} <-
            Assent.Strategy.Telegram.callback(
              [bot_token: token, authorization_channel: :login_widget],
