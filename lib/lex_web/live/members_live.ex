@@ -7,7 +7,7 @@ defmodule LexWeb.MembersLive do
   alias LexWeb.UI
 
   delegate(:memberships, This.Memberships, info: false)
-  delegate(:whitelisted_emails, WhitelistedEmails, info: false)
+  delegate(:whitelisted_emails, WhitelistedEmails, info: :all)
   delegate(:ui, UI)
 
   @impl true

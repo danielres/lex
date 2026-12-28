@@ -10,7 +10,7 @@ defmodule LexWeb.AdminLive do
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:whitelisted_emails, WhitelistedEmails, info: false)
+  delegate(:whitelisted_emails, WhitelistedEmails, info: :all)
   delegate(:ui, UI)
 
   @impl true

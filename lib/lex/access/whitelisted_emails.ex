@@ -17,6 +17,26 @@ defmodule Lex.Access.WhitelistedEmails do
     end
   end
 
+  def invitations(scope) do
+    entries = list(scope)
+    ids = entries |> Enum.map(& &1.matched_user_id) |> Enum.reject(&is_nil/1)
+    joined = joined_users(scope, ids)
+
+    for entry <- entries do
+      %{id: entry.id, email: entry.email, joined?: MapSet.member?(joined, entry.matched_user_id)}
+    end
+  end
+
+  defp joined_users(_scope, []), do: MapSet.new()
+
+  defp joined_users(scope, ids) do
+    Membership
+    |> Ash.Query.filter(user_id in ^ids)
+    |> Ash.Query.select([:user_id])
+    |> Ash.read!(scope: scope)
+    |> MapSet.new(& &1.user_id)
+  end
+
   def add(scope, input) when is_binary(input) do
     email = input |> String.trim() |> String.downcase()
 

@@ -3,9 +3,32 @@ defmodule LexWeb.Live.WhitelistedEmails do
   use LiveDelegate, path: [:whitelisted_emails]
 
   alias Lex.Access.WhitelistedEmails
+  alias Lex.Accounts.Membership
   alias LexWeb.Layouts
 
-  def on_mount(_, _, socket), do: close(socket)
+  def on_mount(_, _, socket) do
+    if connected?(socket), do: Membership.subscribe_profiles(socket.assigns.scope)
+    close(socket)
+  end
+
+  @impl true
+  def handle_info(
+        %Ash.Notifier.Notification{resource: Membership, action: %{name: :join}},
+        socket
+      ) do
+    if socket.assigns.whitelisted_emails.open? do
+      {:noreply, refresh_entries(socket)}
+    else
+      {:noreply, socket}
+    end
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp refresh_entries(socket) do
+    entries = WhitelistedEmails.invitations(socket.assigns.scope)
+    delegate_assign(socket, :entries, entries)
+  end
 
   defp close(socket), do: delegate_assign(socket, %{open?: false, entries: [], form: nil})
 
@@ -15,7 +38,7 @@ defmodule LexWeb.Live.WhitelistedEmails do
 
   defp reload(socket) do
     socket
-    |> delegate_assign(:entries, WhitelistedEmails.list(socket.assigns.scope))
+    |> refresh_entries()
     |> delegate_assign(:form, to_form(%{}, as: :whitelisted_email))
   end
 
@@ -69,6 +92,9 @@ defmodule LexWeb.Live.WhitelistedEmails do
         class="flex items-center justify-between gap-3"
       >
         <span class="min-w-0 break-all">{entry.email}</span>
+        <span class="badge badge-sm" data-testid="invitation-status">
+          {if entry.joined?, do: "Joined", else: "Invited"}
+        </span>
         <button
           data-testid="remove-email"
           type="button"

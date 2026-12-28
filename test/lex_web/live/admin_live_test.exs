@@ -12,6 +12,23 @@ defmodule LexWeb.AdminLiveTest do
     {:ok, scope: create_scope("Test Space", current_user)}
   end
 
+  test "the whitelist shows when a matched account joins", %{conn: conn, scope: owner} do
+    email = "guest@example.org"
+    claims = %{"sub" => "google-1", "email" => email, "email_verified" => true}
+    {:ok, guest} = Lex.Accounts.Identities.resolve(:google, claims, nil, nil)
+    :ok = Lex.Access.WhitelistedEmails.add(owner, email)
+    assert [%{joined?: false}] = Lex.Access.WhitelistedEmails.invitations(owner)
+    :ok = Lex.Access.WhitelistedEmails.sync_google(guest)
+    {:ok, view, _} = live(conn, ~p"/test-space/admin")
+    assert has_element?(view, "[data-testid=invitation-status]", "Invited")
+    scope = %Lex.Scope{space: owner.space, user: guest}
+    {:ok, member} = Membership.join(scope, "Guest")
+    assert has_element?(view, "[data-testid=invitation-status]", "Joined")
+    {:ok, _} = Membership.disable(owner, member)
+    assert [%{joined?: true}] = Lex.Access.WhitelistedEmails.invitations(owner)
+    assert [] = Lex.Access.WhitelistedEmails.invitations(scope)
+  end
+
   test "the owner can add and remove a whitelisted email without a user directory", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     assert has_element?(view, "[data-testid=telegram-groups]")
