@@ -34,6 +34,14 @@ defmodule Lex.Access.Telegram.Bot do
     available = status == "administrator"
 
     with :ok <- update_group(id, subject, chat, available) do
+      # TODO: optimize for scale
+      #
+      # Each open AdminLive with a linked Telegram account rechecks every
+      # candidate group with Telegram, even when only one group changed.
+      #
+      # Investigate looking up the creator when the bot becomes an admin and
+      # notifying only that user's sessions. Account for ownership transfers
+      # and keep verifying ownership when connecting a group.
       Phoenix.PubSub.broadcast(Lex.PubSub, @topic, {__MODULE__, :groups_changed})
     end
   end
