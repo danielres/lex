@@ -1,6 +1,10 @@
 defmodule Lex.Access.Telegram.Groups do
   @moduledoc "The group creator and destination space owner must be the same person."
-  alias Lex.Access.{Grant, Reconciliation, Source, SpaceSource}
+  alias Lex.Access.Grant
+  alias Lex.Access.Reconciliation
+  alias Lex.Access.Source
+  alias Lex.Access.SourceGrants
+  alias Lex.Access.SpaceSource
   alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.Membership
   require Ash.Query
@@ -86,7 +90,7 @@ defmodule Lex.Access.Telegram.Groups do
             upsert_fields: [:disabled_at, :connected_by_user_id]
           )
 
-          Sync.pairs(id)
+          SourceGrants.affected_memberships(id)
         end)
 
       if result == :ok, do: Sync.refresh_source(source)
@@ -109,7 +113,11 @@ defmodule Lex.Access.Telegram.Groups do
           |> Ash.read_one!(authorize?: false)
 
         if !link, do: Lex.Repo.rollback(:missing)
-        affected = Sync.pairs(id) |> Enum.filter(fn {_, sid} -> sid == scope.space.id end)
+
+        affected =
+          SourceGrants.affected_memberships(id)
+          |> Enum.filter(fn {_, space_id} -> space_id == scope.space.id end)
+
         Ash.update!(link, %{disabled_at: DateTime.utc_now()}, authorize?: false)
         affected
       end)
@@ -124,7 +132,7 @@ defmodule Lex.Access.Telegram.Groups do
         source = lock(id)
         unless source.claimed_by_user_id == scope.user.id, do: Lex.Repo.rollback(:forbidden)
         Ash.update!(source, %{disabled_at: DateTime.utc_now()}, authorize?: false)
-        Sync.pairs(id)
+        SourceGrants.affected_memberships(id)
       end)
     else
       _ -> {:error, :forbidden}

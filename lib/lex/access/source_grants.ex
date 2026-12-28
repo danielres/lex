@@ -1,0 +1,107 @@
+defmodule Lex.Access.SourceGrants do
+  @moduledoc "Apply verification results and identify affected memberships across linked spaces."
+  alias Lex.Access.Grant
+  alias Lex.Access.Reconciliation
+  alias Lex.Access.Source
+  alias Lex.Access.SpaceSource
+  require Ash.Query
+  require Logger
+
+  def invalidate(source_id) do
+    source_id
+    |> grants()
+    |> Enum.each(&Ash.update!(&1, %{last_verified_at: nil}, action: :verify, authorize?: false))
+  end
+
+  defp grants(source_id) do
+    Grant
+    |> Ash.Query.filter(source_id == ^source_id and is_nil(revoked_at))
+    |> Ash.read!(authorize?: false)
+  end
+
+  def affected_memberships(source_id) do
+    grants = grants(source_id)
+    spaces = connections(source_id)
+    for grant <- grants, link <- spaces, do: {grant.user_id, link.space_id}
+  end
+
+  defp connections(source_id) do
+    SpaceSource
+    |> Ash.Query.filter(source_id == ^source_id and is_nil(disabled_at))
+    |> Ash.read!(authorize?: false)
+  end
+
+  def observe(source_id, identity, result, now) do
+    source =
+      Source
+      |> Ash.Query.filter(id == ^source_id)
+      |> Ash.Query.lock("FOR UPDATE")
+      |> Ash.read_one!(authorize?: false)
+
+    grant =
+      Grant
+      |> Ash.Query.filter(
+        user_id == ^identity.user_id and source_id == ^source.id and is_nil(revoked_at)
+      )
+      |> Ash.read_one!(authorize?: false)
+
+    cond do
+      not source.available or not is_nil(source.disabled_at) ->
+        []
+
+      result in [:creator, :member] ->
+        if grant do
+          Ash.update!(grant, %{last_verified_at: now}, action: :verify, authorize?: false)
+        else
+          Ash.create!(
+            Grant,
+            %{
+              user_id: identity.user_id,
+              external_identity_id: identity.id,
+              source_id: source.id,
+              granted_at: now,
+              last_verified_at: now,
+              granted_by_user_id: source.claimed_by_user_id
+            },
+            authorize?: false
+          )
+        end
+
+        affected(source, identity)
+
+      result == :absent && grant ->
+        Ash.update!(grant, %{revoked_at: now}, authorize?: false)
+        affected(source, identity)
+
+      grant ->
+        affected(source, identity)
+
+      true ->
+        []
+    end
+  end
+
+  defp affected(source, identity),
+    do: Enum.map(connections(source.id), &{identity.user_id, &1.space_id})
+
+  def expire do
+    cutoff = Lex.Access.cutoff()
+
+    stale =
+      Grant
+      |> Ash.Query.filter(
+        not is_nil(source_id) and is_nil(revoked_at) and last_verified_at <= ^cutoff
+      )
+      |> Ash.read!(authorize?: false)
+
+    if stale != [] do
+      Logger.warning("Stale Telegram verifications: #{length(stale)}")
+
+      Reconciliation.apply_changes(fn ->
+        for grant <- stale,
+            link <- connections(grant.source_id),
+            do: {grant.user_id, link.space_id}
+      end)
+    end
+  end
+end

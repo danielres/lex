@@ -1,6 +1,9 @@
 defmodule Lex.Access.Telegram.Bot do
-  alias Lex.Access.{Source, Reconciliation}
-  alias Lex.Access.Telegram.{Provider, Sync}
+  alias Lex.Access.Reconciliation
+  alias Lex.Access.Source
+  alias Lex.Access.SourceGrants
+  alias Lex.Access.Telegram.Provider
+  alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.ExternalIdentity
   require Ash.Query
 
@@ -22,12 +25,12 @@ defmodule Lex.Access.Telegram.Bot do
   def receive_update(%{
         "update_id" => id,
         "my_chat_member" => %{
-          "chat" => %{"type" => type, "id" => chat_id} = chat,
+          "chat" => %{"type" => type, "id" => _} = chat,
           "new_chat_member" => %{"status" => status}
         }
       })
       when type in ["group", "supergroup"] and is_integer(id) do
-    subject = to_string(chat_id)
+    subject = to_string(chat["id"])
     available = status == "administrator"
 
     with :ok <- update_group(id, subject, chat, available) do
@@ -39,7 +42,7 @@ defmodule Lex.Access.Telegram.Bot do
         "update_id" => id,
         "chat_member" => %{
           "chat" => %{"id" => chat},
-          "new_chat_member" => %{"user" => %{"id" => uid}} = member
+          "new_chat_member" => %{"user" => %{"id" => user_id}} = member
         }
       })
       when is_integer(id) do
@@ -52,7 +55,7 @@ defmodule Lex.Access.Telegram.Bot do
            |> Ash.read_one!(authorize?: false),
          %ExternalIdentity{} = identity <-
            ExternalIdentity
-           |> Ash.Query.filter(provider == :telegram and subject == ^to_string(uid))
+           |> Ash.Query.filter(provider == :telegram and subject == ^to_string(user_id))
            |> Ash.read_one!(authorize?: false) do
       Sync.observe(source, identity, id, Provider.classify(member))
     else
@@ -85,16 +88,11 @@ defmodule Lex.Access.Telegram.Bot do
 
         true ->
           if source.available and not available do
-            Lex.Access.Grant
-            |> Ash.Query.filter(source_id == ^source.id and is_nil(revoked_at))
-            |> Ash.read!(authorize?: false)
-            |> Enum.each(
-              &Ash.update!(&1, %{last_verified_at: nil}, action: :verify, authorize?: false)
-            )
+            SourceGrants.invalidate(source.id)
           end
 
           Ash.update!(source, attrs, authorize?: false)
-          Sync.pairs(source.id)
+          SourceGrants.affected_memberships(source.id)
       end
     end)
   end
