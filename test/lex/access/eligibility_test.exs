@@ -165,6 +165,27 @@ defmodule Lex.Access.EligibilityTest do
     assert Lex.Access.eligible?(user.id, owner.space.id)
   end
 
+  test "discovery preserves pending checks and provider backoff" do
+    owner = create_scope()
+    source = group("Group", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    identity = Sync.identity(user.id)
+    :ok = Sync.refresh_user(user.id)
+    [pending] = Ash.read!(Lex.Access.Verification, authorize?: false)
+    :ok = Sync.refresh_user(user.id)
+
+    assert Ash.get!(Lex.Access.Verification, pending.id, authorize?: false).next_check_at ==
+             pending.next_check_at
+
+    :ok = Sync.observe(source, identity, 1, {:retry, 1200})
+    retry = Ash.get!(Lex.Access.Verification, pending.id, authorize?: false)
+    :ok = Sync.refresh_user(user.id)
+    :ok = Sync.refresh_source(source)
+    job = Ash.get!(Lex.Access.Verification, pending.id, authorize?: false)
+    assert job.next_check_at == retry.next_check_at
+    assert job.failures == 1
+  end
+
   test "verification skips groups only after the last space disconnects" do
     previous = Application.fetch_env(:lex, :telegram_provider)
     Application.put_env(:lex, :telegram_provider, __MODULE__)

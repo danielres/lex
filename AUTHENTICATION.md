@@ -82,6 +82,7 @@ The default interval for confirmed members is
 900 seconds and the maximum verification age is 3600 seconds. Configure
 `:verification_interval` and `:verification_ttl` under `:lex` in seconds.
 Retries use 60, 300 and 900 seconds, subject to provider rate limits.
+Discovery preserves outstanding retries and checks that are already due.
 The expiry worker checks every 30 seconds, even without a bot token. Eligibility queries apply the
 cutoff directly. Temporary expiry preserves privileges until a confirmed loss.
 
