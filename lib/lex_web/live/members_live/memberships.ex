@@ -73,7 +73,9 @@ defmodule LexWeb.MembersLive.Memberships do
         <Avatar.render for={@membership} size="lg" />
         <div>
           <div class="text-sm">{@membership |> Membership.label()}</div>
-          <div class="text-xs">{@membership.inserted_at |> Utils.Time.relative()}</div>
+          <div :if={@membership.joined_at} class="text-xs">
+            Joined {Utils.Time.relative(@membership.joined_at)}
+          </div>
         </div>
       </div>
 

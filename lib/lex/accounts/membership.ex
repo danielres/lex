@@ -125,6 +125,18 @@ defmodule Lex.Accounts.Membership do
         end)
       end
 
+      change fn changeset, _ ->
+        # Existing profiles may predate join tracking. Reopening onboarding
+        # must not turn a later visit into the original join date.
+        case changeset.data do
+          %{joined_at: nil, slug: nil} ->
+            Ash.Changeset.force_change_attribute(changeset, :joined_at, DateTime.utc_now())
+
+          _ ->
+            changeset
+        end
+      end
+
       change SetIdentity
       change set_attribute(:status, :active)
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
@@ -246,6 +258,8 @@ defmodule Lex.Accounts.Membership do
   attributes do
     uuid_v7_primary_key :id
     timestamps()
+
+    attribute :joined_at, :utc_datetime_usec, public?: true
 
     attribute :version, :integer do
       allow_nil? false

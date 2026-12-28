@@ -27,6 +27,11 @@ defmodule Lex.Access.EntitlementsTest do
     assert entry.inserted_at == pending.inserted_at
     assert entry.matched_user_id == user.id
     assert entry.matched_at
+    scope = %Lex.Scope{space: owner.space, user: user}
+    {:ok, membership} = Membership.get(scope)
+    refute membership.joined_at
+    {:ok, joined} = Membership.accept(scope, membership, "Ada")
+    assert DateTime.compare(joined.joined_at, entry.matched_at) in [:eq, :gt]
     assert entry.added_by_user_id == owner.user.id
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
     refute Lex.Access.eligible?(user.id, owner.space.id)
@@ -56,6 +61,8 @@ defmodule Lex.Access.EntitlementsTest do
     assert :ok = Sync.observe(second, identity, 5, :member)
     assert {:ok, restored} = Membership.get(scope)
     assert restored.id == member.id
+    assert %DateTime{} = member.joined_at
+    assert restored.joined_at == member.joined_at
     assert restored.display_name == "Ada"
     assert restored.privileges == Membership.default_privileges()
     assert Enum.count(Ash.read!(Grant, authorize?: false)) == 3

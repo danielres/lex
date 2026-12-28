@@ -58,6 +58,12 @@ at least one current grant. Confirmed loss of the last grant preserves the
 profile and authorship and resets privileges to defaults. Administrative
 suspension takes precedence over external membership.
 
+3.5. The whitelist records when an address was added in `inserted_at` and
+when a verified identity matched it in `matched_at`. The Ash fields map to
+the existing invitation table and columns. Add the nullable `memberships.joined_at`
+column through the normal migration workflow. It records first onboarding
+completion for any access source. Older profiles have an unknown join date.
+
 ## 4. Verify synchronization
 
 4.1. Verification records persist pending checks. The default interval is

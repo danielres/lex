@@ -93,7 +93,9 @@ defmodule LexWeb.PageLive.Member do
     ~H"""
     <div id="membership-info" class={@class} data-testid="member-info">
       <h3 class="opacity-80 small-caps inline mr-1">Joined</h3>
-      <span class="text-xs">{Time.relative(@member.inserted_at)}</span>
+      <span class="text-xs">{if @member.joined_at,
+        do: Time.relative(@member.joined_at),
+        else: "Unknown"}</span>
     </div>
     """
   end
