@@ -5,6 +5,7 @@ defmodule Lex.Access.Telegram.Sync do
   alias Lex.Access.SourceGrants
   alias Lex.Access.Verification
   alias Lex.Accounts.ExternalIdentity
+  require Ash.Expr
   require Ash.Query
   require Logger
 
@@ -14,11 +15,18 @@ defmodule Lex.Access.Telegram.Sync do
     |> Ash.read_one!(authorize?: false)
   end
 
+  defp active_source do
+    Ash.Expr.expr(
+      available and is_nil(disabled_at) and not is_nil(claimed_at) and
+        exists(connections, is_nil(disabled_at))
+    )
+  end
+
   def refresh_user(user_id) do
     if identity = identity(user_id) do
       sources =
         Source
-        |> Ash.Query.filter(available and is_nil(disabled_at) and not is_nil(claimed_at))
+        |> Ash.Query.filter(^active_source())
         |> Ash.read!(authorize?: false)
 
       Enum.each(sources, &schedule(&1, identity))
@@ -121,9 +129,7 @@ defmodule Lex.Access.Telegram.Sync do
 
     jobs =
       Verification
-      |> Ash.Query.filter(
-        next_check_at <= ^now and source.available and is_nil(source.disabled_at)
-      )
+      |> Ash.Query.filter(next_check_at <= ^now and exists(source, ^active_source()))
       |> Ash.Query.sort(:next_check_at)
       |> Ash.Query.limit(40)
       |> Ash.Query.load([:source, :external_identity])

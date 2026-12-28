@@ -147,6 +147,37 @@ defmodule Lex.Access.EligibilityTest do
     assert {:ok, %{status: :disabled}} = Membership.get(scope)
   end
 
+  test "verification skips groups only after the last space disconnects" do
+    previous = Application.fetch_env(:lex, :telegram_provider)
+    Application.put_env(:lex, :telegram_provider, __MODULE__)
+
+    on_exit(fn ->
+      case previous do
+        {:ok, provider} -> Application.put_env(:lex, :telegram_provider, provider)
+        :error -> Application.delete_env(:lex, :telegram_provider)
+      end
+    end)
+
+    owner = create_scope()
+    other = create_scope("Another space", owner.user)
+    shared = group("Shared", [owner, other])
+    single = group("Single", [owner])
+    group("Unused", [])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    :ok = Sync.refresh_user(user.id)
+    jobs = Ash.read!(Lex.Access.Verification, authorize?: false)
+    assert Enum.sort(Enum.map(jobs, & &1.source_id)) == Enum.sort([shared.id, single.id])
+
+    :ok = Lex.Access.Telegram.Groups.disconnect(owner, shared.id)
+    :ok = Lex.Access.Telegram.Groups.disconnect(owner, single.id)
+    :ok = Sync.run_due()
+    assert [grant] = Ash.read!(Grant, authorize?: false)
+    assert grant.source_id == shared.id
+    assert Lex.Access.eligible?(user.id, other.space.id)
+  end
+
+  def check(_group, _user), do: :member
+
   defp group(title, scopes) do
     source =
       Ash.create!(
