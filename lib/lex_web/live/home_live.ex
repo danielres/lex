@@ -11,7 +11,7 @@ defmodule LexWeb.HomeLive do
 
   delegate(:ui, UI)
 
-  @refresh_cooldown :timer.seconds(30)
+  @refresh_cooldown :timer.seconds(10)
 
   @impl true
   def mount(params, session, socket) do
@@ -30,7 +30,7 @@ defmodule LexWeb.HomeLive do
       socket
       |> assign(:creating_space?, false)
       |> assign(:telegram?, telegram?)
-      |> assign(:refresh_queued?, false)
+      |> assign(:refresh_on_cooldown?, false)
       |> reload_spaces()
       |> assign(:space_form, space_form)
 
@@ -44,7 +44,7 @@ defmodule LexWeb.HomeLive do
     do: {:noreply, reload_spaces(socket)}
 
   def handle_info(:enable_refresh, socket),
-    do: {:noreply, assign(socket, :refresh_queued?, false)}
+    do: {:noreply, assign(socket, :refresh_on_cooldown?, false)}
 
   defp reload_spaces(socket) do
     scope = socket.assigns.scope
@@ -53,16 +53,16 @@ defmodule LexWeb.HomeLive do
 
   @impl true
   def handle_event("refresh_access", _params, socket) do
-    %{telegram?: linked?, refresh_queued?: queued?} = socket.assigns
+    %{telegram?: linked?, refresh_on_cooldown?: on_cooldown?} = socket.assigns
 
-    if linked? and not queued? do
+    if linked? and not on_cooldown? do
       user = socket.assigns.scope.user
       :ok = Sync.refresh_user(user.id)
       Process.send_after(self(), :enable_refresh, @refresh_cooldown)
 
       socket =
         socket
-        |> assign(:refresh_queued?, true)
+        |> assign(:refresh_on_cooldown?, true)
         |> reload_spaces()
 
       {:noreply, socket}
@@ -126,7 +126,7 @@ defmodule LexWeb.HomeLive do
         <.list_spaces
           :if={!@creating_space?}
           spaces={@spaces}
-          refresh_queued?={@refresh_queued?}
+          refresh_on_cooldown?={@refresh_on_cooldown?}
           telegram?={@telegram?}
         />
 
@@ -186,26 +186,39 @@ defmodule LexWeb.HomeLive do
       "bg-base-100 rounded"
     ]
 
-    assigns = assigns |> assign(grid_item_class: grid_item_class)
+    assigns =
+      assign(assigns, grid_item_class: grid_item_class, refresh_cooldown: @refresh_cooldown)
 
     ~H"""
     <div class="p-4">
-      <div class="flex items-baseline gap-2 border-b border-base-content/30 pb-2 mb-4">
-        <h1 class="text-lg">Your spaces</h1>
-        <Layouts.action_button
-          :if={@telegram?}
-          class="phx-click-loading:[&>span]:animate-spin"
-          data-testid="refresh-access"
-          disabled={@refresh_queued?}
-          icon="hero-arrow-path-micro"
-          phx-click="refresh_access"
-          title="Refresh access"
-        />
-        <.link class="clickable ml-auto" navigate={Path.account()} data-testid="account">Account</.link>
+      <div class="border-b border-base-content/30 pb-2 mb-4">
+        <div class="flex items-center gap-2">
+          <h1 class="text-lg">Your spaces</h1>
+
+          <Layouts.action_button
+            :if={@telegram?}
+            class="phx-click-loading:[&>span]:animate-spin clickable"
+            data-testid="refresh-access"
+            disabled={@refresh_on_cooldown?}
+            icon="hero-arrow-path-micro"
+            phx-click="refresh_access"
+            title="Refresh access"
+          />
+
+          <.link class="clickable ml-auto self-end" navigate={Path.account()} data-testid="account">Account</.link>
+        </div>
+
+        <div id="refresh-on-cooldown-message" role="status" phx-hook="AutoAnimate" class="opacity-70">
+          <p :if={@refresh_on_cooldown?} class="text-sm flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              class="refresh-pie size-3 shrink-0 rounded-full"
+              style={"--refresh-cooldown: #{@refresh_cooldown}ms"}
+            />
+            <span>Checking for new spaces...</span>
+          </p>
+        </div>
       </div>
-      <p :if={@refresh_queued?} role="status" class="mb-4 text-sm opacity-70">
-        Telegram access check queued. New spaces will appear here automatically.
-      </p>
 
       <div class="autogrid gap-4 [--autogrid-min:8rem]">
         <.link
