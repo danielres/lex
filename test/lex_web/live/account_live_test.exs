@@ -22,8 +22,7 @@ defmodule LexWeb.AccountLiveTest do
     } do
       assert {:error, {:redirect, %{to: "/account"}}} = live(conn, ~p"/sign-in")
       {:ok, callback, _} = live(conn, ~p"/sign-in?state=pending")
-      assert has_element?(callback, "a[href='/account']")
-      refute has_element?(callback, "form[action='/login/telegram']")
+      assert has_element?(callback, "[data-testid='telegram-callback']")
       failed = get(conn, ~p"/login/google/callback?state=unknown")
       assert redirected_to(failed) == ~p"/account"
     end

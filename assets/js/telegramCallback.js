@@ -2,7 +2,8 @@
 if (location.pathname === "/sign-in" && location.hash.startsWith("#tgAuthResult=")) {
   const state = new URLSearchParams(location.search).get("state")
   const encoded = location.hash.slice("#tgAuthResult=".length).replaceAll("-", "+").replaceAll("_", "/")
-  history.replaceState(null, "", "/sign-in")
+  // Keep the callback state through the LiveView connection.
+  history.replaceState(history.state, "", location.pathname + location.search)
   try {
     const data = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(encoded), c => c.charCodeAt(0))))
     const form = document.createElement("form")
@@ -21,4 +22,7 @@ if (location.pathname === "/sign-in" && location.hash.startsWith("#tgAuthResult=
   } catch {
     location.replace("/sign-in")
   }
+} else if (location.pathname === "/sign-in" && new URLSearchParams(location.search).has("state")) {
+  // A cancelled login or a reload has no fragment to submit.
+  location.replace("/sign-in")
 }

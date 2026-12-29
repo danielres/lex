@@ -6,10 +6,19 @@ defmodule LexWeb.ProviderAccessTest do
   alias Lex.Access.Telegram.Groups
   alias Lex.Accounts.{Identities, Membership}
 
+  test "shows progress while Telegram sign-in completes", %{conn: conn} do
+    {:ok, view, _} = live(conn, ~p"/sign-in?state=pending")
+    assert has_element?(view, "[data-testid='telegram-callback']")
+  end
+
   test "rejects a callback without an outstanding login", %{conn: conn} do
     conn = post(conn, "/login/telegram/callback", %{"state" => "unknown", "telegram" => %{}})
     assert redirected_to(conn) == "/sign-in"
     refute get_session(conn, "user_token")
+
+    message = Phoenix.Flash.get(conn.assigns.flash, :error)
+    {:ok, view, _} = live(recycle(conn), ~p"/sign-in")
+    assert render(view) =~ message
   end
 
   test "linking Telegram preserves the signed-in user and returns to Account", %{conn: conn} do
