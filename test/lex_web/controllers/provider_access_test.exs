@@ -6,6 +6,26 @@ defmodule LexWeb.ProviderAccessTest do
   alias Lex.Access.Telegram.Groups
   alias Lex.Accounts.{Identities, Membership}
 
+  test "a stale sign-in form cannot start linking an identity", %{conn: conn} do
+    conn = conn |> log_in_user(create_user()) |> post("/login/telegram", %{})
+    assert redirected_to(conn) == "/account"
+    refute get_session(conn, :login)
+    assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "session changed"
+  end
+
+  test "a link form belongs to the account that opened it", %{conn: conn} do
+    params = %{"link_user_id" => create_user("Previous user").id}
+    signed_out = post(conn, "/login/google", params)
+    assert redirected_to(signed_out) == "/sign-in"
+    refute get_session(signed_out, :login)
+    assert Phoenix.Flash.get(signed_out.assigns.flash, :error) =~ "session changed"
+
+    switched = conn |> log_in_user(create_user()) |> post("/login/google", params)
+    assert redirected_to(switched) == "/account"
+    refute get_session(switched, :login)
+    assert Phoenix.Flash.get(switched.assigns.flash, :error) =~ "session changed"
+  end
+
   test "shows progress while Telegram sign-in completes", %{conn: conn} do
     {:ok, view, _} = live(conn, ~p"/sign-in?state=pending")
     assert has_element?(view, "[data-testid='telegram-callback']")

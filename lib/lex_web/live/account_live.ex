@@ -50,6 +50,7 @@ defmodule LexWeb.AccountLive do
           <This.Identities.render
             :for={provider <- [:google, :telegram]}
             provider={provider}
+            user_id={@scope.user.id}
             identity={@identities[provider]}
           />
         </div>

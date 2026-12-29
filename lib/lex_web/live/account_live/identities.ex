@@ -3,6 +3,7 @@ defmodule LexWeb.AccountLive.Identities do
   alias LexWeb.Components.LoginProviders
 
   attr :provider, :atom, required: true
+  attr :user_id, :string, required: true
   attr :identity, :map, required: true
 
   def render(assigns) do
@@ -25,7 +26,7 @@ defmodule LexWeb.AccountLive.Identities do
       </div>
       <div :if={!@identity}>
         <%= if LexWeb.ProviderConfig.enabled?(@provider) do %>
-          <LoginProviders.button provider={@provider} link? />
+          <LoginProviders.button provider={@provider} link_user_id={@user_id} />
         <% else %>
           <span class="text-sm text-base-content/60">Unavailable</span>
         <% end %>

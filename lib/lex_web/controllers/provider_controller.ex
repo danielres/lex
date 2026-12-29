@@ -7,7 +7,18 @@ defmodule LexWeb.ProviderController do
   alias LexWeb.ProviderConfig
   require Logger
 
-  def start(conn, %{"provider" => "google"}) do
+  def start(conn, %{"provider" => provider}) do
+    # Another tab may have changed accounts since this form was rendered.
+    if conn.body_params["link_user_id"] == actor_id(conn) do
+      start_login(conn, provider)
+    else
+      conn
+      |> put_flash(:error, "Your session changed. Please try again.")
+      |> redirect(to: if(actor_id(conn), do: ~p"/account", else: ~p"/sign-in"))
+    end
+  end
+
+  defp start_login(conn, "google") do
     with {:ok, config} <- ProviderConfig.config(:google),
          {:ok, %{url: url, session_params: state}} <- Google.authorize_url(config) do
       begin_login(conn, :google, state, url)
@@ -16,7 +27,7 @@ defmodule LexWeb.ProviderController do
     end
   end
 
-  def start(conn, %{"provider" => "telegram"}) do
+  defp start_login(conn, "telegram") do
     state = Base.url_encode64(:crypto.strong_rand_bytes(32))
     origin = LexWeb.Endpoint.url()
 
@@ -33,7 +44,7 @@ defmodule LexWeb.ProviderController do
     end
   end
 
-  def start(conn, _), do: failed(conn, :unknown, :start, :unsupported_provider)
+  defp start_login(conn, _), do: failed(conn, :unknown, :start, :unsupported_provider)
 
   defp begin_login(conn, provider, state, url) do
     conn |> put_session(:login, {provider, actor_id(conn), state}) |> redirect(external: url)
