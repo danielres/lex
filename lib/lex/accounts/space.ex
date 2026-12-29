@@ -5,9 +5,8 @@ defmodule Lex.Accounts.Space do
   alias Lex.Items.Item
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias LexWeb.Router.ReservedSlugs
   alias Utils.Slugify
-
-  @reserved_slugs ~w(account sign-in)
 
   use Ash.Resource,
     otp_app: :lex,
@@ -133,10 +132,10 @@ defmodule Lex.Accounts.Space do
     slug = changeset.attributes[:slug]
 
     cond do
-      is_binary(name) and Slugify.generate(name) in @reserved_slugs ->
+      is_binary(name) and ReservedSlugs.reserved?(Slugify.generate(name)) ->
         {:error, field: :name, message: "This space name is reserved"}
 
-      is_binary(slug) and String.downcase(slug) in @reserved_slugs ->
+      is_binary(slug) and ReservedSlugs.reserved?(String.downcase(slug)) ->
         {:error, field: :slug, message: "This space slug is reserved"}
 
       true ->
