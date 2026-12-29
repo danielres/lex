@@ -39,7 +39,7 @@ config :lex, LexWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "74PQCsTS/aa6Yd//XzAuUTP/4K3S5dd0Ct6rC4m0nkwdiLUjcur9a5hYlVc2sWL3",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:lex, ~w(--sourcemap=inline --watch)]},
+    esbuild: {Esbuild, :install_and_run, [:lex, ~w(--sourcemap --watch)]},
     tailwind: {Tailwind, :install_and_run, [:lex, ~w(--watch)]}
   ]
 
