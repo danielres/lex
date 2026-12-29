@@ -1,5 +1,5 @@
 defmodule Lex.Access do
-  use Ash.Domain, otp_app: :lex, extensions: [AshPaperTrail.Domain]
+  use Ash.Domain, otp_app: :lex
 
   resources do
     resource Lex.Access.Source
@@ -7,7 +7,6 @@ defmodule Lex.Access do
     resource Lex.Access.WhitelistedEmail
     resource Lex.Access.Grant
     resource Lex.Access.Verification
-    resource Lex.Access.Grant.Version
   end
 
   alias Lex.Access.Grant

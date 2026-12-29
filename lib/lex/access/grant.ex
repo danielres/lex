@@ -3,8 +3,7 @@ defmodule Lex.Access.Grant do
     otp_app: :lex,
     domain: Lex.Access,
     data_layer: AshPostgres.DataLayer,
-    authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshPaperTrail.Resource]
+    authorizers: [Ash.Policy.Authorizer]
 
   postgres do
     table "access_grants"
@@ -22,13 +21,6 @@ defmodule Lex.Access.Grant do
       check_constraint :source_id, "one_grant_target",
         check: "num_nonnulls(source_id, space_id) = 1"
     end
-  end
-
-  paper_trail do
-    change_tracking_mode :full_diff
-    store_action_name? true
-    on_actions [:create, :update]
-    ignore_attributes [:last_verified_at, :updated_at]
   end
 
   actions do
