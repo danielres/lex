@@ -76,7 +76,14 @@ defmodule Lex.Access.Telegram.Sync do
     end)
   end
 
-  def observe(source, identity, update_id, result) do
+  # Telegram can restart update numbering after a week without events.
+  # The ID orders events within the same second.
+  def newer_update?(%{last_update_date: nil}, _update), do: true
+  def newer_update?(record, update), do: update > last_update(record)
+
+  defp last_update(record), do: {record.last_update_date, record.last_update_id}
+
+  def observe(source, identity, {date, id}, result) do
     Changes.apply_changes(fn ->
       query =
         Ash.Query.filter(
@@ -87,11 +94,12 @@ defmodule Lex.Access.Telegram.Sync do
       job = query |> Ash.Query.lock("FOR UPDATE") |> Ash.read_one!(authorize?: false)
       job = job || schedule(source, identity)
 
-      if job.last_update_id && job.last_update_id >= update_id do
-        []
-      else
-        job = Ash.update!(job, %{last_update_id: update_id}, authorize?: false)
+      if newer_update?(job, {date, id}) do
+        attrs = %{last_update_date: date, last_update_id: id}
+        job = Ash.update!(job, attrs, authorize?: false)
         persist(job, source, identity, result)
+      else
+        []
       end
     end)
   end
@@ -100,7 +108,7 @@ defmodule Lex.Access.Telegram.Sync do
     current = Ash.get!(Source, source.id, lock: "FOR UPDATE", authorize?: false)
 
     # A check started before the bot left must not restore access after it returns.
-    if current.last_update_id == source.last_update_id and Source.available?(current) do
+    if last_update(current) == last_update(source) and Source.available?(current) do
       now = DateTime.utc_now()
       schedule_next_check(job, result, now)
       SourceGrants.observe(current, identity, result, now)

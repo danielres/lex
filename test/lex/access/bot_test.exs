@@ -35,6 +35,30 @@ defmodule Lex.Access.Telegram.BotTest do
     assert_role(:unavailable, false)
   end
 
+  test "newer bot and member events survive a restart in Telegram numbering" do
+    owner = create_scope()
+    telegram_group("-11", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+
+    member_update(100, "member")
+    assert Access.eligible?(user.id, owner.space.id)
+    change_role(101, "left")
+
+    later = 700_000
+    change_role(2, "administrator", later)
+    change_role(102, "left")
+    assert_role(:administrator, true)
+
+    member_update(103, "member")
+    refute Access.eligible?(user.id, owner.space.id)
+    member_update(3, "member", later)
+    assert Access.eligible?(user.id, owner.space.id)
+    member_update(1, "left", later + 700_000)
+    member_update(1, "member", later + 700_000)
+    member_update(4, "member", later)
+    refute Access.eligible?(user.id, owner.space.id)
+  end
+
   test "only the group creator can discover and connect a member bot" do
     owner = create_scope()
     other = create_scope("Other", create_user("Other"))
@@ -67,7 +91,7 @@ defmodule Lex.Access.Telegram.BotTest do
     source = telegram_group("-11", [owner, other])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Telegram.Sync.identity(user.id)
-    :ok = Telegram.Sync.observe(source, identity, 1, :member)
+    :ok = Telegram.Sync.observe(source, identity, {1, 1}, :member)
     [grant] = Ash.read!(Access.Grant, authorize?: false)
 
     for {id, role} <- [{2, "member"}, {3, "administrator"}] do
@@ -85,7 +109,7 @@ defmodule Lex.Access.Telegram.BotTest do
 
     change_role(6, "member")
     member_update(4, "member")
-    :ok = Telegram.Sync.observe(source, identity, 5, :member)
+    :ok = Telegram.Sync.observe(source, identity, {1, 5}, :member)
     refute Access.eligible?(user.id, owner.space.id)
     refute Access.eligible?(user.id, other.space.id)
 
@@ -113,22 +137,24 @@ defmodule Lex.Access.Telegram.BotTest do
     refute Access.eligible?(user.id, other.space.id)
   end
 
-  defp member_update(id, status) do
+  defp member_update(id, status, date \\ 1) do
     assert :ok =
              Telegram.Bot.receive_update(%{
                "update_id" => id,
                "chat_member" => %{
+                 "date" => date,
                  "chat" => %{"id" => -11},
                  "new_chat_member" => %{"user" => %{"id" => 123}, "status" => status}
                }
              })
   end
 
-  defp change_role(id, status) do
+  defp change_role(id, status, date \\ 1) do
     assert :ok =
              Telegram.Bot.receive_update(%{
                "update_id" => id,
                "my_chat_member" => %{
+                 "date" => date,
                  "chat" => %{"id" => -11, "title" => "Hikers", "type" => "group"},
                  "new_chat_member" => %{"status" => status}
                }

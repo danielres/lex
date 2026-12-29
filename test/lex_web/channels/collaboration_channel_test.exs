@@ -316,7 +316,7 @@ defmodule LexWeb.CollaborationChannelTest do
     group = telegram_group("Hikers", [owner])
     {:ok, user} = Lex.Accounts.Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Lex.Access.Telegram.Sync.identity(user.id)
-    :ok = Lex.Access.Telegram.Sync.observe(group, identity, 1, :member)
+    :ok = Lex.Access.Telegram.Sync.observe(group, identity, {1, 1}, :member)
     scope = %Lex.Scope{space: owner.space, user: user}
     {:ok, member} = Membership.join(scope, "Reader")
     socket = join_channel(%{scope | membership: member}, unique_room(owner))
@@ -324,7 +324,7 @@ defmodule LexWeb.CollaborationChannelTest do
     Process.unlink(pid)
     monitor = Process.monitor(pid)
 
-    :ok = Lex.Access.Telegram.Sync.observe(group, identity, 2, :absent)
+    :ok = Lex.Access.Telegram.Sync.observe(group, identity, {1, 2}, :absent)
     assert_receive {:DOWN, ^monitor, :process, ^pid, :normal}, 1000
     assert {:ok, %{status: :active}} = Membership.get(owner, member.id)
   end

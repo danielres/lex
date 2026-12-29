@@ -62,14 +62,14 @@ defmodule Lex.Access.EligibilityTest do
     group = telegram_group("Hikers", [owner])
     {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
     identity = Sync.identity(user.id)
-    :ok = Sync.observe(group, identity, 1, :member)
+    :ok = Sync.observe(group, identity, {1, 1}, :member)
     :ok = Lex.Access.Changes.subscribe(%Lex.Scope{user: user})
 
     {:ok, _} = Identities.resolve(:google, %{claims | "email_verified" => false}, nil, nil)
     assert_receive {Lex.Access.Changes, [^space_id]}
     assert Lex.Access.eligible?(user.id, space_id)
 
-    :ok = Sync.observe(group, identity, 2, :absent)
+    :ok = Sync.observe(group, identity, {1, 2}, :absent)
     refute Lex.Access.eligible?(user.id, space_id)
   end
 
@@ -81,17 +81,17 @@ defmodule Lex.Access.EligibilityTest do
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 42)
     assert {:error, :replay} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 42)
     identity = Sync.identity(user.id)
-    assert :ok = Sync.observe(first, identity, 1, :member)
-    assert :ok = Sync.observe(second, identity, 2, :member)
+    assert :ok = Sync.observe(first, identity, {1, 1}, :member)
+    assert :ok = Sync.observe(second, identity, {1, 2}, :member)
     scope = %Lex.Scope{space: owner.space, user: user}
     assert {:ok, nil} = Membership.get(scope)
     {:ok, member} = Membership.join(scope, "Ada")
     {:ok, _} = Membership.set_privileges(owner, member, [:manage_space])
-    assert :ok = Sync.observe(first, identity, 3, :absent)
+    assert :ok = Sync.observe(first, identity, {1, 3}, :absent)
     refute Lex.Access.eligible?(user.id, other.space.id)
     assert {:ok, %{privileges: [:manage_space]}} = Membership.get(scope)
-    assert :ok = Sync.observe(second, identity, 4, :absent)
-    assert :ok = Sync.observe(second, identity, 2, :member)
+    assert :ok = Sync.observe(second, identity, {1, 4}, :absent)
+    assert :ok = Sync.observe(second, identity, {1, 2}, :member)
     assert {:ok, nil} = Membership.get(scope)
 
     assert {:ok, false} =
@@ -100,7 +100,7 @@ defmodule Lex.Access.EligibilityTest do
     assert {:ok, %{status: :active, privileges: [:manage_space]}} =
              Membership.get(owner, member.id)
 
-    assert :ok = Sync.observe(second, identity, 5, :member)
+    assert :ok = Sync.observe(second, identity, {1, 5}, :member)
     assert {:ok, restored} = Membership.get(scope)
     assert restored.id == member.id
     assert %DateTime{} = member.joined_at
@@ -116,21 +116,21 @@ defmodule Lex.Access.EligibilityTest do
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
     scope = %Lex.Scope{space: owner.space, user: user}
-    :ok = Sync.observe(source, identity, 1, :member)
+    :ok = Sync.observe(source, identity, {1, 1}, :member)
     {:ok, member} = Membership.join(scope, "Bob")
     {:ok, member} = Membership.set_privileges(owner, member, [:manage_members])
     {:ok, disabled} = Membership.disable(owner, member)
 
-    :ok = Sync.observe(source, identity, 2, :absent)
-    :ok = Sync.observe(source, identity, 3, :member)
+    :ok = Sync.observe(source, identity, {1, 2}, :absent)
+    :ok = Sync.observe(source, identity, {1, 3}, :member)
     assert :denied = Lex.Access.entry(scope)
     assert [] == Lex.Access.Account.available_spaces(scope)
     assert {:error, _} = Membership.join(scope, "Bob again")
 
-    :ok = Sync.observe(source, identity, 4, :absent)
+    :ok = Sync.observe(source, identity, {1, 4}, :absent)
     {:ok, enabled} = Membership.enable(owner, disabled)
     assert :denied = Lex.Access.entry(scope)
-    :ok = Sync.observe(source, identity, 5, :member)
+    :ok = Sync.observe(source, identity, {1, 5}, :member)
     assert {:ok, restored} = Lex.Access.entry(scope)
     assert restored.id == enabled.id
     assert restored.privileges == [:manage_members]
@@ -143,7 +143,7 @@ defmodule Lex.Access.EligibilityTest do
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
     scope = %Lex.Scope{space: owner.space, user: user}
-    :ok = Sync.observe(source, identity, 1, :member)
+    :ok = Sync.observe(source, identity, {1, 1}, :member)
     {:ok, member} = Membership.join(scope, "Bob")
     [grant] = Ash.read!(Grant, authorize?: false)
 
@@ -154,7 +154,7 @@ defmodule Lex.Access.EligibilityTest do
 
     assert :denied = Lex.Access.entry(scope)
     :ok = Lex.Access.SourceGrants.expire()
-    :ok = Sync.observe(source, identity, 2, :member)
+    :ok = Sync.observe(source, identity, {1, 2}, :member)
     assert {:ok, restored} = Lex.Access.entry(scope)
     assert restored.id == member.id
   end
@@ -164,16 +164,16 @@ defmodule Lex.Access.EligibilityTest do
     source = telegram_group("Group", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
-    :ok = Sync.observe(source, identity, 1, :member)
+    :ok = Sync.observe(source, identity, {1, 1}, :member)
     [grant] = Ash.read!(Grant, authorize?: false)
     previous = DateTime.add(DateTime.utc_now(), -60, :second)
     Ash.update!(grant, %{last_verified_at: previous}, action: :verify, authorize?: false)
     :ok = Lex.Access.Changes.subscribe(%Lex.Scope{user: user})
 
-    :ok = Sync.observe(source, identity, 2, :member)
+    :ok = Sync.observe(source, identity, {1, 2}, :member)
     renewed = Ash.get!(Grant, grant.id, authorize?: false)
     assert DateTime.after?(renewed.last_verified_at, previous)
-    :ok = Sync.observe(source, identity, 3, :unknown)
+    :ok = Sync.observe(source, identity, {1, 3}, :unknown)
     refute_received {Lex.Access.Changes, [_space_id]}
 
     Ash.update!(renewed, %{last_verified_at: Lex.Access.cutoff()},
@@ -181,7 +181,7 @@ defmodule Lex.Access.EligibilityTest do
       authorize?: false
     )
 
-    :ok = Sync.observe(source, identity, 4, :member)
+    :ok = Sync.observe(source, identity, {1, 4}, :member)
     assert_receive {Lex.Access.Changes, [_space_id]}
     assert Lex.Access.eligible?(user.id, owner.space.id)
   end
@@ -194,7 +194,7 @@ defmodule Lex.Access.EligibilityTest do
     source = telegram_group("Group", [owner])
     {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
     identity = Sync.identity(user.id)
-    :ok = Sync.observe(source, identity, 1, :member)
+    :ok = Sync.observe(source, identity, {1, 1}, :member)
     origins = Lex.Access.origins(owner, [member])
     assert {:telegram, "Group"} in origins[user.id]
 
@@ -216,7 +216,7 @@ defmodule Lex.Access.EligibilityTest do
     assert [{:direct, _}] = Lex.Access.origins(owner, [member])[user.id]
 
     {:ok, _} = Membership.disable(owner, member)
-    :ok = Sync.observe(source, identity, 2, :member)
+    :ok = Sync.observe(source, identity, {1, 2}, :member)
     assert {:ok, %{status: :disabled}} = Membership.get(scope)
   end
 
@@ -225,15 +225,15 @@ defmodule Lex.Access.EligibilityTest do
     source = telegram_group("Group", [owner])
     {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
     identity = Sync.identity(user.id)
-    :ok = Sync.observe(source, identity, 1, :absent)
+    :ok = Sync.observe(source, identity, {1, 1}, :absent)
     [job] = Ash.read!(Lex.Access.Verification, authorize?: false)
     assert is_nil(job.next_check_at)
     assert job.last_update_id == 1
 
     :ok = Sync.refresh_user(user.id)
     assert Ash.get!(Lex.Access.Verification, job.id, authorize?: false).next_check_at
-    :ok = Sync.observe(source, identity, 2, :absent)
-    :ok = Sync.observe(source, identity, 3, :member)
+    :ok = Sync.observe(source, identity, {1, 2}, :absent)
+    :ok = Sync.observe(source, identity, {1, 3}, :member)
     assert Ash.get!(Lex.Access.Verification, job.id, authorize?: false).next_check_at
     assert Lex.Access.eligible?(user.id, owner.space.id)
   end
@@ -250,7 +250,7 @@ defmodule Lex.Access.EligibilityTest do
     assert Ash.get!(Lex.Access.Verification, pending.id, authorize?: false).next_check_at ==
              pending.next_check_at
 
-    :ok = Sync.observe(source, identity, 1, {:retry, 1200})
+    :ok = Sync.observe(source, identity, {1, 1}, {:retry, 1200})
     retry = Ash.get!(Lex.Access.Verification, pending.id, authorize?: false)
     :ok = Sync.refresh_user(user.id)
     :ok = Sync.refresh_source(source)

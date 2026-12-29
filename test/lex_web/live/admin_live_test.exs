@@ -97,6 +97,7 @@ defmodule LexWeb.AdminLiveTest do
     Lex.Access.Telegram.Bot.receive_update(%{
       "update_id" => System.unique_integer([:positive, :monotonic]),
       "my_chat_member" => %{
+        "date" => 1,
         "chat" => %{"id" => id, "title" => title, "type" => "supergroup"},
         "new_chat_member" => %{"status" => role}
       }

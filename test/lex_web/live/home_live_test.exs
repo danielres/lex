@@ -25,7 +25,7 @@ defmodule LexWeb.HomeLiveTest do
     assert job.source_id == source.id
     identity = Access.Telegram.Sync.identity(user.id)
     assert job.external_identity_id == identity.id
-    :ok = Access.Telegram.Sync.observe(source, identity, 1, :member)
+    :ok = Access.Telegram.Sync.observe(source, identity, {1, 1}, :member)
     assert has_element?(view, "[data-testid=space]", "Garden")
   end
 

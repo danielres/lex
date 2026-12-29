@@ -83,10 +83,10 @@ defmodule LexWeb.AccountLiveTest do
         authorize?: false
       )
 
-      :ok = Sync.observe(source, identity, 1, :member)
+      :ok = Sync.observe(source, identity, {1, 1}, :member)
       {:ok, view, _} = live(conn, ~p"/account")
       assert has_element?(view, "a[href='/garden']", "Friends")
-      :ok = Sync.observe(source, identity, 2, :absent)
+      :ok = Sync.observe(source, identity, {1, 2}, :absent)
       refute has_element?(view, "a[href='/garden']", "Friends")
       assert has_element?(view, "a[href='/garden']", "guest@example.org")
       [entry] = WhitelistedEmails.list(owner)

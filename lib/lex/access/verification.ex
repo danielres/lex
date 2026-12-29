@@ -45,6 +45,7 @@ defmodule Lex.Access.Verification do
   attributes do
     uuid_v7_primary_key :id
     timestamps()
+    attribute :last_update_date, :integer, public?: true
     attribute :last_update_id, :integer, public?: true
     attribute :next_check_at, :utc_datetime_usec, public?: true
     attribute :failures, :integer, public?: true, allow_nil?: false

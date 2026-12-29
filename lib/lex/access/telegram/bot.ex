@@ -26,12 +26,14 @@ defmodule Lex.Access.Telegram.Bot do
   def receive_update(%{
         "update_id" => id,
         "my_chat_member" => %{
+          "date" => date,
           "chat" => %{"type" => type, "id" => _} = chat,
           "new_chat_member" => %{"status" => status}
         }
       })
-      when type in ["group", "supergroup"] and is_integer(id) do
-    with {:ok, result} <- Repo.transaction(fn -> update_group(id, chat, bot_role(status)) end) do
+      when type in ["group", "supergroup"] and is_integer(id) and is_integer(date) do
+    with {:ok, result} <-
+           Repo.transaction(fn -> update_group({date, id}, chat, bot_role(status)) end) do
       after_group_update(result)
     end
   end
@@ -39,24 +41,27 @@ defmodule Lex.Access.Telegram.Bot do
   def receive_update(%{
         "update_id" => id,
         "chat_member" => %{
+          "date" => date,
           "chat" => %{"id" => chat},
           "new_chat_member" => %{"user" => %{"id" => user_id}} = member
         }
       })
-      when is_integer(id) do
+      when is_integer(id) and is_integer(date) do
     with %Source{} = source <-
            Source
            |> Ash.Query.filter(
              provider == :telegram and subject == ^to_string(chat) and available and
-               not is_nil(claimed_at) and (is_nil(last_update_id) or last_update_id < ^id)
+               not is_nil(claimed_at)
            )
            |> Ash.read_one!(authorize?: false),
+         true <- Sync.newer_update?(source, {date, id}),
          %ExternalIdentity{} = identity <-
            ExternalIdentity
            |> Ash.Query.filter(provider == :telegram and subject == ^to_string(user_id))
            |> Ash.read_one!(authorize?: false) do
-      Sync.observe(source, identity, id, Provider.classify(member))
+      Sync.observe(source, identity, {date, id}, Provider.classify(member))
     else
+      false -> :ok
       nil -> :ok
     end
   end
@@ -67,7 +72,7 @@ defmodule Lex.Access.Telegram.Bot do
   defp bot_role("member"), do: :member
   defp bot_role(_status), do: :unavailable
 
-  defp update_group(id, chat, role) do
+  defp update_group({date, id}, chat, role) do
     subject = to_string(chat["id"])
 
     source =
@@ -76,7 +81,12 @@ defmodule Lex.Access.Telegram.Bot do
       |> Ash.Query.lock("FOR UPDATE")
       |> Ash.read_one!(authorize?: false)
 
-    attrs = %{title: chat["title"] || subject, bot_role: role, last_update_id: id}
+    attrs = %{
+      title: chat["title"] || subject,
+      bot_role: role,
+      last_update_date: date,
+      last_update_id: id
+    }
 
     cond do
       is_nil(source) ->
@@ -86,7 +96,7 @@ defmodule Lex.Access.Telegram.Bot do
 
         :added
 
-      source.last_update_id && source.last_update_id >= id ->
+      not Sync.newer_update?(source, {date, id}) ->
         :ignored
 
       true ->
