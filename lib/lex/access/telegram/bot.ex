@@ -5,6 +5,7 @@ defmodule Lex.Access.Telegram.Bot do
   alias Lex.Access.Telegram.Provider
   alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.ExternalIdentity
+  alias Lex.Repo
   require Ash.Query
 
   @topic "telegram:groups"
@@ -30,16 +31,8 @@ defmodule Lex.Access.Telegram.Bot do
         }
       })
       when type in ["group", "supergroup"] and is_integer(id) do
-    with :ok <- update_group(id, chat, bot_role(status)) do
-      # TODO: Reduce repeated group discovery. See scaling.md.
-      #
-      # Each open AdminLive with a linked Telegram account rechecks every
-      # candidate group with Telegram, even when only one group changed.
-      #
-      # Investigate looking up the creator when the bot becomes an admin and
-      # notifying only that user's sessions. Account for ownership transfers
-      # and keep verifying ownership when connecting a group.
-      Phoenix.PubSub.broadcast(Lex.PubSub, @topic, {__MODULE__, :groups_changed})
+    with {:ok, result} <- Repo.transaction(fn -> update_group(id, chat, bot_role(status)) end) do
+      after_group_update(result)
     end
   end
 
@@ -54,7 +47,8 @@ defmodule Lex.Access.Telegram.Bot do
     with %Source{} = source <-
            Source
            |> Ash.Query.filter(
-             provider == :telegram and subject == ^to_string(chat) and not is_nil(claimed_at)
+             provider == :telegram and subject == ^to_string(chat) and available and
+               not is_nil(claimed_at) and (is_nil(last_update_id) or last_update_id < ^id)
            )
            |> Ash.read_one!(authorize?: false),
          %ExternalIdentity{} = identity <-
@@ -76,35 +70,58 @@ defmodule Lex.Access.Telegram.Bot do
   defp update_group(id, chat, role) do
     subject = to_string(chat["id"])
 
-    Changes.apply_changes(fn ->
-      source =
-        Source
-        |> Ash.Query.filter(provider == :telegram and subject == ^subject)
-        |> Ash.Query.lock("FOR UPDATE")
-        |> Ash.read_one!(authorize?: false)
+    source =
+      Source
+      |> Ash.Query.filter(provider == :telegram and subject == ^subject)
+      |> Ash.Query.lock("FOR UPDATE")
+      |> Ash.read_one!(authorize?: false)
 
-      attrs = %{title: chat["title"] || subject, bot_role: role, last_update_id: id}
+    attrs = %{title: chat["title"] || subject, bot_role: role, last_update_id: id}
 
-      cond do
-        is_nil(source) ->
-          Ash.create!(Source, Map.merge(attrs, %{provider: :telegram, subject: subject}),
-            authorize?: false
-          )
+    cond do
+      is_nil(source) ->
+        Ash.create!(Source, Map.merge(attrs, %{provider: :telegram, subject: subject}),
+          authorize?: false
+        )
 
-          []
+        :added
 
-        source.last_update_id && source.last_update_id >= id ->
-          []
+      source.last_update_id && source.last_update_id >= id ->
+        :ignored
 
-        true ->
-          updated = Ash.update!(source, attrs, authorize?: false)
+      true ->
+        updated = Ash.update!(source, attrs, authorize?: false)
+        role_change(source, updated)
+    end
+  end
 
-          if Source.available?(source) and not Source.available?(updated) do
-            SourceGrants.invalidate(source.id)
-          end
+  defp role_change(previous, current) do
+    case {Source.available?(previous), Source.available?(current)} do
+      {true, false} ->
+        {:removed, SourceGrants.invalidate(current.id)}
 
-          SourceGrants.affected_memberships(source.id)
-      end
-    end)
+      {false, true} ->
+        {:returned, current}
+
+      _ ->
+        :updated
+    end
+  end
+
+  defp after_group_update(:ignored), do: :ok
+
+  defp after_group_update(result) do
+    case result do
+      {:removed, memberships} -> Changes.publish(memberships)
+      {:returned, source} -> Sync.refresh_source(source)
+      _ -> :ok
+    end
+
+    # TODO: Reduce repeated group discovery. See scaling.md.
+    #
+    # Investigate looking up the creator when the bot joins and notifying
+    # only that user's sessions. Account for ownership transfers and keep
+    # verifying ownership when connecting a group.
+    Phoenix.PubSub.broadcast(Lex.PubSub, @topic, {__MODULE__, :groups_changed})
   end
 end

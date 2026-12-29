@@ -2,15 +2,17 @@ defmodule Lex.Access.SourceGrants do
   @moduledoc "Apply verification results and identify affected memberships across linked spaces."
   alias Lex.Access.Grant
   alias Lex.Access.Changes
-  alias Lex.Access.Source
   alias Lex.Access.SpaceSource
   require Ash.Query
   require Logger
 
   def invalidate(source_id) do
-    source_id
-    |> grants()
-    |> Enum.each(&clear_verification/1)
+    invalidate(source_id, grants(source_id))
+  end
+
+  defp invalidate(source_id, grants) do
+    Enum.each(grants, &clear_verification/1)
+    affected_memberships(source_id, grants)
   end
 
   defp clear_verification(grant) do
@@ -38,13 +40,7 @@ defmodule Lex.Access.SourceGrants do
     |> Ash.read!(authorize?: false)
   end
 
-  def observe(source_id, identity, result, now) do
-    source =
-      Source
-      |> Ash.Query.filter(id == ^source_id)
-      |> Ash.Query.lock("FOR UPDATE")
-      |> Ash.read_one!(authorize?: false)
-
+  def observe(source, identity, result, now) do
     grant =
       Grant
       |> Ash.Query.filter(
@@ -54,9 +50,6 @@ defmodule Lex.Access.SourceGrants do
       |> Ash.read_one!(authorize?: false)
 
     cond do
-      not Source.available?(source) ->
-        []
-
       result in [:creator, :member] and not is_nil(grant) ->
         Ash.update!(grant, %{last_verified_at: now}, action: :verify, authorize?: false)
         if current?(grant, now), do: [], else: affected(source, identity)
@@ -112,10 +105,7 @@ defmodule Lex.Access.SourceGrants do
 
       stale
       |> Enum.group_by(& &1.source_id)
-      |> Enum.flat_map(fn {source_id, grants} ->
-        Enum.each(grants, &clear_verification/1)
-        affected_memberships(source_id, grants)
-      end)
+      |> Enum.flat_map(fn {source_id, grants} -> invalidate(source_id, grants) end)
     end)
   end
 end

@@ -5,7 +5,7 @@ defmodule Lex.Access.Source do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
-  @available_roles [:administrator]
+  @available_roles [:member, :administrator]
 
   postgres do
     table "access_sources"

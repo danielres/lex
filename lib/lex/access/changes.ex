@@ -9,13 +9,14 @@ defmodule Lex.Access.Changes do
   @spec apply_changes((-> [{String.t(), String.t()}])) :: :ok | {:error, term()}
   def apply_changes(fun) do
     case Lex.Repo.transaction(fun) do
-      {:ok, pairs} -> publish(Enum.uniq(pairs))
+      {:ok, pairs} -> publish(pairs)
       {:error, reason} -> {:error, reason}
     end
   end
 
-  defp publish(pairs) do
+  def publish(pairs) do
     pairs
+    |> Enum.uniq()
     |> Enum.group_by(&elem(&1, 0), &elem(&1, 1))
     |> Enum.each(fn {user_id, space_ids} ->
       Phoenix.PubSub.broadcast(Lex.PubSub, topic(user_id), {__MODULE__, space_ids})

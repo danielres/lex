@@ -38,10 +38,19 @@ defmodule Lex.Access.Telegram.Sync do
   end
 
   def refresh_source(source) do
-    identities =
-      ExternalIdentity |> Ash.Query.filter(provider == :telegram) |> Ash.read!(authorize?: false)
+    active? =
+      Source
+      |> Ash.Query.filter(id == ^source.id and ^active_source())
+      |> Ash.exists?(authorize?: false)
 
-    Enum.each(identities, &schedule(source, &1))
+    if active? do
+      ExternalIdentity
+      |> Ash.Query.filter(provider == :telegram)
+      |> Ash.read!(authorize?: false)
+      |> Enum.each(&schedule(source, &1))
+    end
+
+    :ok
   end
 
   defp schedule(source, identity) do
@@ -79,7 +88,7 @@ defmodule Lex.Access.Telegram.Sync do
       if current.updated_at != job.updated_at do
         []
       else
-        persist(current, job.external_identity, result)
+        persist(current, job.source, job.external_identity, result)
       end
     end)
   end
@@ -99,20 +108,29 @@ defmodule Lex.Access.Telegram.Sync do
         []
       else
         job = Ash.update!(job, %{last_update_id: update_id}, authorize?: false)
-        persist(job, identity, result)
+        persist(job, source, identity, result)
       end
     end)
   end
 
-  defp persist(job, identity, result) do
-    now = DateTime.utc_now()
+  defp persist(job, source, identity, result) do
+    current = Ash.get!(Source, source.id, lock: "FOR UPDATE", authorize?: false)
 
+    # A check started before the bot left must not restore access after it returns.
+    if current.last_update_id == source.last_update_id and Source.available?(current) do
+      now = DateTime.utc_now()
+      schedule_next_check(job, result, now)
+      SourceGrants.observe(current, identity, result, now)
+    else
+      []
+    end
+  end
+
+  defp schedule_next_check(job, result, now) do
     {delay, failures} = interval(result, job.failures)
     next_check_at = if delay, do: DateTime.add(now, delay, :second)
 
     Ash.update!(job, %{next_check_at: next_check_at, failures: failures}, authorize?: false)
-
-    SourceGrants.observe(job.source_id, identity, result, now)
   end
 
   # Retain the webhook cursor while waiting for the next discovery or join.
