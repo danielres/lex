@@ -280,10 +280,10 @@ defmodule Lex.Accounts.Membership do
   end
 
   def get(%Lex.Scope{space: %Space{}} = scope) do
-    if Lex.Access.eligible?(scope.user.id, scope.space.id) do
-      own(scope)
-    else
-      {:ok, nil}
+    case Lex.Access.check_eligibility(scope.user.id, scope.space.id) do
+      {:ok, true} -> own(scope)
+      {:ok, false} -> {:ok, nil}
+      {:error, _reason} = error -> error
     end
   end
 

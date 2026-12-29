@@ -31,10 +31,17 @@ defmodule Lex.Access do
   end
 
   def eligible?(user_id, space_id) do
+    user_id |> eligible_space(space_id) |> Ash.exists?(authorize?: false)
+  end
+
+  def check_eligibility(user_id, space_id) do
+    user_id |> eligible_space(space_id) |> Ash.exists(authorize?: false)
+  end
+
+  defp eligible_space(user_id, space_id) do
     user_id
     |> eligible_spaces()
     |> Ash.Query.filter(id == ^space_id)
-    |> Ash.exists?(authorize?: false)
   end
 
   def eligible_space_ids(nil), do: []
