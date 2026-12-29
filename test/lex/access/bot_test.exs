@@ -20,6 +20,7 @@ defmodule Lex.Access.Telegram.BotTest do
 
   def check("-11", "777"), do: :creator
   def check("-11", "123"), do: :member
+  def check("-11", "456"), do: :unknown
 
   test "the bot's role follows the latest Telegram update" do
     change_role(1, "member")
@@ -47,6 +48,17 @@ defmodule Lex.Access.Telegram.BotTest do
     assert :ok = Telegram.Groups.connect(owner, id)
     assert :ok = Telegram.Sync.run_due()
     assert Access.eligible?(other.user.id, owner.space.id)
+  end
+
+  test "failed ownership checks hide the group and prevent connection" do
+    owner = create_scope()
+    {:ok, _} = Identities.resolve(:telegram, %{"sub" => 456}, owner.user, 1)
+    change_role(1, "member")
+    [source] = Ash.read!(Access.Source, authorize?: false)
+
+    assert %{groups: [], incomplete?: true} = Telegram.Groups.discover(owner, [])
+    assert {:error, :ownership_unverified} = Telegram.Groups.connect(owner, source.id)
+    assert [] == Telegram.Groups.connections(owner)
   end
 
   test "promotion and demotion keep grants, removal requires fresh checks across spaces" do

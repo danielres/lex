@@ -19,11 +19,16 @@ defmodule Lex.Access.Telegram.Groups do
       |> Ash.Query.sort(title: :asc)
       |> Ash.read!(authorize?: false)
       |> Enum.reduce(%{groups: [], incomplete?: false}, fn source, result ->
-        case check(source, identity) do
-          :creator -> %{result | groups: [Map.take(source, [:id, :title]) | result.groups]}
-          :unknown -> %{result | incomplete?: true}
-          {:retry, _} -> %{result | incomplete?: true}
-          _ -> result
+        case verify_creator(source, identity) do
+          :ok ->
+            group = Map.take(source, [:id, :title, :bot_role])
+            %{result | groups: [group | result.groups]}
+
+          {:error, :ownership_unverified} ->
+            %{result | incomplete?: true}
+
+          {:error, :forbidden} ->
+            result
         end
       end)
       |> Map.update!(:groups, &Enum.reverse/1)
@@ -35,9 +40,15 @@ defmodule Lex.Access.Telegram.Groups do
   defp owner?(scope),
     do: Membership.Permissions.check_owner(scope.user.id, scope.space.id) == {:ok, true}
 
-  defp check(source, identity) do
+  defp verify_creator(source, identity) do
     provider = Application.get_env(:lex, :telegram_provider, Lex.Access.Telegram.Provider)
-    provider.check(source.subject, identity.subject)
+
+    case provider.check(source.subject, identity.subject) do
+      :creator -> :ok
+      :unknown -> {:error, :ownership_unverified}
+      {:retry, _} -> {:error, :ownership_unverified}
+      _ -> {:error, :forbidden}
+    end
   end
 
   def connections(scope) do
@@ -56,7 +67,7 @@ defmodule Lex.Access.Telegram.Groups do
          {:ok, id} <- Ecto.UUID.cast(id),
          %{} = identity <- Sync.identity(scope.user.id),
          {:ok, %Source{} = source} <- Ash.get(Source, id, authorize?: false),
-         :creator <- check(source, identity) do
+         :ok <- verify_creator(source, identity) do
       result =
         Changes.apply_changes(fn ->
           current = lock(id)
@@ -93,6 +104,7 @@ defmodule Lex.Access.Telegram.Groups do
       if result == :ok, do: Sync.refresh_source(source)
       result
     else
+      {:error, :ownership_unverified} = error -> error
       _ -> {:error, :forbidden}
     end
   end

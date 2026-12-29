@@ -65,9 +65,19 @@ defmodule LexWeb.AdminLive do
       end
 
     case result do
-      :ok -> {:noreply, reload_groups(socket)}
-      _ -> {:noreply, Toast.put_toast(socket, :error, "Could not update group access.")}
+      :ok ->
+        {:noreply, reload_groups(socket)}
+
+      {:error, :ownership_unverified} ->
+        {:noreply, Toast.put_toast(socket, :error, ownership_warning())}
+
+      _ ->
+        {:noreply, Toast.put_toast(socket, :error, "Could not update group access.")}
     end
+  end
+
+  defp ownership_warning do
+    "Telegram couldn’t confirm group ownership. Try again later or make the bot an administrator and retry."
   end
 
   @impl true
@@ -77,12 +87,12 @@ defmodule LexWeb.AdminLive do
       <section data-testid="telegram-groups" class="mb-5 rounded border border-base-300 p-4">
         <h2 class="font-semibold">Telegram groups</h2>
         <p class="mt-1 text-sm opacity-70">
-          Link Telegram, then add {@bot_username || "the bot"} as an administrator to a group you created.
-          Connecting a group gives all its members access to this space.
+          Link Telegram, then add {@bot_username || "the bot"} to a Telegram group you own.
+          Connecting the group lets its members join this space.
         </p>
+        <.bot_roles />
         <h3 :if={@groups != []} class="mt-4 text-sm font-semibold">Connected</h3>
-        <div :for={link <- @groups} class="mt-3 flex flex-wrap items-center gap-2">
-          <span class="mr-auto">{link.source.title}</span>
+        <.group_row :for={link <- @groups} group={link.source}>
           <button
             type="button"
             class="btn btn-sm"
@@ -94,7 +104,7 @@ defmodule LexWeb.AdminLive do
           >
             Disconnect
           </button>
-        </div>
+        </.group_row>
         <div aria-live="polite" class="mt-4">
           <.async_result :let={discovery} assign={@discovery}>
             <:loading>
@@ -104,24 +114,23 @@ defmodule LexWeb.AdminLive do
               <p class="text-sm text-warning">Could not load Telegram groups. Reload to try again.</p>
             </:failed>
             <h3 :if={discovery.groups != []} class="text-sm font-semibold">Available</h3>
-            <div :for={item <- discovery.groups} class="mt-2 flex items-center justify-between">
-              {item.title}
+            <.group_row :for={group <- discovery.groups} group={group}>
               <button
                 type="button"
                 class="btn btn-primary btn-sm"
-                id={"connect-#{item.id}"}
+                id={"connect-#{group.id}"}
                 data-testid="connect"
                 phx-click="connect"
-                phx-value-id={item.id}
+                phx-value-id={group.id}
                 data-confirm="Give all group members access to this space?"
               >Connect</button>
-            </div>
+            </.group_row>
             <p
               :if={discovery.incomplete?}
               data-testid="discovery-incomplete"
               class="mt-2 text-sm text-warning"
             >
-              Telegram could not verify some groups. Reload to try again.
+              {ownership_warning()}
             </p>
           </.async_result>
         </div>
@@ -130,6 +139,51 @@ defmodule LexWeb.AdminLive do
         <WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
       </section>
     </This.Layout.page>
+    """
+  end
+
+  attr :group, :map, required: true
+  slot :inner_block, required: true
+
+  defp group_row(assigns) do
+    ~H"""
+    <div class="mt-3 flex flex-wrap items-center gap-2">
+      <span class="wrap-anywhere">{@group.title}</span>
+      <span
+        class={["badge badge-sm mr-auto", @group.bot_role == :unavailable && "badge-warning"]}
+        data-testid="telegram-bot-role"
+      >
+        <span class="sr-only">Bot role</span>
+        {bot_role_label(@group.bot_role)}
+      </span>
+      {render_slot(@inner_block)}
+    </div>
+    """
+  end
+
+  defp bot_role_label(:member), do: "Member"
+  defp bot_role_label(:administrator), do: "Administrator"
+  defp bot_role_label(:unavailable), do: "Unavailable"
+
+  defp bot_roles(assigns) do
+    ~H"""
+    <details class="mt-2 text-sm">
+      <summary class="clickable">Which role should I give the bot?</summary>
+      <div class="mt-2 space-y-2">
+        <p>
+          As a <strong>member</strong>
+          with privacy mode on, the bot can’t read ordinary conversations.
+          Lex checks membership periodically, so access changes can take time.
+          New members may need to click “Refresh access” on Home.
+          Telegram doesn’t guarantee these checks will work.
+        </p>
+        <p>
+          As an <strong>administrator</strong>, the bot can read group messages.
+          Lex requests only membership updates. Access usually changes as soon as someone joins or leaves.
+        </p>
+        <p>You can change the bot’s role in Telegram at any time.</p>
+      </div>
+    </details>
     """
   end
 end

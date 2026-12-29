@@ -59,33 +59,47 @@ defmodule LexWeb.AdminLiveTest do
     end)
 
     {:ok, _} = Lex.Accounts.Identities.resolve(:telegram, %{"sub" => 777}, user, 1)
-    assert :ok = add_bot(-12, "Unverified")
-    assert :ok = add_bot(-13, "Not mine")
+    assert :ok = set_bot_role(-12, "Unverified", "member")
+    assert :ok = set_bot_role(-13, "Not mine", "administrator")
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     render_async(view)
     assert has_element?(view, "[data-testid=discovery-incomplete]")
     refute has_element?(view, "[data-testid=connect]")
 
-    assert :ok = add_bot(-11, "My group")
+    assert :ok = set_bot_role(-11, "My group", "member")
     render_async(view)
     assert has_element?(view, "[data-testid=telegram-groups]", "My group")
+    assert has_element?(view, "[data-testid=telegram-bot-role]", "Member")
     assert has_element?(view, "[data-testid=connect]")
     refute has_element?(view, "[data-testid=telegram-groups]", "Not mine")
     refute has_element?(view, "[data-testid=telegram-groups]", "Unverified")
     view |> element("[data-testid=connect]") |> render_click()
     render_async(view)
     refute has_element?(view, "[data-testid=connect]")
+
+    assert :ok = set_bot_role(-11, "My group", "administrator")
+    render_async(view)
+    assert has_element?(view, "[data-testid=telegram-bot-role]", "Administrator")
+
+    assert :ok = set_bot_role(-11, "My group", "left")
+    render_async(view)
+    assert has_element?(view, "[data-testid=telegram-bot-role]", "Unavailable")
+
+    assert :ok = set_bot_role(-11, "My group", "member")
+    render_async(view)
+    assert has_element?(view, "[data-testid=telegram-bot-role]", "Member")
+
     view |> element("[data-testid=disconnect]") |> render_click()
     render_async(view)
     assert has_element?(view, "[data-testid=connect]")
   end
 
-  defp add_bot(id, title) do
+  defp set_bot_role(id, title, role) do
     Lex.Access.Telegram.Bot.receive_update(%{
-      "update_id" => -id,
+      "update_id" => System.unique_integer([:positive, :monotonic]),
       "my_chat_member" => %{
-        "chat" => %{"id" => id, "title" => title, "type" => "group"},
-        "new_chat_member" => %{"status" => "administrator"}
+        "chat" => %{"id" => id, "title" => title, "type" => "supergroup"},
+        "new_chat_member" => %{"status" => role}
       }
     })
   end
