@@ -6,10 +6,7 @@ defmodule LexWeb.Live.WhitelistedEmails do
   alias Lex.Accounts.Membership
   alias LexWeb.Layouts
 
-  def on_mount(_, _, socket) do
-    if connected?(socket), do: Membership.subscribe_profiles(socket.assigns.scope)
-    close(socket)
-  end
+  def on_mount(_, _, socket), do: close(socket)
 
   @impl true
   def handle_info(

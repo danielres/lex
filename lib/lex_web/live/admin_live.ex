@@ -5,6 +5,7 @@ defmodule LexWeb.AdminLive do
   alias __MODULE__, as: This
   alias Lex.Access.Telegram.Bot
   alias Lex.Access.Telegram.Groups
+  alias Lex.Accounts.Membership
   alias Lex.Scope
   alias LexWeb.Live.WhitelistedEmails
   alias LexWeb.Router.Path
@@ -19,7 +20,10 @@ defmodule LexWeb.AdminLive do
 
     socket =
       if scope |> Scope.space_owner?() do
-        if connected?(socket), do: Bot.subscribe_groups()
+        if connected?(socket) do
+          Bot.subscribe_groups()
+          Membership.subscribe_profiles(scope)
+        end
 
         socket
         |> delegate_mount(params, session)

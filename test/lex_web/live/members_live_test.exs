@@ -30,6 +30,20 @@ defmodule LexWeb.MembersLiveTest do
     assert member_scope.membership.status == :active
   end
 
+  test "the open directory follows joins, disables and re-enables", %{conn: conn, scope: scope} do
+    {:ok, view, _} = live(conn, ~p"/test-space/members")
+    view |> element("[data-testid=manage-access-button]") |> render_click()
+
+    guest = add_member(scope, create_user("Guest"), "New member")
+    assert has_element?(view, "[data-testid=membership]", "New member")
+
+    {:ok, disabled} = Membership.disable(scope, guest.membership)
+    refute has_element?(view, "[data-testid=membership]", "New member")
+
+    {:ok, _} = Membership.enable(scope, disabled)
+    assert has_element?(view, "[data-testid=membership]", "New member")
+  end
+
   test "invited members are redirected to onboarding", %{conn: conn, scope: scope} do
     user = create_user("Invited Member")
     scope |> grant_access(user)

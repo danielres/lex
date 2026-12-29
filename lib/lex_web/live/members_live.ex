@@ -3,15 +3,18 @@ defmodule LexWeb.MembersLive do
   use LiveDelegate
 
   alias __MODULE__, as: This
+  alias Lex.Accounts.Membership
   alias LexWeb.Live.WhitelistedEmails
   alias LexWeb.UI
 
-  delegate(:memberships, This.Memberships, info: false)
+  delegate(:memberships, This.Memberships, info: :all)
   delegate(:whitelisted_emails, WhitelistedEmails, info: :all)
   delegate(:ui, UI)
 
   @impl true
   def mount(params, session, socket) do
+    if connected?(socket), do: Membership.subscribe_profiles(socket.assigns.scope)
+
     socket = socket |> delegate_mount(params, session)
     {:ok, socket}
   end
