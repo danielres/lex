@@ -13,11 +13,11 @@ or database query plan was available for this review.
 | Operation | Work today |
 | --- | --- |
 | Sign in with a linked Telegram identity or refresh Home | Schedule a check for each available, claimed group with a live space connection. |
-| Connect a group | Schedule a check for every linked Telegram identity, including people in unrelated spaces. |
+| Connect a group or re-add the bot to a connected group | Schedule a check for every linked Telegram identity, including people in unrelated spaces. |
 | Renew access | Recheck confirmed identity–group pairs every 15 minutes by default. Multiple spaces sharing a group share the check. |
 | Change a grant | Notify the affected account of changes to its spaces. |
 | Lose a group or expire many grants | Collect affected accounts and notify them after commit. |
-| Change the bot's group status | Every open Access admin view may repeat group discovery. |
+| Switch between member and administrator | Every open Access admin view may repeat group discovery. Existing grants stay valid. |
 
 **Example.** With 1,000 linked identities, 50 groups and two memberships per
 person, polling every possible pair would cost 50,000 checks per cycle. Once
@@ -47,13 +47,13 @@ even before the worker makes its first request. Measure scheduling duration
 separately from queue delay. If needed, select only IDs and queue work in
 bounded batches. Preserve the unique pair and retry deadlines.
 
-[Bot](lib/lex/access/telegram/bot.ex) broadcasts bot status events globally,
-including when a duplicate produced no change. Ordinary member events skip
-this broadcast. Ten open admin views with 50 candidates each could trigger
-500 calls to [Groups.discover/2](lib/lex/access/telegram/groups.ex).
+[Bot](lib/lex/access/telegram/bot.ex) broadcasts new bot status events
+globally. Duplicate and outdated events skip this broadcast. Ten open
+admin views with 50 candidates each could trigger 500 ownership checks
+across ten calls to [Groups.discover/2](lib/lex/access/telegram/groups.ex).
 An unclaimed group has no space to target. If this becomes frequent, first
 consider sending just the changed group ID. Alternatively, investigate
-resolving the creator when the bot becomes an administrator and notifying
+resolving the creator when the bot joins the Telegram group and notifying
 that identity's sessions. Handle transfers and recheck ownership at connection.
 
 ## 2. Telegram throughput and expiry
@@ -125,10 +125,11 @@ cost and query time before adopting them.
 
 ### 3.2. Keep transactions short
 
-The worker calls Telegram before locking the verification row. It checks
-`updated_at` again so a stale poll can be discarded. Applying an observation
-locks the source and current grant. This serializes updates to a popular
-group even for different members.
+The worker calls Telegram before locking the verification row. It discards
+the result if the verification’s `updated_at` or the source’s `last_update_id`
+changed during the call. Applying an observation locks the source and
+current grant. This serializes updates to a popular group even for
+different members.
 
 Expiry locks all stale grants in a single transaction. Disconnecting one space
 currently builds all affected pairs for the group before filtering to that space.

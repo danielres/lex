@@ -4,8 +4,8 @@ Lex uses the same bot for two things.
 
 - **Sign-in.** The bot’s login domain tells Telegram where people can
   sign in or link their Telegram account.
-- **Group access.** Telegram sends membership changes to the bot’s
-  webhook. This is how Lex discovers groups.
+- **Group access.** Lex discovers Telegram groups through the bot’s
+  webhook and checks who belongs to each connected group.
 
 Sign-in can work even when the webhook is missing. For how group
 membership affects access to a space, see [auth.md](auth.md).
@@ -60,9 +60,9 @@ one, so use separate bots for development and production.
 In another Bash terminal with the same environment, register the
 [webhook] for just two types of [updates].
 
-- `my_chat_member` tells Lex when the bot joins, leaves or becomes an
-  administrator of a Telegram group.
-- `chat_member` tells Lex when someone’s membership changes.
+- `my_chat_member` tells Lex when the bot joins, leaves or changes roles.
+- `chat_member` tells Lex when someone else joins or leaves. Telegram
+  sends these updates only when the bot is an administrator.
 
 ```bash
 curl -sS --config - \
@@ -92,13 +92,18 @@ Check that `result.url` is `https://<your host>/webhooks/telegram` and
 
 1. Make sure you own the Lex space and the Telegram account linked to
    your Lex account owns the Telegram group.
-2. Add the bot to the Telegram group and make it an administrator.
-   Administrators can read group messages. The webhook above requests
-   only membership updates.
+2. Add the bot to the Telegram group. Choose its role in Telegram.
+   - **Member.** Keep [privacy mode] enabled in @BotFather so the bot
+     can’t read ordinary conversations. Lex checks membership periodically.
+   - **Administrator.** Promote the bot for faster access changes when
+     people join or leave. Administrators can read group messages even
+     with privacy mode enabled. Lex requests only membership updates.
 3. In the Lex space, open **Admin → Access → Telegram groups**.
-   Find the group under **Available** and click **Connect**.
+   Find the group under **Available**, check the role badge and click
+   **Connect**.
 
-Members of the Telegram group can now join the Lex space.
+You can change the bot’s role later without reconnecting the group.
+Telegram only [guarantees membership checks] for administrator bots.
 
 ## 4. When the tunnel hostname changes
 
@@ -120,12 +125,13 @@ domain all match. Restart Phoenix after changing `PHX_HOST`.
 **Group missing from Admin → Access**
 
 Check the ownership requirements in section 3. Being a Telegram group
-administrator alone is insufficient. Verify the bot is an administrator
-and check the webhook URL and update types.
+administrator alone is insufficient. If Lex can’t confirm ownership,
+retry later or promote the bot to administrator and retry.
 
-If the bot was promoted before the webhook worked, Lex may have missed
-the event. For a group you haven’t connected yet, demote the bot and
-promote it again. Look for these lines in the Phoenix logs.
+If you added the bot before the webhook worked, check the [webhook
+status](#check-webhook-status). For a group you haven’t connected yet,
+remove and re-add the bot, then restore its intended role. Look for
+these lines in the Phoenix logs.
 
 ```text
 POST /webhooks/telegram
@@ -145,9 +151,19 @@ Check that Phoenix has `TELEGRAM_WEBHOOK_SECRET` and that the shell
 registering the webhook uses the same value. Reload both environments,
 restart Phoenix and register the webhook again.
 
+**A connected group shows “Unavailable”**
+
+Check that the bot is still a member or administrator of the Telegram
+group. Removing the bot suspends access through that group in every
+connected space. Adding it back triggers fresh membership checks.
+
 **Access changes are delayed**
 
-Lex checks group membership every 15 minutes by default. Failed checks
+With a member bot, people who join or rejoin a Telegram group may need
+to click **Refresh access** on Home. Once Telegram confirms someone has
+left, Lex stops checking that person’s membership in the group.
+
+Lex rechecks confirmed members every 15 minutes by default. Failed checks
 retry after 1 minute, then 5 minutes, then every 15 minutes. Telegram can
 request a longer delay. A successful check keeps the grant valid for
 one hour by default.
@@ -161,3 +177,5 @@ failed checks and the oldest overdue verification. See [scaling.md](scaling.md).
 [webhook]: https://core.telegram.org/bots/api#setwebhook
 [updates]: https://core.telegram.org/bots/api#update
 [webhook status]: https://core.telegram.org/bots/api#getwebhookinfo
+[privacy mode]: https://core.telegram.org/bots/features#privacy-mode
+[guarantees membership checks]: https://core.telegram.org/bots/api#getchatmember

@@ -63,14 +63,12 @@ Before connecting the group, Charlie must meet three requirements.
 - Be the creator of the Hikers Telegram group.
 - Link Telegram to his Lex account.
 
-1. Charlie adds the Lex bot to the Hikers Telegram group.
+1. Charlie adds the Lex bot to the Hikers Telegram group as a
+   [member or administrator](#33-telegram-bot-roles).
 2. In the Gardeners space, he opens **Admin → Access** and clicks "Connect"
    next to the Hikers Telegram group.
 
 Anyone in the Hikers Telegram group can now join the Gardeners space.
-
-> Lex currently requires the bot to be a group administrator.
-> [Support for both bot roles](#33-telegram-bot-roles) is planned.
 
 ### 2.3. Bob chooses "Continue with Telegram"
 
@@ -97,8 +95,8 @@ Two Telegram groups give Bob access to the Gardeners space.
 
 1. Bob leaves the Hikers Telegram group. He keeps access through the
    Cyclists Telegram group.
-2. Bob leaves the Cyclists Telegram group. He loses access to
-   the Gardeners space.
+2. Bob leaves the Cyclists Telegram group. He loses access to the
+   Gardeners space once Lex confirms he’s left both Telegram groups.
 
 Bob’s profile and ratings remain visible. If he rejoins either Telegram
 group, he can enter the Gardeners space again with the same privileges.
@@ -119,12 +117,12 @@ stay unchanged unless an administrator edits them.
 
 ### 3.3. Telegram bot roles
 
-**Planned behavior.** Charlie can change the bot’s role in Telegram
-without reconnecting the group or interrupting anyone’s access.
+Charlie can switch between these roles in Telegram without reconnecting
+the group or resetting anyone’s access.
 
 - **Member.** With [privacy mode] enabled, the bot can’t read ordinary
-  conversations. Lex checks membership periodically. New members may need
-  to click "Refresh access" on Home.
+  conversations. Lex checks existing members periodically. People who
+  join or rejoin may need to click "Refresh access" on Home.
 - **Administrator.** The bot can read group messages. Telegram also sends
   [membership updates], so access usually changes immediately.
 
@@ -134,7 +132,8 @@ With a member bot, failed checks can delay or interrupt access.
 ### 3.4. What if Charlie disconnects the Hikers Telegram group?
 
 - **Disconnect** ends access through that group for one space.
-- **Removing the bot** suspends access through that Telegram group.
+- **Removing the bot** suspends access through that Telegram group in
+  every connected space. When the bot returns, Lex checks membership again.
 
 Other grants still count in each space.
 
