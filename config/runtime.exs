@@ -23,6 +23,11 @@ end
 config :lex, LexWeb.Endpoint, http: [port: String.to_integer(System.get_env("PORT", "4000"))]
 
 if config_env() == :dev do
+  # Use the public HTTPS host for login callbacks when developing through a tunnel.
+  if host = System.get_env("PHX_HOST") do
+    config :lex, LexWeb.Endpoint, url: [host: host, port: 443, scheme: "https"]
+  end
+
   # Reload browser tabs when matching files change.
   config :lex, LexWeb.Endpoint,
     live_reload: [

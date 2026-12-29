@@ -2,36 +2,27 @@ import Config
 config :ash, policies: [show_policy_breakdowns?: true]
 
 # Configure your database
-# database_connection =
-#   case System.get_env("PGHOST") do
-#     "/" <> _path = socket_dir -> [socket_dir: socket_dir]
-#     hostname when is_binary(hostname) -> [hostname: hostname]
-#     nil -> [hostname: "localhost"]
-#   end
-#
-# config :lex,
-#        Lex.Repo,
-#        Keyword.merge(
-#          [
-#            port: String.to_integer(System.get_env("PGPORT", "5432")),
-#            username: "postgres",
-#            password: "postgres",
-#            database: "lex_dev",
-#            pool_size: 10,
-#            stacktrace: true,
-#            show_sensitive_data_on_connection_error: true
-#          ],
-#          database_connection
-#        )
+database_connection =
+  case System.get_env("PGHOST") do
+    "/" <> _path = socket_dir -> [socket_dir: socket_dir]
+    hostname when is_binary(hostname) -> [hostname: hostname]
+    nil -> [hostname: "localhost"]
+  end
 
-config :lex, Lex.Repo,
-  username: "postgres",
-  password: "postgres",
-  hostname: "localhost",
-  database: "lex_dev",
-  stacktrace: true,
-  show_sensitive_data_on_connection_error: true,
-  pool_size: 10
+config :lex,
+       Lex.Repo,
+       Keyword.merge(
+         [
+           port: String.to_integer(System.get_env("PGPORT", "5432")),
+           username: "postgres",
+           password: "postgres",
+           database: "lex_dev",
+           pool_size: 10,
+           stacktrace: true,
+           show_sensitive_data_on_connection_error: true
+         ],
+         database_connection
+       )
 
 # For development, we disable any cache and enable
 # debugging and code reloading.
@@ -48,7 +39,7 @@ config :lex, LexWeb.Endpoint,
   debug_errors: true,
   secret_key_base: "74PQCsTS/aa6Yd//XzAuUTP/4K3S5dd0Ct6rC4m0nkwdiLUjcur9a5hYlVc2sWL3",
   watchers: [
-    esbuild: {Esbuild, :install_and_run, [:lex, ~w(--sourcemap=inline --watch)]},
+    esbuild: {Esbuild, :install_and_run, [:lex, ~w(--sourcemap --watch)]},
     tailwind: {Tailwind, :install_and_run, [:lex, ~w(--watch)]}
   ]
 
