@@ -2,12 +2,13 @@ defmodule Lex.Access.Telegram.Worker do
   use GenServer
   alias Lex.Access.SourceGrants
   alias Lex.Access.Telegram.Sync
+  alias Lex.ProviderConfig
 
   def child_spec(mode), do: %{id: {__MODULE__, mode}, start: {__MODULE__, :start_link, [mode]}}
 
   def start_link(mode) do
     enabled? = Application.get_env(:lex, :telegram_sync, true)
-    configured? = mode == :expire or System.get_env("TELEGRAM_BOT_TOKEN") not in [nil, ""]
+    configured? = mode == :expire or ProviderConfig.telegram_auth_enabled?()
 
     if enabled? and configured? do
       GenServer.start_link(__MODULE__, mode)

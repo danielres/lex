@@ -36,6 +36,15 @@ defmodule LexWeb.ConnCase do
     {:ok, conn: Phoenix.ConnTest.build_conn()}
   end
 
+  def set_test_env(name, value) do
+    previous = System.get_env(name)
+    System.put_env(name, value)
+
+    ExUnit.Callbacks.on_exit(fn ->
+      if previous, do: System.put_env(name, previous), else: System.delete_env(name)
+    end)
+  end
+
   def authenticate(%{conn: conn}) do
     current_user = Lex.DataCase.create_user()
     conn = log_in_user(conn, current_user)

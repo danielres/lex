@@ -1,12 +1,13 @@
 defmodule Lex.Access.Telegram.Provider do
   @moduledoc "Telegram membership observations. Unavailable data never establishes a departure."
 
+  alias Lex.ProviderConfig
   alias Lex.RateLimiter
 
   @request_interval_ms 100
 
   def check(group, subject) do
-    with {:ok, token} <- System.fetch_env("TELEGRAM_BOT_TOKEN"),
+    with {:ok, token} <- ProviderConfig.telegram_bot_token(),
          :ok <- RateLimiter.wait(:telegram, @request_interval_ms),
          {:ok, %Req.Response{status: 200, body: %{"ok" => true, "result" => result}}} <-
            Req.get("https://api.telegram.org/bot#{token}/getChatMember",

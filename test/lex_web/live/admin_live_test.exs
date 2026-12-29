@@ -29,8 +29,9 @@ defmodule LexWeb.AdminLiveTest do
   end
 
   test "the owner can add and remove a whitelisted email without a user directory", %{conn: conn} do
+    set_test_env("TELEGRAM_BOT_TOKEN", "")
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
-    assert has_element?(view, "[data-testid=telegram-groups]")
+    refute has_element?(view, "[data-testid=telegram-groups]")
     assert has_element?(view, "[data-testid=whitelist-email]")
 
     view
@@ -47,6 +48,7 @@ defmodule LexWeb.AdminLiveTest do
   def check(_, _), do: :member
 
   test "Access discovers groups on mount and after bot updates", %{conn: conn, current_user: user} do
+    set_test_env("TELEGRAM_BOT_TOKEN", "123456:example")
     previous = Application.fetch_env(:lex, :telegram_provider)
     Application.put_env(:lex, :telegram_provider, __MODULE__)
 

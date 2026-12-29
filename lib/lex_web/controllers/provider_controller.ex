@@ -4,7 +4,7 @@ defmodule LexWeb.ProviderController do
   alias Assent.Strategy.Telegram
   alias Lex.Accounts.Identities
   alias Lex.Accounts.User
-  alias LexWeb.ProviderConfig
+  alias Lex.ProviderConfig
   require Logger
 
   def start(conn, %{"provider" => provider}) do
@@ -19,7 +19,7 @@ defmodule LexWeb.ProviderController do
   end
 
   defp start_login(conn, "google") do
-    with {:ok, config} <- ProviderConfig.config(:google),
+    with {:ok, config} <- google_config(),
          {:ok, %{url: url, session_params: state}} <- Google.authorize_url(config) do
       begin_login(conn, :google, state, url)
     else
@@ -31,13 +31,11 @@ defmodule LexWeb.ProviderController do
     state = Base.url_encode64(:crypto.strong_rand_bytes(32))
     origin = LexWeb.Endpoint.url()
 
-    with {:ok, token} <- ProviderConfig.config(:telegram),
+    return_to = origin <> "/sign-in?state=" <> state
+
+    with {:ok, token} <- ProviderConfig.telegram_bot_token(),
          {:ok, %{url: url}} <-
-           Telegram.authorize_url(
-             bot_token: token,
-             origin: origin,
-             return_to: origin <> "/sign-in?state=" <> state
-           ) do
+           Telegram.authorize_url(bot_token: token, origin: origin, return_to: return_to) do
       begin_login(conn, :telegram, state, url)
     else
       error -> failed(conn, :telegram, :start, error)
@@ -45,6 +43,13 @@ defmodule LexWeb.ProviderController do
   end
 
   defp start_login(conn, _), do: failed(conn, :unknown, :start, :unsupported_provider)
+
+  defp google_config do
+    with {:ok, credentials} <- ProviderConfig.google_credentials() do
+      {:ok,
+       Keyword.put(credentials, :redirect_uri, LexWeb.Endpoint.url() <> "/login/google/callback")}
+    end
+  end
 
   defp begin_login(conn, provider, state, url) do
     conn |> put_session(:login, {provider, actor_id(conn), state}) |> redirect(external: url)
@@ -60,7 +65,8 @@ defmodule LexWeb.ProviderController do
 
     with {:ok, state} <- login_state(pending, provider, id),
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
-      :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
+      if ProviderConfig.telegram_auth_enabled?(),
+        do: Lex.Access.Telegram.Sync.refresh_user(user.id)
 
       destination = if id, do: ~p"/account", else: get_session(conn, :return_to) || ~p"/"
 
@@ -100,7 +106,7 @@ defmodule LexWeb.ProviderController do
   defp safe_reason(_), do: :unknown
 
   defp authenticate(:google, state, params, actor) do
-    with {:ok, config} <- step(ProviderConfig.config(:google), :config),
+    with {:ok, config} <- step(google_config(), :config),
          config = Keyword.put(config, :session_params, state),
          {:ok, %{user: claims}} <- step(Google.callback(config, params), :callback),
          {:ok, user} <- step(Identities.resolve(:google, claims, actor, nil), :identity),
@@ -110,10 +116,12 @@ defmodule LexWeb.ProviderController do
   end
 
   defp authenticate(:telegram, state, %{"state" => state, "telegram" => params}, actor) do
-    strategy = AshAuthentication.Info.strategy!(User, :telegram)
+    with {:ok, _token} <- step(ProviderConfig.telegram_bot_token(), :config) do
+      strategy = AshAuthentication.Info.strategy!(User, :telegram)
 
-    AshAuthentication.Strategy.action(strategy, :sign_in, params, actor: actor)
-    |> step(:sign_in)
+      AshAuthentication.Strategy.action(strategy, :sign_in, params, actor: actor)
+      |> step(:sign_in)
+    end
   end
 
   defp authenticate(:telegram, _, _, _), do: {:error, :callback, :invalid_payload_or_state}

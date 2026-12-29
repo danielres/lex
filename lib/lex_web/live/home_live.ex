@@ -24,7 +24,9 @@ defmodule LexWeb.HomeLive do
     end
 
     space_form = scope |> space_form()
-    telegram? = not is_nil(Sync.identity(scope.user.id))
+
+    telegram? =
+      Lex.ProviderConfig.telegram_auth_enabled?() and not is_nil(Sync.identity(scope.user.id))
 
     socket =
       socket

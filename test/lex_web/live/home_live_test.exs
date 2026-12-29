@@ -13,6 +13,7 @@ defmodule LexWeb.HomeLiveTest do
     conn: conn,
     current_user: user
   } do
+    set_test_env("TELEGRAM_BOT_TOKEN", "123456:example")
     owner = create_scope("Garden", create_user("Owner"))
     {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
 

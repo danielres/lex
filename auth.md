@@ -164,6 +164,9 @@ Other grants still count in each space.
 
 ### 5.1. Provider setup
 
+You can enable Google, Telegram or both. A missing or blank credential
+disables that provider. Restart Lex after changing credentials.
+
 Use the public HTTPS host for callbacks.
 Keep secrets and callback query strings out of logs.
 
@@ -172,6 +175,8 @@ Keep secrets and callback query strings out of logs.
   - Register `https://<host>/login/google/callback`.
 
 - **Telegram**
+  - Set `TELEGRAM_BOT_TOKEN`. Without it, Lex hides group management and
+    refresh controls. Existing Telegram grants still expire.
   - Follow [Telegram setup](telegram.md) for the bot, login domain and webhook.
 
 ### 5.2. Why is a space missing?

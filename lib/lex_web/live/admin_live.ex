@@ -20,21 +20,30 @@ defmodule LexWeb.AdminLive do
 
     socket =
       if scope |> Scope.space_owner?() do
-        if connected?(socket) do
-          Bot.subscribe_groups()
-          Membership.subscribe_profiles(scope)
-        end
+        if connected?(socket), do: Membership.subscribe_profiles(scope)
 
         socket
         |> delegate_mount(params, session)
         |> WhitelistedEmails.open()
-        |> assign(:bot_username, Bot.username())
-        |> reload_groups()
+        |> mount_telegram()
       else
         socket |> redirect(to: Path.members(scope))
       end
 
     {:ok, socket}
+  end
+
+  defp mount_telegram(socket) do
+    if Lex.ProviderConfig.telegram_auth_enabled?() do
+      if connected?(socket), do: Bot.subscribe_groups()
+
+      socket
+      |> assign(:telegram?, true)
+      |> assign(:bot_username, Bot.username())
+      |> reload_groups()
+    else
+      assign(socket, :telegram?, false)
+    end
   end
 
   defp reload_groups(socket) do
@@ -58,6 +67,10 @@ defmodule LexWeb.AdminLive do
   def handle_info({Bot, :groups_changed}, socket), do: {:noreply, reload_groups(socket)}
 
   @impl true
+  def handle_event(event, _, %{assigns: %{telegram?: false}} = socket)
+      when event in ["connect", "disconnect"],
+      do: {:noreply, socket}
+
   def handle_event(event, %{"id" => id}, socket)
       when event in ["connect", "disconnect"] do
     scope = socket.assigns.scope
@@ -88,7 +101,11 @@ defmodule LexWeb.AdminLive do
   def render(assigns) do
     ~H"""
     <This.Layout.page active={:access} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
-      <section data-testid="telegram-groups" class="mb-5 rounded border border-base-300 p-4">
+      <section
+        :if={@telegram?}
+        data-testid="telegram-groups"
+        class="mb-5 rounded border border-base-300 p-4"
+      >
         <h2 class="font-semibold">Telegram groups</h2>
         <p class="mt-1 text-sm opacity-70">
           Link Telegram, then add {@bot_username || "the bot"} to a Telegram group you own.
