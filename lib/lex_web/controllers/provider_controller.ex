@@ -5,13 +5,14 @@ defmodule LexWeb.ProviderController do
   alias Lex.Accounts.Identities
   alias Lex.Accounts.User
   alias LexWeb.ProviderConfig
+  require Logger
 
   def start(conn, %{"provider" => "google"}) do
     with {:ok, config} <- ProviderConfig.config(:google),
          {:ok, %{url: url, session_params: state}} <- Google.authorize_url(config) do
       begin_login(conn, :google, state, url)
     else
-      _ -> failed(conn)
+      error -> failed(conn, :google, :start, error)
     end
   end
 
@@ -28,25 +29,25 @@ defmodule LexWeb.ProviderController do
            ) do
       begin_login(conn, :telegram, state, url)
     else
-      _ -> failed(conn)
+      error -> failed(conn, :telegram, :start, error)
     end
   end
 
-  def start(conn, _), do: failed(conn)
+  def start(conn, _), do: failed(conn, :unknown, :start, :unsupported_provider)
 
   defp begin_login(conn, provider, state, url) do
     conn |> put_session(:login, {provider, actor_id(conn), state}) |> redirect(external: url)
   end
 
-  def google(conn, params), do: callback(conn, Map.put(params, "provider", "google"))
-  def telegram(conn, _), do: callback(conn, Map.put(conn.body_params, "provider", "telegram"))
+  def google(conn, params), do: callback(conn, :google, params)
+  def telegram(conn, _), do: callback(conn, :telegram, conn.body_params)
 
-  defp callback(conn, params) do
+  defp callback(conn, provider, params) do
     id = actor_id(conn)
     pending = get_session(conn, :login)
     conn = delete_session(conn, :login)
 
-    with {provider, ^id, state} <- pending,
+    with {:ok, state} <- login_state(pending, provider, id),
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
       :ok = Lex.Access.Telegram.Sync.refresh_user(user.id)
 
@@ -58,41 +59,56 @@ defmodule LexWeb.ProviderController do
       |> AshAuthentication.Plug.Helpers.store_in_session(user)
       |> redirect(to: destination)
     else
-      _ -> failed(conn)
+      {:error, stage, reason} -> failed(conn, provider, stage, reason)
     end
   end
 
+  defp login_state({provider, id, state}, provider, id), do: {:ok, state}
+  defp login_state({provider, _, _}, provider, _), do: {:error, :session, :actor_mismatch}
+  defp login_state({_, _, _}, _, _), do: {:error, :session, :provider_mismatch}
+  defp login_state(_, _, _), do: {:error, :session, :missing_login}
+
   defp actor_id(conn), do: conn.assigns.current_user && conn.assigns.current_user.id
 
-  defp failed(conn),
-    do:
-      conn
-      |> put_flash(:error, "Could not verify or link that identity.")
-      |> redirect(to: if(actor_id(conn), do: ~p"/account", else: ~p"/sign-in"))
+  defp failed(conn, provider, stage, reason) do
+    flow = if actor_id(conn), do: :link, else: :sign_in
 
-  defp authenticate(:google, state, %{"provider" => "google"} = params, actor) do
-    with {:ok, config} <- ProviderConfig.config(:google),
-         {:ok, %{user: claims}} <-
-           Google.callback(
-             Keyword.put(config, :session_params, state),
-             Map.delete(params, "provider")
-           ),
-         {:ok, user} <- Identities.resolve(:google, claims, actor, nil),
-         :ok <- Lex.Access.WhitelistedEmails.sync_google(user),
-         {:ok, token, _} <- AshAuthentication.Jwt.token_for_user(user) do
+    Logger.warning(
+      "Authentication failed provider=#{provider} flow=#{flow} stage=#{stage} reason=#{safe_reason(reason)}"
+    )
+
+    conn
+    |> put_flash(:error, "Could not verify or link that identity.")
+    |> redirect(to: if(actor_id(conn), do: ~p"/account", else: ~p"/sign-in"))
+  end
+
+  # Provider errors can contain credentials and personal information.
+  defp safe_reason({:error, reason}), do: safe_reason(reason)
+  defp safe_reason(%exception{}), do: inspect(exception)
+  defp safe_reason(reason) when is_atom(reason), do: reason
+  defp safe_reason(_), do: :unknown
+
+  defp authenticate(:google, state, params, actor) do
+    with {:ok, config} <- step(ProviderConfig.config(:google), :config),
+         config = Keyword.put(config, :session_params, state),
+         {:ok, %{user: claims}} <- step(Google.callback(config, params), :callback),
+         {:ok, user} <- step(Identities.resolve(:google, claims, actor, nil), :identity),
+         :ok <- step(Lex.Access.WhitelistedEmails.sync_google(user), :whitelist),
+         {:ok, token, _} <- step(AshAuthentication.Jwt.token_for_user(user), :token) do
       {:ok, Ash.Resource.put_metadata(user, :token, token)}
     end
   end
 
-  defp authenticate(
-         :telegram,
-         state,
-         %{"provider" => "telegram", "state" => state, "telegram" => params},
-         actor
-       ) do
+  defp authenticate(:telegram, state, %{"state" => state, "telegram" => params}, actor) do
     strategy = AshAuthentication.Info.strategy!(User, :telegram)
+
     AshAuthentication.Strategy.action(strategy, :sign_in, params, actor: actor)
+    |> step(:sign_in)
   end
 
-  defp authenticate(_, _, _, _), do: :error
+  defp authenticate(:telegram, _, _, _), do: {:error, :callback, :invalid_payload_or_state}
+
+  defp step(:error, stage), do: {:error, stage, :error}
+  defp step({:error, reason}, stage), do: {:error, stage, reason}
+  defp step(result, _stage), do: result
 end
