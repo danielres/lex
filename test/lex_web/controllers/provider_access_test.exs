@@ -97,9 +97,8 @@ defmodule LexWeb.ProviderAccessTest do
   test "removing the final whitelisted email removes a connected member", %{conn: conn} do
     owner = create_scope()
     claims = %{"sub" => "google-guest", "email" => "guest@example.org", "email_verified" => true}
-    {:ok, guest} = Identities.resolve(:google, claims, nil, nil)
     assert :ok = WhitelistedEmails.add(owner, claims["email"])
-    :ok = WhitelistedEmails.sync_google(guest)
+    {:ok, guest} = Identities.resolve(:google, claims, nil, nil)
     [entry] = WhitelistedEmails.list(owner)
     scope = %Lex.Scope{space: owner.space, user: guest}
     assert {:ok, nil} = Membership.get(scope)

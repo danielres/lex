@@ -54,28 +54,21 @@ defmodule Lex.Access.WhitelistedEmails do
     Ash.create(WhitelistedEmail, attrs, authorize?: false)
   end
 
-  def sync_google(user) do
-    Changes.apply_changes(fn ->
-      identity =
-        ExternalIdentity
-        |> Ash.Query.filter(user_id == ^user.id and provider == :google)
-        |> Ash.Query.lock("FOR UPDATE")
-        |> Ash.read_one!(authorize?: false)
+  @doc "Sync grants inside the identity transaction and return the changes to publish after commit."
+  def sync_google(%ExternalIdentity{provider: :google} = identity) do
+    email = if identity.email_verified, do: identity.email
 
-      email = if identity.email_verified, do: identity.email
-
-      entries_for(user.id, email)
-      |> Ash.Query.filter(is_nil(removed_at))
-      |> Ash.Query.sort(:id)
-      |> Ash.Query.lock("FOR UPDATE")
-      |> Ash.read!(authorize?: false)
-      |> Enum.flat_map(fn entry ->
-        cond do
-          is_nil(entry.matched_at) -> match_entry(entry, identity)
-          email && Ash.CiString.compare(entry.email, email) == :eq -> []
-          true -> revoke(entry.id, nil)
-        end
-      end)
+    entries_for(identity.user_id, email)
+    |> Ash.Query.filter(is_nil(removed_at))
+    |> Ash.Query.sort(:id)
+    |> Ash.Query.lock("FOR UPDATE")
+    |> Ash.read!(authorize?: false)
+    |> Enum.flat_map(fn entry ->
+      cond do
+        is_nil(entry.matched_at) -> match_entry(entry, identity)
+        email && Ash.CiString.compare(entry.email, email) == :eq -> []
+        true -> revoke(entry.id, nil)
+      end
     end)
   end
 

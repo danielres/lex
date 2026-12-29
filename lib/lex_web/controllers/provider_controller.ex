@@ -104,7 +104,6 @@ defmodule LexWeb.ProviderController do
          config = Keyword.put(config, :session_params, state),
          {:ok, %{user: claims}} <- step(Google.callback(config, params), :callback),
          {:ok, user} <- step(Identities.resolve(:google, claims, actor, nil), :identity),
-         :ok <- step(Lex.Access.WhitelistedEmails.sync_google(user), :whitelist),
          {:ok, token, _} <- step(AshAuthentication.Jwt.token_for_user(user), :token) do
       {:ok, Ash.Resource.put_metadata(user, :token, token)}
     end

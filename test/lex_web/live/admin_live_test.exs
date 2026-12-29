@@ -15,10 +15,9 @@ defmodule LexWeb.AdminLiveTest do
   test "the whitelist shows when a matched account joins", %{conn: conn, scope: owner} do
     email = "guest@example.org"
     claims = %{"sub" => "google-1", "email" => email, "email_verified" => true}
-    {:ok, guest} = Lex.Accounts.Identities.resolve(:google, claims, nil, nil)
     :ok = Lex.Access.WhitelistedEmails.add(owner, email)
     assert [%{joined?: false}] = Lex.Access.WhitelistedEmails.invitations(owner)
-    :ok = Lex.Access.WhitelistedEmails.sync_google(guest)
+    {:ok, guest} = Lex.Accounts.Identities.resolve(:google, claims, nil, nil)
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     assert has_element?(view, "[data-testid=invitation-status]", "Invited")
     scope = %Lex.Scope{space: owner.space, user: guest}

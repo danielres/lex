@@ -9,7 +9,6 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = WhitelistedEmails.add(owner, "Ada@example.org")
     claims = %{"sub" => "google-1", "email" => "ada@example.org"}
     {:ok, user} = Identities.resolve(:google, claims, nil, nil)
-    assert :ok = WhitelistedEmails.sync_google(user)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     [pending] = WhitelistedEmails.list(owner)
     assert pending.inserted_at
@@ -20,7 +19,6 @@ defmodule Lex.Access.EligibilityTest do
       Identities.resolve(:google, Map.put(claims, "email_verified", true), nil, nil)
 
     assert returning.id == user.id
-    assert :ok = WhitelistedEmails.sync_google(user)
     assert Lex.Access.eligible?(user.id, owner.space.id)
     [entry] = WhitelistedEmails.list(owner)
     assert entry.id == pending.id
@@ -44,15 +42,35 @@ defmodule Lex.Access.EligibilityTest do
     {:ok, user} = Identities.resolve(:google, claims, nil, nil)
     :ok = WhitelistedEmails.add(owner, claims["email"])
     refute Lex.Access.eligible?(user.id, owner.space.id)
-    :ok = WhitelistedEmails.sync_google(user)
+    {:ok, _} = Identities.resolve(:google, claims, nil, nil)
     assert Lex.Access.eligible?(user.id, owner.space.id)
 
     {:ok, _} = Identities.resolve(:google, %{claims | "email" => "new@example.org"}, nil, nil)
-    :ok = WhitelistedEmails.sync_google(user)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     {:ok, other} = Identities.resolve(:google, %{claims | "sub" => "other"}, nil, nil)
-    :ok = WhitelistedEmails.sync_google(other)
     refute Lex.Access.eligible?(other.id, owner.space.id)
+  end
+
+  test "losing Google verification revokes only the email grant" do
+    owner = create_scope()
+    space_id = owner.space.id
+    claims = %{"sub" => "google-1", "email" => "ada@example.org", "email_verified" => true}
+    :ok = WhitelistedEmails.add(owner, claims["email"])
+    {:ok, user} = Identities.resolve(:google, claims, nil, nil)
+    assert Lex.Access.eligible?(user.id, space_id)
+
+    group = telegram_group("Hikers", [owner])
+    {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
+    identity = Sync.identity(user.id)
+    :ok = Sync.observe(group, identity, 1, :member)
+    :ok = Lex.Access.Changes.subscribe(%Lex.Scope{user: user})
+
+    {:ok, _} = Identities.resolve(:google, %{claims | "email_verified" => false}, nil, nil)
+    assert_receive {Lex.Access.Changes, [^space_id]}
+    assert Lex.Access.eligible?(user.id, space_id)
+
+    :ok = Sync.observe(group, identity, 2, :absent)
+    refute Lex.Access.eligible?(user.id, space_id)
   end
 
   test "overlapping groups retain access until the final departure and preserve the persona" do

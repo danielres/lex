@@ -59,9 +59,8 @@ defmodule LexWeb.AccountLiveTest do
     } do
       owner = create_scope("Garden", create_user("Owner"))
       claims = %{"sub" => "google-id", "email" => "guest@example.org", "email_verified" => true}
-      {:ok, _} = Identities.resolve(:google, claims, user, nil)
       :ok = WhitelistedEmails.add(owner, claims["email"])
-      :ok = WhitelistedEmails.sync_google(user)
+      {:ok, _} = Identities.resolve(:google, claims, user, nil)
       {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
       identity = Sync.identity(user.id)
 
