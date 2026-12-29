@@ -190,8 +190,8 @@ defmodule LexWeb.HomeLive do
 
     ~H"""
     <div class="p-4">
-      <div class="flex items-center gap-2 border-b border-base-content/30 pb-2 mb-4">
-        <h1 class="text-xl font-semibold">Your spaces</h1>
+      <div class="flex items-baseline gap-2 border-b border-base-content/30 pb-2 mb-4">
+        <h1 class="text-lg">Your spaces</h1>
         <Layouts.action_button
           :if={@telegram?}
           class="phx-click-loading:[&>span]:animate-spin"

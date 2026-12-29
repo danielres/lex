@@ -10,7 +10,7 @@ defmodule LexWeb.Components.LoginProviders do
   def button(assigns) do
     ~H"""
     <.form for={%{}} id={"login-#{label(@provider)}"} action={"/login/#{@provider}"}>
-      <button class={["btn", if(@link?, do: "btn-info btn-sm", else: "btn-block")]} type="submit">
+      <button class={["btn btn-info", if(@link?, do: "btn-sm", else: "btn-block")]} type="submit">
         {if @link?, do: "Link", else: "Continue with"} {label(@provider)}
       </button>
     </.form>
