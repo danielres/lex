@@ -54,24 +54,7 @@ defmodule Lex.Access.Telegram.Sync do
   end
 
   defp schedule(source, identity) do
-    now = DateTime.utc_now()
-
-    Ash.create!(
-      Verification,
-      %{
-        source_id: source.id,
-        external_identity_id: identity.id,
-        next_check_at: now,
-        failures: 0
-      },
-      authorize?: false,
-      upsert?: true,
-      upsert_identity: :unique_verification,
-      upsert_fields: [:next_check_at],
-      upsert_condition:
-        Ash.Expr.expr(failures == 0 and (is_nil(next_check_at) or next_check_at > ^now)),
-      return_skipped_upsert?: true
-    )
+    Verification.schedule!(source.id, identity.id, authorize?: false)
   end
 
   defp verify(job) do

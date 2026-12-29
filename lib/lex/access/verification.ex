@@ -10,8 +10,30 @@ defmodule Lex.Access.Verification do
     repo Lex.Repo
   end
 
+  code_interface do
+    define :schedule, args: [:source_id, :external_identity_id]
+  end
+
   actions do
-    defaults [:read, create: :*, update: :*]
+    defaults [:read, update: :*]
+
+    create :schedule do
+      accept [:source_id, :external_identity_id]
+      change set_attribute(:next_check_at, &DateTime.utc_now/0)
+      change set_attribute(:failures, 0)
+
+      upsert? true
+      upsert_identity :unique_verification
+      upsert_fields [:next_check_at]
+      return_skipped_upsert? true
+
+      # Bring renewals forward without postponing due checks or overriding retry delays.
+      upsert_condition expr(
+                         failures == 0 and
+                           (is_nil(next_check_at) or
+                              next_check_at > upsert_conflict(:next_check_at))
+                       )
+    end
   end
 
   policies do
