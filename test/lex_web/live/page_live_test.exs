@@ -378,16 +378,15 @@ defmodule LexWeb.PageLiveTest do
     source = Page.ensure!(scope, "Source")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
     toggle = "[data-testid='backlinks-toggle']"
-    assert has_element?(view, toggle <> "[disabled]")
+    refute has_element?(view, toggle)
 
     assert :ok = save_backlinks(scope, source, [target])
-    refute has_element?(view, toggle <> "[disabled]")
     refute has_element?(view, "[data-testid='page-backlinks']")
     view |> element(toggle) |> render_click()
     assert has_element?(view, "[data-testid='page-backlinks']", "Source")
 
     assert :ok = save_backlinks(scope, source, [])
-    assert has_element?(view, toggle <> "[disabled]")
+    refute has_element?(view, toggle)
     refute has_element?(view, "[data-testid='page-backlinks']")
   end
 

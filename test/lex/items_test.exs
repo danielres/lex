@@ -56,15 +56,17 @@ defmodule Lex.ItemsTest do
     assert {:error, %Ash.Error.Forbidden{}} = Ash.update(item, %{title: "Edit"}, scope: member)
     assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(item, scope: member)
 
-    assert {:ok, _membership} =
+    assert {:ok, membership} =
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
     assert {:ok, edited} = Ash.update(item, %{title: "Edited by a member"}, scope: member)
-    assert {:ok, _new_item} = Ash.create(Items.Item, attrs, scope: member)
+    assert {:ok, new_item} = Ash.create(Items.Item, attrs, scope: member)
     assert :ok = Ash.destroy(edited, scope: member)
 
-    assert {:ok, _membership} = Membership.disable(owner, member.membership)
-    assert {:error, %Ash.Error.Forbidden{}} = Items.list(member)
+    assert {:ok, _membership} = Membership.disable(owner, membership)
+    assert {:ok, [_]} = Items.list(owner)
+    assert {:ok, []} = Items.list(member)
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(new_item, scope: member)
   end
 
   test "authorship uses the creator's membership in the item's space and survives edits" do

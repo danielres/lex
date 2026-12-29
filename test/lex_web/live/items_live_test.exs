@@ -197,7 +197,7 @@ defmodule LexWeb.ItemsLiveTest do
     topic = Ash.create!(Lex.Topics.Topic, %{name: "Cycling"}, scope: scope)
     member = create_user("Member")
     other = grant_access(scope, member)
-    {:ok, membership} = Lex.Accounts.Membership.join(other, member.display_name)
+    {:ok, membership} = Lex.Accounts.Membership.join(other, member.dev_key)
     assert {:ok, _} = Tagging.Relevancy.set(item, topic.id, 8, %{other | membership: membership})
 
     {:ok, view, _html} = live(conn, ~p"/test-space/items/#{item.id}")
