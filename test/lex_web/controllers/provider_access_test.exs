@@ -41,29 +41,32 @@ defmodule LexWeb.ProviderAccessTest do
     assert render(view) =~ message
   end
 
+  test "sign-in remembers the latest space home and preserves filters", %{conn: conn} do
+    conn = conn |> get("/account") |> recycle() |> get("/gardeners")
+    assert get_session(conn, :return_to) == "/gardeners"
+
+    destination = "/gardeners/items?filter=listing"
+    conn = conn |> recycle() |> get(destination) |> recycle() |> get("/sign-in")
+    assert get_session(conn, :return_to) == destination
+
+    conn = complete_telegram_login(recycle(conn), %{})
+    assert redirected_to(conn) == destination
+    refute get_session(conn, :return_to)
+  end
+
+  test "an oversized destination clears the previous one", %{conn: conn} do
+    conn =
+      conn
+      |> get("/account")
+      |> recycle()
+      |> get("/gardeners?filter=" <> String.duplicate("x", 1024))
+
+    refute get_session(conn, :return_to)
+  end
+
   test "linking Telegram preserves the signed-in user and returns to Account", %{conn: conn} do
-    previous = System.get_env("TELEGRAM_BOT_TOKEN")
-    token = "123456:example"
-    System.put_env("TELEGRAM_BOT_TOKEN", token)
-
-    on_exit(fn ->
-      if previous,
-        do: System.put_env("TELEGRAM_BOT_TOKEN", previous),
-        else: System.delete_env("TELEGRAM_BOT_TOKEN")
-    end)
-
     user = create_user()
-    conn = conn |> log_in_user(user) |> put_session(:login, {:telegram, user.id, "pending"})
-    now = System.system_time(:second)
-    data = "auth_date=#{now}\nfirst_name=Ada\nid=42"
-
-    hash =
-      :crypto.mac(:hmac, :sha256, :crypto.hash(:sha256, token), data)
-      |> Base.encode16(case: :lower)
-
-    params = %{"id" => "42", "first_name" => "Ada", "auth_date" => to_string(now), "hash" => hash}
-
-    conn = post(conn, "/login/telegram/callback", %{"state" => "pending", "telegram" => params})
+    conn = complete_telegram_login(log_in_user(conn, user), %{"link_user_id" => user.id})
     assert redirected_to(conn) == "/account"
     assert Lex.Access.Telegram.Sync.identity(user.id).subject == "42"
     refute get_session(conn, :login)
@@ -107,5 +110,32 @@ defmodule LexWeb.ProviderAccessTest do
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
     assert_redirect(view, ~p"/")
     assert {:ok, nil} = Membership.get(scope)
+  end
+
+  defp complete_telegram_login(conn, form) do
+    previous = System.get_env("TELEGRAM_BOT_TOKEN")
+    token = "123456:example"
+    System.put_env("TELEGRAM_BOT_TOKEN", token)
+
+    on_exit(fn ->
+      if previous,
+        do: System.put_env("TELEGRAM_BOT_TOKEN", previous),
+        else: System.delete_env("TELEGRAM_BOT_TOKEN")
+    end)
+
+    conn = post(conn, "/login/telegram", form)
+    {:telegram, _, state} = get_session(conn, :login)
+    conn = conn |> recycle() |> get("/sign-in?state=#{state}")
+
+    now = System.system_time(:second)
+    data = "auth_date=#{now}\nfirst_name=Ada\nid=42"
+
+    hash =
+      :crypto.mac(:hmac, :sha256, :crypto.hash(:sha256, token), data)
+      |> Base.encode16(case: :lower)
+
+    params = %{"id" => "42", "first_name" => "Ada", "auth_date" => to_string(now), "hash" => hash}
+
+    post(recycle(conn), "/login/telegram/callback", %{"state" => state, "telegram" => params})
   end
 end

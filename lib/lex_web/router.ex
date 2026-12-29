@@ -16,27 +16,19 @@ defmodule LexWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :load_from_session
+  end
+
+  pipeline :protected do
     plug :remember_destination
   end
 
-  defp remember_destination(
-         %{method: "GET", assigns: %{current_user: nil}, request_path: "/" <> path} = conn,
-         _
-       ) do
-    case String.split(path, "/", parts: 2) do
-      ["account"] ->
-        put_session(conn, :return_to, "/account")
+  defp remember_destination(%{method: "GET", assigns: %{current_user: nil}} = conn, _) do
+    path = current_path(conn)
 
-      [space, _] when space not in ["", "login", "dev", "assets", "auth", "webhooks"] ->
-        if Regex.match?(~r/^[a-z0-9-]+$/, space) and not String.contains?(path, "\\") and
-             byte_size(path) < 1024 do
-          put_session(conn, :return_to, "/" <> path)
-        else
-          conn
-        end
-
-      _ ->
-        conn
+    if byte_size(path) <= 1024 and Phoenix.URL.classify_local_path(path) == :ok do
+      put_session(conn, :return_to, path)
+    else
+      delete_session(conn, :return_to)
     end
   end
 
@@ -70,6 +62,10 @@ defmodule LexWeb.Router do
 
     sign_out_route AuthController, "/sign-out",
       overrides: [LexWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+  end
+
+  scope "/", LexWeb do
+    pipe_through [:browser, :protected]
 
     ash_authentication_live_session :app,
       on_mount: [
