@@ -45,6 +45,11 @@ defmodule LexWeb.ConnCase do
     end)
   end
 
+  def enable_google_auth do
+    set_test_env("GOOGLE_CLIENT_ID", "client")
+    set_test_env("GOOGLE_CLIENT_SECRET", "secret")
+  end
+
   def authenticate(%{conn: conn}) do
     current_user = Lex.DataCase.create_user()
     conn = log_in_user(conn, current_user)

@@ -13,6 +13,7 @@ defmodule LexWeb.AdminLiveTest do
   end
 
   test "the whitelist shows when a matched account joins", %{conn: conn, scope: owner} do
+    enable_google_auth()
     email = "guest@example.org"
     claims = %{"sub" => "google-1", "email" => email, "email_verified" => true}
     :ok = Lex.Access.WhitelistedEmails.add(owner, email)
@@ -29,6 +30,7 @@ defmodule LexWeb.AdminLiveTest do
   end
 
   test "the owner can add and remove a whitelisted email without a user directory", %{conn: conn} do
+    enable_google_auth()
     set_test_env("TELEGRAM_BOT_TOKEN", "")
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     refute has_element?(view, "[data-testid=telegram-groups]")
@@ -48,6 +50,7 @@ defmodule LexWeb.AdminLiveTest do
   def check(_, _), do: :member
 
   test "Access discovers groups on mount and after bot updates", %{conn: conn, current_user: user} do
+    set_test_env("GOOGLE_CLIENT_ID", "")
     set_test_env("TELEGRAM_BOT_TOKEN", "123456:example")
     previous = Application.fetch_env(:lex, :telegram_provider)
     Application.put_env(:lex, :telegram_provider, __MODULE__)
@@ -64,6 +67,7 @@ defmodule LexWeb.AdminLiveTest do
     assert :ok = set_bot_role(-13, "Not mine", "administrator")
     {:ok, view, _} = live(conn, ~p"/test-space/admin")
     render_async(view)
+    refute has_element?(view, "[data-testid=whitelist-email]")
     assert has_element?(view, "[data-testid=discovery-incomplete]")
     refute has_element?(view, "[data-testid=connect]")
 

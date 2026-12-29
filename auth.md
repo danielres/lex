@@ -173,6 +173,9 @@ Keep secrets and callback query strings out of logs.
 - **Google**
   - Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
   - Register `https://<host>/login/google/callback`.
+  - Disabling Google hides the email whitelist in Admin and Members.
+    Existing email grants remain valid. Remove any unwanted entries
+    before disabling Google.
 
 - **Telegram**
   - Set `TELEGRAM_BOT_TOKEN`. Without it, Lex hides group management and

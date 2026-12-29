@@ -4,9 +4,10 @@ defmodule LexWeb.Live.WhitelistedEmails do
 
   alias Lex.Access.WhitelistedEmails
   alias Lex.Accounts.Membership
+  alias Lex.ProviderConfig
   alias LexWeb.Layouts
 
-  def on_mount(_, _, socket), do: close(socket)
+  def on_mount(_, _, socket), do: reset(socket)
 
   @impl true
   def handle_info(
@@ -27,7 +28,9 @@ defmodule LexWeb.Live.WhitelistedEmails do
     delegate_assign(socket, :entries, entries)
   end
 
-  defp close(socket), do: delegate_assign(socket, %{open?: false, entries: [], form: nil})
+  defp reset(socket) do
+    delegate_assign(socket, %{enabled?: ProviderConfig.google_auth_enabled?(), open?: false})
+  end
 
   def open(socket) do
     socket |> delegate_assign(:open?, true) |> reload()
@@ -40,10 +43,13 @@ defmodule LexWeb.Live.WhitelistedEmails do
   end
 
   @impl true
+  def handle_event(_, _, %{assigns: %{whitelisted_emails: %{enabled?: false}}} = socket),
+    do: {:noreply, socket}
+
   def handle_event("toggle", _, socket) do
     scope = socket.assigns.scope
     open? = socket.assigns.whitelisted_emails.open?
-    socket = if !open? and can?(scope, :manage_members), do: open(socket), else: close(socket)
+    socket = if !open? and can?(scope, :manage_members), do: open(socket), else: reset(socket)
     {:noreply, socket}
   end
 
@@ -111,7 +117,7 @@ defmodule LexWeb.Live.WhitelistedEmails do
   def button_toggle(assigns) do
     ~H"""
     <Layouts.action_button
-      :if={can?(@scope, :manage_members)}
+      :if={@whitelisted_emails.enabled? and can?(@scope, :manage_members)}
       active?={@whitelisted_emails.open?}
       data-testid="manage-access-button"
       icon="hero-user-plus-micro"

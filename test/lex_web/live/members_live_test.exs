@@ -12,6 +12,7 @@ defmodule LexWeb.MembersLiveTest do
   end
 
   test "active members can view the member directory", %{conn: conn, scope: scope} do
+    enable_google_auth()
     member = create_user("Directory Member")
     member_scope = scope |> add_member(member, "Member Profile")
     invited_user = create_user("Invited Person")
@@ -30,7 +31,15 @@ defmodule LexWeb.MembersLiveTest do
     assert member_scope.membership.status == :active
   end
 
+  test "without Google the owner sees the directory without whitelist controls", %{conn: conn} do
+    set_test_env("GOOGLE_CLIENT_SECRET", "  ")
+    {:ok, view, _} = live(conn, ~p"/test-space/members")
+    assert has_element?(view, "[data-testid=memberships]")
+    refute has_element?(view, "[data-testid=manage-access-button]")
+  end
+
   test "the open directory follows joins, disables and re-enables", %{conn: conn, scope: scope} do
+    enable_google_auth()
     {:ok, view, _} = live(conn, ~p"/test-space/members")
     view |> element("[data-testid=manage-access-button]") |> render_click()
 
@@ -54,6 +63,7 @@ defmodule LexWeb.MembersLiveTest do
   end
 
   test "losing member management hides an open whitelist", %{conn: conn, scope: scope} do
+    enable_google_auth()
     user = create_user("Manager")
     manager = add_member(scope, user, "Manager")
     {:ok, membership} = Membership.set_privileges(scope, manager.membership, [:manage_members])

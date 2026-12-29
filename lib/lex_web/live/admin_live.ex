@@ -20,17 +20,24 @@ defmodule LexWeb.AdminLive do
 
     socket =
       if scope |> Scope.space_owner?() do
-        if connected?(socket), do: Membership.subscribe_profiles(scope)
-
         socket
         |> delegate_mount(params, session)
-        |> WhitelistedEmails.open()
+        |> mount_whitelist()
         |> mount_telegram()
       else
         socket |> redirect(to: Path.members(scope))
       end
 
     {:ok, socket}
+  end
+
+  defp mount_whitelist(socket) do
+    if socket.assigns.whitelisted_emails.enabled? do
+      if connected?(socket), do: Membership.subscribe_profiles(socket.assigns.scope)
+      WhitelistedEmails.open(socket)
+    else
+      socket
+    end
   end
 
   defp mount_telegram(socket) do
@@ -156,7 +163,7 @@ defmodule LexWeb.AdminLive do
           </.async_result>
         </div>
       </section>
-      <section class="rounded border border-base-300 p-4">
+      <section :if={@whitelisted_emails.open?} class="rounded border border-base-300 p-4">
         <WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
       </section>
     </This.Layout.page>
