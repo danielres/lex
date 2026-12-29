@@ -61,7 +61,7 @@ defmodule Lex.Access.Telegram.Groups do
         Changes.apply_changes(fn ->
           current = lock(id)
 
-          unless current.available and
+          unless Source.available?(current) and
                    current.claimed_by_user_id in [nil, scope.user.id] and owner?(scope),
                  do: Lex.Repo.rollback(:forbidden)
 

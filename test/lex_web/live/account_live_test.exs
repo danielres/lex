@@ -73,7 +73,7 @@ defmodule LexWeb.AccountLiveTest do
             provider: :telegram,
             subject: "-12",
             title: "Friends",
-            available: true,
+            bot_role: :administrator,
             claimed_at: DateTime.utc_now()
           },
           authorize?: false

@@ -30,10 +30,7 @@ defmodule Lex.Access.Telegram.Bot do
         }
       })
       when type in ["group", "supergroup"] and is_integer(id) do
-    subject = to_string(chat["id"])
-    available = status == "administrator"
-
-    with :ok <- update_group(id, subject, chat, available) do
+    with :ok <- update_group(id, chat, bot_role(status)) do
       # TODO: Reduce repeated group discovery. See scaling.md.
       #
       # Each open AdminLive with a linked Telegram account rechecks every
@@ -72,7 +69,13 @@ defmodule Lex.Access.Telegram.Bot do
 
   def receive_update(_), do: :ok
 
-  defp update_group(id, subject, chat, available) do
+  defp bot_role("administrator"), do: :administrator
+  defp bot_role("member"), do: :member
+  defp bot_role(_status), do: :unavailable
+
+  defp update_group(id, chat, role) do
+    subject = to_string(chat["id"])
+
     Changes.apply_changes(fn ->
       source =
         Source
@@ -80,7 +83,7 @@ defmodule Lex.Access.Telegram.Bot do
         |> Ash.Query.lock("FOR UPDATE")
         |> Ash.read_one!(authorize?: false)
 
-      attrs = %{title: chat["title"] || subject, available: available, last_update_id: id}
+      attrs = %{title: chat["title"] || subject, bot_role: role, last_update_id: id}
 
       cond do
         is_nil(source) ->
@@ -94,11 +97,12 @@ defmodule Lex.Access.Telegram.Bot do
           []
 
         true ->
-          if source.available and not available do
+          updated = Ash.update!(source, attrs, authorize?: false)
+
+          if Source.available?(source) and not Source.available?(updated) do
             SourceGrants.invalidate(source.id)
           end
 
-          Ash.update!(source, attrs, authorize?: false)
           SourceGrants.affected_memberships(source.id)
       end
     end)

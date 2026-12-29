@@ -54,7 +54,7 @@ defmodule Lex.Access.SourceGrants do
       |> Ash.read_one!(authorize?: false)
 
     cond do
-      not source.available ->
+      not Source.available?(source) ->
         []
 
       result in [:creator, :member] and not is_nil(grant) ->

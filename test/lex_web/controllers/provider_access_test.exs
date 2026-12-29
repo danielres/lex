@@ -55,7 +55,9 @@ defmodule LexWeb.ProviderAccessTest do
     outsider = %{owner | user: user, membership: nil}
 
     source =
-      Ash.create!(Source, %{subject: "777", title: "Group", provider: :telegram, available: true},
+      Ash.create!(
+        Source,
+        %{subject: "777", title: "Group", provider: :telegram, bot_role: :administrator},
         authorize?: false
       )
 

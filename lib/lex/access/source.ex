@@ -5,6 +5,8 @@ defmodule Lex.Access.Source do
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer]
 
+  @available_roles [:administrator]
+
   postgres do
     table "access_sources"
     repo Lex.Repo
@@ -29,7 +31,12 @@ defmodule Lex.Access.Source do
     attribute :title, :string, public?: true, allow_nil?: false
     attribute :claimed_by_user_id, :uuid, public?: true, allow_nil?: true
     attribute :claimed_at, :utc_datetime_usec, public?: true, allow_nil?: true
-    attribute :available, :boolean, public?: true, allow_nil?: false
+
+    attribute :bot_role, :atom do
+      public? true
+      allow_nil? false
+      constraints one_of: [:member, :administrator, :unavailable]
+    end
   end
 
   relationships do
@@ -37,7 +44,13 @@ defmodule Lex.Access.Source do
     has_many :connections, Lex.Access.SpaceSource, destination_attribute: :source_id
   end
 
+  calculations do
+    calculate :available, :boolean, expr(bot_role in ^@available_roles)
+  end
+
   identities do
     identity :unique_source, [:provider, :subject]
   end
+
+  def available?(source), do: source.bot_role in @available_roles
 end

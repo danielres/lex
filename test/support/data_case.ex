@@ -52,7 +52,7 @@ defmodule Lex.DataCase do
           provider: :telegram,
           subject: title,
           title: title,
-          available: true,
+          bot_role: :administrator,
           claimed_at: DateTime.utc_now()
         },
         authorize?: false
