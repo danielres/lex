@@ -147,35 +147,56 @@ defmodule Lex.ItemsTest do
     assert {:ok, %{schema: ^latest}} = Items.get_type(type.id, scope: scope)
   end
 
-  test "custom types are owner-managed and stay within their space" do
+  test "items and custom types stay within their space even when both spaces have the same owner" do
+    owner = create_scope()
+    other_space = create_scope("Other Space", owner.user)
+    type = create_client_type(owner)
+    attrs = %{title: "Contact", item_type_id: type.id}
+    item = Ash.create!(Items.Item, attrs, scope: owner)
+
+    assert {:ok, []} = Items.list_types(other_space)
+    assert {:ok, []} = Items.list(other_space)
+    assert {:ok, nil} = Items.get_type(type.id, scope: other_space)
+    assert {:ok, nil} = Ash.get(Items.Item, item.id, scope: other_space, not_found_error?: false)
+    assert {:error, %Ash.Error.Invalid{}} = Ash.create(Items.Item, attrs, scope: other_space)
+  end
+
+  test "shared content authors can use custom types but only the space owner can manage them" do
     owner = create_scope()
     member = join_space(owner)
-    other_space = create_scope("Other Space", owner.user)
 
     assert {:ok, _membership} =
              Membership.set_privileges(owner, member.membership, [:author_shared_content])
 
-    schema = Presets.fetch("contact") |> Map.delete("id") |> Map.put("name", "Client")
-    type = Ash.create!(Items.Type, %{schema: schema}, scope: owner)
-    attrs = %{title: "Contact", item_type_id: type.id}
-    item = Ash.create!(Items.Item, attrs, scope: member)
-
+    type = create_client_type(owner)
+    schema = Map.put(type.schema, "name", "Other")
     assert {:ok, [%Items.Type{}]} = Items.list_types(member)
+
+    assert {:ok, _item} =
+             Ash.create(Items.Item, %{title: "Contact", item_type_id: type.id}, scope: member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Ash.create(Items.Type, %{schema: schema}, scope: member)
 
     assert {:error, %Ash.Error.Forbidden{}} =
              Ash.update(type, %{schema: schema}, scope: member)
+  end
 
-    assert {:ok, []} = Items.list_types(other_space)
-    assert {:ok, []} = Items.list(other_space)
-    assert {:error, _error} = Ash.create(Items.Item, attrs, scope: other_space)
-    assert {:error, _error} = Ash.update(item, %{title: "Other space"}, scope: other_space)
-    assert {:error, _error} = Ash.destroy(item, scope: other_space)
+  test "owning another space grants no write access to this space's items or types" do
+    owner = create_scope()
+    other_owner = create_scope("Other Space", create_user("Other Owner"))
+    type = create_client_type(owner)
+    item = Ash.create!(Items.Item, %{title: "Contact", item_type_id: type.id}, scope: owner)
 
-    assert {:error, _error} =
-             Ash.update(type, %{schema: Map.put(schema, "name", "Other")}, scope: other_space)
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Ash.update(item, %{title: "Other"}, scope: other_owner)
+
+    assert {:error, %Ash.Error.Forbidden{}} = Ash.destroy(item, scope: other_owner)
+
+    assert {:error, %Ash.Error.Forbidden{}} =
+             Ash.update(type, %{schema: Map.put(type.schema, "name", "Other")},
+               scope: other_owner
+             )
 
     assert {:ok, %Items.Item{title: "Contact"}} = Ash.get(Items.Item, item.id, scope: owner)
   end
@@ -318,6 +339,11 @@ defmodule Lex.ItemsTest do
       resource: Items.Item,
       data: %Items.Item{id: ^other_id}
     }
+  end
+
+  defp create_client_type(owner) do
+    schema = Presets.fetch("contact") |> Map.delete("id") |> Map.put("name", "Client")
+    Ash.create!(Items.Type, %{schema: schema}, scope: owner)
   end
 
   defp join_space(owner) do
