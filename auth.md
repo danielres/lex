@@ -165,21 +165,15 @@ Other grants still count in each space.
 
 ### 5.1. Provider setup
 
-Use the public HTTPS host for callbacks and a separate bot per environment.
+Use the public HTTPS host for callbacks.
 Keep secrets and callback query strings out of logs.
 
 - **Google**
   - Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
   - Register `https://<host>/login/google/callback`.
 
-- **Telegram login**
-  - Set `TELEGRAM_BOT_TOKEN` and `TELEGRAM_BOT_USERNAME`.
-  - Configure the bot’s login domain for the same host.
-
-- **Telegram events**
-  - Register `https://<host>/webhooks/telegram`.
-  - Request only `my_chat_member` and `chat_member`.
-  - Set the webhook’s `secret_token` to match `TELEGRAM_WEBHOOK_SECRET`.
+- **Telegram**
+  - Follow [Telegram setup](telegram.md) for the bot, login domain and webhook.
 
 ### 5.2. Why is a space missing?
 
@@ -196,18 +190,8 @@ Check the linked accounts and grants under **Account**.
 Lex trusts Google’s email verification. [Google warns]
 that third-party addresses can change hands after verification.
 
-### 5.3. Telegram troubleshooting
-
-If a Telegram group is missing from **Admin → Access**, check the owner’s
-linked Telegram account, group creator status, bot role and webhook settings.
-
-If many people lose access at once, check the bot’s status, failed checks
-and the oldest overdue verification. See [scaling.md](scaling.md).
-
-Lex checks group membership every 15 minutes by default. Failed checks
-retry after 1 minute, then 5 minutes, then every 15 minutes. Telegram can
-request a longer delay. Configure `:verification_interval` and
-`:verification_ttl` in seconds under `:lex`.
+For missing groups or delayed updates, see
+[Telegram troubleshooting](telegram.md#5-troubleshooting).
 
 [privacy mode]: https://core.telegram.org/bots/features#privacy-mode
 [membership updates]: https://core.telegram.org/bots/api#update

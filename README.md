@@ -9,6 +9,8 @@
 
 ## Local development
 
+See [Telegram setup](telegram.md) for sign-in, group access and local tunnels.
+
 To start your Phoenix server:
 
 * Run `mix setup` to install and setup dependencies
