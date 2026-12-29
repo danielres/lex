@@ -72,14 +72,14 @@ defmodule LexWeb.ProviderAccessTest do
     refute get_session(conn, :return_to)
   end
 
-  test "an oversized destination clears the previous one", %{conn: conn} do
+  test "an oversized destination replaces the previous one with Home", %{conn: conn} do
     conn =
       conn
       |> get("/account")
       |> recycle()
       |> get("/gardeners?filter=" <> String.duplicate("x", 1024))
 
-    refute get_session(conn, :return_to)
+    assert get_session(conn, :return_to) == "/"
   end
 
   test "linking Telegram preserves the signed-in user and returns to Account", %{conn: conn} do

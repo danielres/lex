@@ -5,6 +5,7 @@ defmodule LexWeb.ProviderController do
   alias Lex.Accounts.Identities
   alias Lex.Accounts.User
   alias Lex.ProviderConfig
+  alias LexWeb.Auth.ReturnTo
   require Logger
 
   def start(conn, %{"provider" => provider}) do
@@ -68,13 +69,12 @@ defmodule LexWeb.ProviderController do
       if ProviderConfig.telegram_auth_enabled?(),
         do: Lex.Access.Telegram.Sync.refresh_user(user.id)
 
-      destination = if id, do: ~p"/account", else: get_session(conn, :return_to) || ~p"/"
+      {conn, destination} = ReturnTo.take(conn)
 
       conn
-      |> delete_session(:return_to)
       |> configure_session(renew: true)
       |> AshAuthentication.Plug.Helpers.store_in_session(user)
-      |> redirect(to: destination)
+      |> redirect(to: if(id, do: ~p"/account", else: destination))
     else
       {:error, stage, reason} -> failed(conn, provider, stage, reason)
     end

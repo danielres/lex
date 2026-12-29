@@ -5,6 +5,7 @@ defmodule LexWeb.Router do
   alias LexWeb.Router
 
   import AshAuthentication.Plug.Helpers
+  import LexWeb.Auth.ReturnTo, only: [remember_destination: 2]
 
   post "/webhooks/telegram", LexWeb.TelegramWebhookController, :create
 
@@ -18,21 +19,9 @@ defmodule LexWeb.Router do
     plug :load_from_session
   end
 
-  pipeline :protected do
+  pipeline :remember_login_destination do
     plug :remember_destination
   end
-
-  defp remember_destination(%{method: "GET", assigns: %{current_user: nil}} = conn, _) do
-    path = current_path(conn)
-
-    if byte_size(path) <= 1024 and Phoenix.URL.classify_local_path(path) == :ok do
-      put_session(conn, :return_to, path)
-    else
-      delete_session(conn, :return_to)
-    end
-  end
-
-  defp remember_destination(conn, _), do: conn
 
   pipeline :api do
     plug :accepts, ["json"]
@@ -65,7 +54,7 @@ defmodule LexWeb.Router do
   end
 
   scope "/", LexWeb do
-    pipe_through [:browser, :protected]
+    pipe_through [:browser, :remember_login_destination]
 
     ash_authentication_live_session :app,
       on_mount: [

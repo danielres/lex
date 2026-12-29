@@ -2,10 +2,11 @@ defmodule LexWeb.AuthController do
   use LexWeb, :controller
   use AshAuthentication.Phoenix.Controller
 
+  alias LexWeb.Auth.ReturnTo
   alias LexWeb.Router.Path
 
   def success(conn, activity, user, _token) do
-    return_to = get_session(conn, :return_to) || Path.spaces()
+    {conn, return_to} = ReturnTo.take(conn)
 
     message =
       case activity do
@@ -15,7 +16,6 @@ defmodule LexWeb.AuthController do
       end
 
     conn
-    |> delete_session(:return_to)
     |> store_in_session(user)
     # If your resource has a different name, update the assign name here (i.e :current_admin)
     |> assign(:current_user, user)
@@ -56,7 +56,7 @@ defmodule LexWeb.AuthController do
   end
 
   def sign_out(conn, _params) do
-    return_to = get_session(conn, :return_to) || Path.spaces()
+    {conn, return_to} = ReturnTo.take(conn)
 
     conn
     |> clear_session(:lex)
