@@ -271,6 +271,20 @@ defmodule Lex.Access.EligibilityTest do
     end)
   end
 
+  @tag capture_log: true
+  test "a verification exception leaves the worker alive to finish the batch" do
+    use_test_provider()
+    owner = create_scope()
+    telegram_group("Failing", [owner])
+    working = telegram_group("Working", [owner])
+    {:ok, user} = Identities.resolve(:telegram, %{"sub" => 123}, nil, 1)
+    :ok = Sync.refresh_user(user.id)
+
+    assert :ok = Sync.run_due()
+    assert [grant] = Ash.read!(Grant, authorize?: false)
+    assert grant.source_id == working.id
+  end
+
   test "a full verification batch requests another pass without waiting" do
     use_test_provider()
     owner = create_scope()
@@ -305,6 +319,7 @@ defmodule Lex.Access.EligibilityTest do
     assert Lex.Access.eligible?(user.id, other.space.id)
   end
 
+  def check("Failing", _user), do: raise("verification failed")
   def check("Batch " <> _id, _user), do: :absent
   def check(_group, _user), do: :member
 end

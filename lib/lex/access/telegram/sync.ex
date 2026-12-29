@@ -156,8 +156,12 @@ defmodule Lex.Access.Telegram.Sync do
       |> Ash.read!(authorize?: false)
 
     completed =
-      jobs
-      |> Task.async_stream(&verify/1, max_concurrency: 4, timeout: 15_000, on_timeout: :kill_task)
+      Lex.Access.Telegram.TaskSupervisor
+      |> Task.Supervisor.async_stream_nolink(jobs, &verify/1,
+        max_concurrency: 4,
+        timeout: 15_000,
+        on_timeout: :kill_task
+      )
       |> Enum.count(&(&1 == {:ok, :ok}))
 
     if completed < length(jobs), do: Logger.warning("Telegram verification failed")
