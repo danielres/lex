@@ -5,6 +5,9 @@ defmodule Lex.Accounts.Space do
   alias Lex.Items.Item
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias Utils.Slugify
+
+  @reserved_slugs ~w(account sign-in)
 
   use Ash.Resource,
     otp_app: :lex,
@@ -23,11 +26,13 @@ defmodule Lex.Accounts.Space do
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      update: :*
-    ]
+    defaults [:read, :destroy]
+
+    update :update do
+      primary? true
+      accept :*
+      require_atomic? false
+    end
 
     create :create do
       accept [:name, :description]
@@ -42,14 +47,7 @@ defmodule Lex.Accounts.Space do
   end
 
   validations do
-    validate match(:name, ~r/\A(?![^\p{L}\p{N}]*account[^\p{L}\p{N}]*\z)/iu),
-      where: [changing(:name)],
-      message: "This space name is reserved"
-
-    validate match(:slug, ~r/\A(?!account\z)/i),
-      where: [changing(:slug)],
-      on: [:update],
-      message: "This space slug is reserved"
+    validate &validate_reserved_slug/2, on: [:create, :update]
   end
 
   attributes do
@@ -128,5 +126,21 @@ defmodule Lex.Accounts.Space do
       eager_check?: true,
       field_names: [:name],
       message: "Not available"
+  end
+
+  defp validate_reserved_slug(changeset, _context) do
+    name = changeset.attributes[:name]
+    slug = changeset.attributes[:slug]
+
+    cond do
+      is_binary(name) and Slugify.generate(name) in @reserved_slugs ->
+        {:error, field: :name, message: "This space name is reserved"}
+
+      is_binary(slug) and String.downcase(slug) in @reserved_slugs ->
+        {:error, field: :slug, message: "This space slug is reserved"}
+
+      true ->
+        :ok
+    end
   end
 end

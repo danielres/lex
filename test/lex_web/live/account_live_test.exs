@@ -95,16 +95,22 @@ defmodule LexWeb.AccountLiveTest do
       assert has_element?(view, "#linked-accounts")
     end
 
-    test "reserves the account path on creation and update", %{current_user: user} do
+    test "reserves account and sign-in paths on creation and update", %{current_user: user} do
       scope = %Lex.Scope{user: user}
 
-      for name <- ["account", "Account", "!!ACCOUNT!!"] do
+      space = Space.create!(%{name: "Account Notes"}, scope: scope)
+
+      for name <- ["account", "!!ACCOUNT!!", "Sign In", "!!SIGN-in!!", "Sign   In"] do
         assert {:error, _} = Space.create(%{name: name}, scope: scope)
+        assert {:error, _} = Ash.update(space, %{name: name}, scope: scope)
       end
 
-      space = Space.create!(%{name: "Account Notes"}, scope: scope)
-      assert {:error, _} = Ash.update(space, %{slug: "account"}, scope: scope)
-      assert {:error, _} = Ash.update(space, %{name: "Account"}, scope: scope)
+      for slug <- ["account", "sign-in", "SIGN-IN"] do
+        assert {:error, _} = Ash.update(space, %{slug: slug}, scope: scope)
+      end
+
+      assert {:ok, _} =
+               Ash.update(space, %{name: "Sign In Notes", slug: "sign-in-notes"}, scope: scope)
     end
   end
 end
