@@ -95,17 +95,25 @@ defmodule LexWeb.AccountLiveTest do
       assert has_element?(view, "#linked-accounts")
     end
 
-    test "reserves account and sign-in paths on creation and update", %{current_user: user} do
+    test "spaces cannot claim top-level routes on creation or update", %{current_user: user} do
       scope = %Lex.Scope{user: user}
 
       space = Space.create!(%{name: "Account Notes"}, scope: scope)
 
-      for name <- ["account", "!!ACCOUNT!!", "Sign In", "!!SIGN-in!!", "Sign   In"] do
+      for name <- [
+            "account",
+            "!!ACCOUNT!!",
+            "Sign In",
+            "!!SIGN-in!!",
+            "Sign   In",
+            "Sign Out",
+            "Ash TypeScript"
+          ] do
         assert {:error, _} = Space.create(%{name: name}, scope: scope)
         assert {:error, _} = Ash.update(space, %{name: name}, scope: scope)
       end
 
-      for slug <- ["account", "sign-in", "SIGN-IN"] do
+      for slug <- ~w(account ash-typescript sign-in SIGN-IN sign-out) do
         assert {:error, _} = Ash.update(space, %{slug: slug}, scope: scope)
       end
 
