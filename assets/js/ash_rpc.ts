@@ -13,7 +13,7 @@ export interface ActionConfig {
   // Request data
   input?: Record<string, any> | undefined;
   identity?: any;
-  fields?: Array<string | Record<string, any>> | undefined; // Field selection
+  fields?: ReadonlyArray<string | Record<string, any>> | undefined; // Field selection
   filter?: Record<string, any> | undefined; // Filter options (for reads)
   sort?: string | string[] | undefined; // Sort options
   page?:
@@ -29,6 +29,7 @@ export interface ActionConfig {
         after?: string;
         before?: string;
       }
+    | false // No pagination: always a plain list
     | undefined;
 
   // Metadata

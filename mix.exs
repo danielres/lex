@@ -46,10 +46,15 @@ defmodule Lex.MixProject do
       {:mix_test_interactive, "~> 6.0", only: :dev, runtime: false},
       {:ash_authentication_dev_users, path: "packages/ash_authentication_dev_users"},
       {:ash_authentication_telegram, path: "packages/ash_authentication_telegram"},
-      {:assent, "~> 0.2"},
+      # TODO: upgrade assent when possible
+      # ash_authentication requires assent < 0.3.0 
+      # https://hex.pm/packages/ash_authentication/4.15.4/dependencies
+      # the assent vulnerability concerns Apple authentication, which Lex doesn't use.
+      # see output from: `mix hex.audit`
+      {:assent, "~> 0.2.13"},
       {:picosat_elixir, "~> 0.2"},
       {:ash_authentication_phoenix, "~> 2.0"},
-      {:ash_authentication, "~> 4.0"},
+      {:ash_authentication, "~> 4.15"},
       {:dialyxir, "~> 1.4", only: [:dev, :test], runtime: false},
       {:group, "~> 0.3.1"},
       {:toast, "~> 0.3.1"},
