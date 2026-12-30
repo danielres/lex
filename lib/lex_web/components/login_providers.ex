@@ -1,9 +1,6 @@
 defmodule LexWeb.Components.LoginProviders do
   use LexWeb, :html
 
-  def enabled?(:google), do: Lex.ProviderConfig.google_auth_enabled?()
-  def enabled?(:telegram), do: Lex.ProviderConfig.telegram_auth_enabled?()
-
   def label(:google), do: "Google"
   def label(:telegram), do: "Telegram"
 

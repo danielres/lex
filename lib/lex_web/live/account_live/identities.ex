@@ -1,5 +1,6 @@
 defmodule LexWeb.AccountLive.Identities do
   use LexWeb, :html
+  alias Lex.ProviderConfig
   alias LexWeb.Components.LoginProviders
 
   attr :provider, :atom, required: true
@@ -25,7 +26,7 @@ defmodule LexWeb.AccountLive.Identities do
         <p :if={!@identity} class="text-sm text-base-content/60">Not linked</p>
       </div>
       <div :if={!@identity}>
-        <%= if LoginProviders.enabled?(@provider) do %>
+        <%= if ProviderConfig.enabled?(@provider) do %>
           <LoginProviders.button provider={@provider} link_user_id={@user_id} />
         <% else %>
           <span class="text-sm text-base-content/60">Unavailable</span>

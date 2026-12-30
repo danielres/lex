@@ -1,4 +1,7 @@
 defmodule Lex.ProviderConfig do
+  def enabled?(:google), do: google_auth_enabled?()
+  def enabled?(:telegram), do: telegram_auth_enabled?()
+
   def google_auth_enabled?, do: match?({:ok, _}, google_credentials())
 
   def google_credentials do

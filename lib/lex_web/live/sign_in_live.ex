@@ -1,5 +1,6 @@
 defmodule LexWeb.SignInLive do
   use LexWeb, :live_view
+  alias Lex.ProviderConfig
   alias LexWeb.Components.LoginProviders
 
   @impl true
@@ -11,7 +12,7 @@ defmodule LexWeb.SignInLive do
     if socket.assigns.current_user do
       {:ok, redirect(socket, to: ~p"/account")}
     else
-      providers = Enum.filter([:google, :telegram], &LoginProviders.enabled?/1)
+      providers = Enum.filter([:google, :telegram], &ProviderConfig.enabled?/1)
 
       {:ok,
        assign(socket,

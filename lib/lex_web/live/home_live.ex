@@ -25,13 +25,13 @@ defmodule LexWeb.HomeLive do
 
     space_form = scope |> space_form()
 
-    telegram? =
+    can_refresh_access? =
       Lex.ProviderConfig.telegram_auth_enabled?() and not is_nil(Sync.identity(scope.user.id))
 
     socket =
       socket
       |> assign(:creating_space?, false)
-      |> assign(:telegram?, telegram?)
+      |> assign(:can_refresh_access?, can_refresh_access?)
       |> assign(:refresh_on_cooldown?, false)
       |> reload_spaces()
       |> assign(:space_form, space_form)
@@ -55,9 +55,10 @@ defmodule LexWeb.HomeLive do
 
   @impl true
   def handle_event("refresh_access", _params, socket) do
-    %{telegram?: linked?, refresh_on_cooldown?: on_cooldown?} = socket.assigns
+    can_refresh_access? = socket.assigns.can_refresh_access?
+    on_cooldown? = socket.assigns.refresh_on_cooldown?
 
-    if linked? and not on_cooldown? do
+    if can_refresh_access? and not on_cooldown? do
       user = socket.assigns.scope.user
       :ok = Sync.refresh_user(user.id)
       Process.send_after(self(), :enable_refresh, @refresh_cooldown)
@@ -129,7 +130,7 @@ defmodule LexWeb.HomeLive do
           :if={!@creating_space?}
           spaces={@spaces}
           refresh_on_cooldown?={@refresh_on_cooldown?}
-          telegram?={@telegram?}
+          can_refresh_access?={@can_refresh_access?}
         />
 
         <.creation_form
@@ -198,7 +199,7 @@ defmodule LexWeb.HomeLive do
           <h1 class="text-lg">Your spaces</h1>
 
           <Layouts.action_button
-            :if={@telegram?}
+            :if={@can_refresh_access?}
             class="phx-click-loading:[&>span]:animate-spin clickable"
             data-testid="refresh-access"
             disabled={@refresh_on_cooldown?}
