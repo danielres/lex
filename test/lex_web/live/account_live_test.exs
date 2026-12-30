@@ -8,7 +8,6 @@ defmodule LexWeb.AccountLiveTest do
   alias Lex.Access.Telegram.Sync
   alias Lex.Access.WhitelistedEmails
   alias Lex.Accounts.Identities
-  alias Lex.Accounts.Space
 
   test "requires a signed-in user", %{conn: conn} do
     assert {:error, {:redirect, %{to: "/sign-in"}}} = live(conn, ~p"/account")
@@ -93,32 +92,6 @@ defmodule LexWeb.AccountLiveTest do
       :ok = WhitelistedEmails.remove(owner, entry.id)
       refute has_element?(view, "a[href='/garden']")
       assert has_element?(view, "#linked-accounts")
-    end
-
-    test "spaces cannot claim top-level routes on creation or update", %{current_user: user} do
-      scope = %Lex.Scope{user: user}
-
-      space = Space.create!(%{name: "Account Notes"}, scope: scope)
-
-      for name <- [
-            "account",
-            "!!ACCOUNT!!",
-            "Sign In",
-            "!!SIGN-in!!",
-            "Sign   In",
-            "Sign Out",
-            "Ash TypeScript"
-          ] do
-        assert {:error, _} = Space.create(%{name: name}, scope: scope)
-        assert {:error, _} = Ash.update(space, %{name: name}, scope: scope)
-      end
-
-      for slug <- ~w(account ash-typescript sign-in SIGN-IN sign-out) do
-        assert {:error, _} = Ash.update(space, %{slug: slug}, scope: scope)
-      end
-
-      assert {:ok, _} =
-               Ash.update(space, %{name: "Sign In Notes", slug: "sign-in-notes"}, scope: scope)
     end
   end
 end

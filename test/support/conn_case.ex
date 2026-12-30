@@ -16,6 +16,7 @@ defmodule LexWeb.ConnCase do
   """
 
   use ExUnit.CaseTemplate
+  import Lex.TestEnv
 
   using do
     quote do
@@ -27,6 +28,7 @@ defmodule LexWeb.ConnCase do
       # Import conveniences for testing with connections
       import Plug.Conn
       import Phoenix.ConnTest
+      import Lex.TestEnv
       import LexWeb.ConnCase
     end
   end
@@ -34,15 +36,6 @@ defmodule LexWeb.ConnCase do
   setup tags do
     Lex.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
-  end
-
-  def set_test_env(name, value) do
-    previous = System.get_env(name)
-    System.put_env(name, value)
-
-    ExUnit.Callbacks.on_exit(fn ->
-      if previous, do: System.put_env(name, previous), else: System.delete_env(name)
-    end)
   end
 
   def enable_google_auth do

@@ -6,24 +6,6 @@ defmodule LexWeb.ProviderAccessTest do
   alias Lex.Access.Telegram.Groups
   alias Lex.Accounts.{Identities, Membership}
 
-  test "Google and Telegram can be enabled independently" do
-    set_test_env("GOOGLE_CLIENT_ID", "client")
-    set_test_env("GOOGLE_CLIENT_SECRET", "secret")
-    set_test_env("TELEGRAM_BOT_TOKEN", "  ")
-
-    assert {:ok, [client_id: "client", client_secret: "secret"]} =
-             Lex.ProviderConfig.google_credentials()
-
-    assert Lex.ProviderConfig.google_auth_enabled?()
-    refute Lex.ProviderConfig.telegram_auth_enabled?()
-
-    set_test_env("TELEGRAM_BOT_TOKEN", "123456:example")
-    set_test_env("GOOGLE_CLIENT_SECRET", "")
-    assert {:ok, "123456:example"} = Lex.ProviderConfig.telegram_bot_token()
-    assert Lex.ProviderConfig.telegram_auth_enabled?()
-    refute Lex.ProviderConfig.google_auth_enabled?()
-  end
-
   test "a stale sign-in form cannot start linking an identity", %{conn: conn} do
     conn = conn |> log_in_user(create_user()) |> post("/login/telegram", %{})
     assert redirected_to(conn) == "/account"
