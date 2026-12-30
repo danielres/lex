@@ -126,8 +126,11 @@ cost and query time before adopting them.
 ### 3.2. Keep transactions short
 
 The worker calls Telegram before locking the verification row. It discards
-the result if the verification’s `updated_at` or the source’s `last_update_id`
-changed during the call. Applying an observation locks the source and
+the result if the verification’s `updated_at` changed or the group received
+a newer bot status update during the call. Lex compares `last_update_date`
+first and uses `last_update_id` to order updates in the same second.
+
+Applying an observation locks the source and
 current grant. This serializes updates to a popular group even for
 different members.
 
