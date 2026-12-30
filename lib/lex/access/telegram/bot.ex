@@ -25,32 +25,40 @@ defmodule Lex.Access.Telegram.Bot do
 
   def receive_update(%{
         "update_id" => id,
-        "my_chat_member" => %{
-          "date" => date,
-          "chat" => %{"type" => type, "id" => _} = chat,
-          "new_chat_member" => %{"status" => status}
-        }
+        "my_chat_member" =>
+          %{
+            "date" => date,
+            "chat" => %{"type" => type, "id" => _},
+            "new_chat_member" => %{"status" => _}
+          } = change
       })
       when type in ["group", "supergroup"] and is_integer(id) and is_integer(date) do
-    with {:ok, result} <-
-           Repo.transaction(fn -> update_group({date, id}, chat, bot_role(status)) end) do
+    chat = change["chat"]
+    role = bot_role(change["new_chat_member"]["status"])
+
+    with {:ok, result} <- Repo.transaction(fn -> update_group({date, id}, chat, role) end) do
       after_group_update(result)
     end
   end
 
   def receive_update(%{
         "update_id" => id,
-        "chat_member" => %{
-          "date" => date,
-          "chat" => %{"id" => chat},
-          "new_chat_member" => %{"user" => %{"id" => user_id}} = member
-        }
+        "chat_member" =>
+          %{
+            "date" => date,
+            "chat" => %{"id" => _},
+            "new_chat_member" => %{"user" => %{"id" => _}}
+          } = change
       })
       when is_integer(id) and is_integer(date) do
+    chat_id = change["chat"]["id"]
+    member = change["new_chat_member"]
+    user_id = member["user"]["id"]
+
     with %Source{} = source <-
            Source
            |> Ash.Query.filter(
-             provider == :telegram and subject == ^to_string(chat) and available and
+             provider == :telegram and subject == ^to_string(chat_id) and available and
                not is_nil(claimed_at)
            )
            |> Ash.read_one!(authorize?: false),

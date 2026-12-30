@@ -84,7 +84,7 @@ defmodule Lex.Access.Telegram.Sync do
   # Telegram can restart update numbering after a week without events.
   # The ID orders events within the same second.
   def newer_update?(%{last_update_date: nil}, _update), do: true
-  def newer_update?(record, update), do: update > last_update(record)
+  def newer_update?(record, {date, id}), do: {date, id} > last_update(record)
 
   defp last_update(record), do: {record.last_update_date, record.last_update_id}
 
