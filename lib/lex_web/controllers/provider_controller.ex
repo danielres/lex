@@ -2,6 +2,7 @@ defmodule LexWeb.ProviderController do
   use LexWeb, :controller
   alias Assent.Strategy.Google
   alias Assent.Strategy.Telegram
+  alias Lex.Access.Telegram.Sync
   alias Lex.Accounts.Identities
   alias Lex.Accounts.User
   alias Lex.ProviderConfig
@@ -22,7 +23,7 @@ defmodule LexWeb.ProviderController do
   defp start_login(conn, "google") do
     with {:ok, config} <- google_config(),
          {:ok, %{url: url, session_params: state}} <- Google.authorize_url(config) do
-      begin_login(conn, :google, state, url)
+      redirect_to_provider(conn, :google, state, url)
     else
       error -> failed(conn, :google, :start, error)
     end
@@ -37,7 +38,7 @@ defmodule LexWeb.ProviderController do
     with {:ok, token} <- ProviderConfig.telegram_bot_token(),
          {:ok, %{url: url}} <-
            Telegram.authorize_url(bot_token: token, origin: origin, return_to: return_to) do
-      begin_login(conn, :telegram, state, url)
+      redirect_to_provider(conn, :telegram, state, url)
     else
       error -> failed(conn, :telegram, :start, error)
     end
@@ -52,7 +53,7 @@ defmodule LexWeb.ProviderController do
     end
   end
 
-  defp begin_login(conn, provider, state, url) do
+  defp redirect_to_provider(conn, provider, state, url) do
     conn |> put_session(:login, {provider, actor_id(conn), state}) |> redirect(external: url)
   end
 
@@ -66,13 +67,11 @@ defmodule LexWeb.ProviderController do
 
     with {:ok, state} <- login_state(pending, provider, id),
          {:ok, user} <- authenticate(provider, state, params, conn.assigns.current_user) do
-      if ProviderConfig.telegram_auth_enabled?(),
-        do: Lex.Access.Telegram.Sync.refresh_user(user.id)
+      Sync.refresh_after_login(user.id)
 
       {conn, destination} = ReturnTo.take(conn)
 
       conn
-      |> configure_session(renew: true)
       |> AshAuthentication.Plug.Helpers.store_in_session(user)
       |> redirect(to: if(id, do: ~p"/account", else: destination))
     else

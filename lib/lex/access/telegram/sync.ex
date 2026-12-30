@@ -5,6 +5,7 @@ defmodule Lex.Access.Telegram.Sync do
   alias Lex.Access.SourceGrants
   alias Lex.Access.Verification
   alias Lex.Accounts.ExternalIdentity
+  alias Lex.ProviderConfig
   require Ash.Expr
   require Ash.Query
   require Logger
@@ -22,6 +23,10 @@ defmodule Lex.Access.Telegram.Sync do
       available and not is_nil(claimed_at) and
         exists(connections, is_nil(disabled_at))
     )
+  end
+
+  def refresh_after_login(user_id) do
+    if ProviderConfig.telegram_auth_enabled?(), do: refresh_user(user_id)
   end
 
   def refresh_user(user_id) do
