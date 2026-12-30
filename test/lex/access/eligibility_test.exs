@@ -46,9 +46,7 @@ defmodule Lex.Access.EligibilityTest do
     [entry] = WhitelistedEmails.list(owner)
     Ash.update!(entry, %{matched_at: nil, matched_user_id: nil}, authorize?: false)
 
-    assert_raise Ash.Error.Invalid, fn ->
-      Identities.resolve(:google, %{claims | "sub" => "other"}, nil, nil)
-    end
+    assert {:error, _} = Identities.resolve(:google, %{claims | "sub" => "other"}, nil, nil)
 
     assert [%{subject: "original"}] = Ash.read!(ExternalIdentity, authorize?: false)
     assert [%{matched_at: nil, matched_user_id: nil}] = WhitelistedEmails.list(owner)
