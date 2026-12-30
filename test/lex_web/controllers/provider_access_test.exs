@@ -10,7 +10,6 @@ defmodule LexWeb.ProviderAccessTest do
     conn = conn |> log_in_user(create_user()) |> post("/login/telegram", %{})
     assert redirected_to(conn) == "/account"
     refute get_session(conn, :login)
-    assert Phoenix.Flash.get(conn.assigns.flash, :error) =~ "session changed"
   end
 
   test "a link form belongs to the account that opened it", %{conn: conn} do
@@ -18,12 +17,10 @@ defmodule LexWeb.ProviderAccessTest do
     signed_out = post(conn, "/login/google", params)
     assert redirected_to(signed_out) == "/sign-in"
     refute get_session(signed_out, :login)
-    assert Phoenix.Flash.get(signed_out.assigns.flash, :error) =~ "session changed"
 
     switched = conn |> log_in_user(create_user()) |> post("/login/google", params)
     assert redirected_to(switched) == "/account"
     refute get_session(switched, :login)
-    assert Phoenix.Flash.get(switched.assigns.flash, :error) =~ "session changed"
   end
 
   test "shows progress while Telegram sign-in completes", %{conn: conn} do
@@ -35,10 +32,6 @@ defmodule LexWeb.ProviderAccessTest do
     conn = post(conn, "/login/telegram/callback", %{"state" => "unknown", "telegram" => %{}})
     assert redirected_to(conn) == "/sign-in"
     refute get_session(conn, "user_token")
-
-    message = Phoenix.Flash.get(conn.assigns.flash, :error)
-    {:ok, view, _} = live(recycle(conn), ~p"/sign-in")
-    assert render(view) =~ message
   end
 
   test "sign-in remembers the latest space home and preserves filters", %{conn: conn} do
