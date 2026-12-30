@@ -25,6 +25,26 @@
         "type": "github"
       }
     },
+    "beam-overlay": {
+      "inputs": {
+        "nixpkgs": [
+          "nixpkgs"
+        ]
+      },
+      "locked": {
+        "lastModified": 1797820543,
+        "narHash": "sha256-4SGjme2X2EPfzpBoM/fo6UDi5JPVkFcWPSMSM4Q93Fk=",
+        "owner": "zeeetech",
+        "repo": "beam-overlay",
+        "rev": "099494c18dfb3830eb7517ea51025d13421b2039",
+        "type": "github"
+      },
+      "original": {
+        "owner": "zeeetech",
+        "repo": "beam-overlay",
+        "type": "github"
+      }
+    },
     "devenv": {
       "locked": {
         "dir": "src/modules",
@@ -167,6 +187,7 @@
     },
     "root": {
       "inputs": {
+        "beam-overlay": "beam-overlay",
         "devenv": "devenv",
         "expert": "expert",
         "nixpkgs": "nixpkgs_2",

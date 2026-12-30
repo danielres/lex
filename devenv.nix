@@ -43,6 +43,7 @@ in
 
   languages.elixir = {
     enable = true;
+    version = "1.20.5";
   };
 
   # needed by elixir-ls:

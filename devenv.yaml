@@ -1,10 +1,14 @@
+# yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
 inputs:
-  nixpkgs:
-    url: github:cachix/devenv-nixpkgs/rolling
-
+  beam-overlay:
+    url: github:zeeetech/beam-overlay
+    inputs:
+      nixpkgs:
+        follows: nixpkgs
   expert:
     url: github:expert-lsp/expert?ref=v0.2.2
-
+  nixpkgs:
+    url: github:cachix/devenv-nixpkgs/rolling
   refactorex:
     url: github:gp-pereira/refactorex?ref=0.1.54
     flake: false
