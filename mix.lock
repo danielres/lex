@@ -36,7 +36,7 @@
   "fine": {:hex, :fine, "0.2.0", "71d9ff9fa69a4167cff1f6e9fd3350ab8e45d26b52f484c6d6514194b594df02", [:mix], [], "hexpm", "6f69a9e8dadbfd017b27f611b000362870683ae65f28aec904f36ec4c5058db5"},
   "gettext": {:hex, :gettext, "1.1.0", "8525328f1dc494a82e248dc7cee28fc97d9045312187e15a6de0017fbcb4ff0e", [:mix], [{:expo, "~> 0.5.1 or ~> 1.0", [hex: :expo, repo: "hexpm", optional: false]}], "hexpm", "c118a7102ce83e59de843f08ac1682e9290428e4135cd09fd97afc53932fc7c4"},
   "glob_ex": {:hex, :glob_ex, "0.1.12", "7b2d9369c20e2697efcfd185d13d6e84c94cd3bfd2730fbde613141c2e015c00", [:mix], [], "hexpm", "2e2fac83f113514434c7eaf267b4c38af2f91766f1cab2c5db7053b7fc1ee0bb"},
-  "group": {:hex, :group, "0.3.1", "23b49bbb6de8704370bfbefaa7434b3b6fa0c841c485e94b4a02c2b086ccdbbc", [:mix], [], "hexpm", "35145012d41c9a998ba288b254871e1c1fad4292f8ddac8a901086ee12bccb5d"},
+  "group": {:hex, :group, "0.3.2", "3a8d5a009b63f01ef97800827699c1b25defaddc0fff84564b8717c083b7318f", [:mix], [], "hexpm", "8d13bf410d7e6c623753ff647bf9b9fdd7b8b4c9582a9e92d467b54f84f228a4"},
   "heroicons": {:git, "https://github.com/tailwindlabs/heroicons.git", "0435d4ca364a608cc75e2f8683d374e55abbae26", [tag: "v2.2.0", sparse: "optimized", depth: 1]},
   "hpax": {:hex, :hpax, "1.1.1", "0bc15ce09488186761fc6c54d080f80e6b6c11238757c6c668f245581fa0c86e", [:mix], [], "hexpm", "0eef23a72942a8959cd77f61ba681cf1f0a5c55082414d501a89cda411a86c78"},
   "idna": {:hex, :idna, "8.0.0", "bb8795a18aadce07dce6a3928c4fcae74ac66eaf95186b46ea11598bccc719f9", [:rebar3], [], "hexpm", "e0c5ce7846f14515af66142a55b8097d5f46d10df9235e781f168bef5622bcf9"},
