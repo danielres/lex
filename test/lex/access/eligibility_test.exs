@@ -2,7 +2,7 @@ defmodule Lex.Access.EligibilityTest do
   use Lex.DataCase
   alias Lex.Access.{Grant, WhitelistedEmails}
   alias Lex.Access.Telegram.Sync
-  alias Lex.Accounts.{Identities, Membership}
+  alias Lex.Accounts.{ExternalIdentity, Identities, Membership}
 
   test "whitelisting and verified matching are separate from joining" do
     owner = create_scope()
@@ -34,6 +34,24 @@ defmodule Lex.Access.EligibilityTest do
     assert :ok = WhitelistedEmails.remove(owner, entry.id)
     refute Lex.Access.eligible?(user.id, owner.space.id)
     assert Lex.Access.eligible?(owner.user.id, owner.space.id)
+  end
+
+  test "a failed grant rolls back the Google identity and whitelist match" do
+    owner = create_scope()
+    claims = %{"sub" => "original", "email" => "ada@example.org", "email_verified" => true}
+    :ok = WhitelistedEmails.add(owner, claims["email"])
+    {:ok, _} = Identities.resolve(:google, claims, nil, nil)
+
+    # Keep the existing grant so matching this address again fails on the unique index.
+    [entry] = WhitelistedEmails.list(owner)
+    Ash.update!(entry, %{matched_at: nil, matched_user_id: nil}, authorize?: false)
+
+    assert_raise Ash.Error.Invalid, fn ->
+      Identities.resolve(:google, %{claims | "sub" => "other"}, nil, nil)
+    end
+
+    assert [%{subject: "original"}] = Ash.read!(ExternalIdentity, authorize?: false)
+    assert [%{matched_at: nil, matched_user_id: nil}] = WhitelistedEmails.list(owner)
   end
 
   test "a changed Google address revokes access without transferring the grant" do
