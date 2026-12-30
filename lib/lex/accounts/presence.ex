@@ -3,7 +3,7 @@ defmodule Lex.Accounts.Presence do
 
   alias Lex.Scope
 
-  @enforce_keys [:space_id, :membership_id, :membership_slug, :display_name, :user_id, :hue]
+  @enforce_keys [:space_id, :membership_id, :membership_slug, :display_name, :user_id]
   defstruct @enforce_keys
 
   def from_scope(%Scope{space: space, membership: membership, user: user}) do
@@ -12,8 +12,7 @@ defmodule Lex.Accounts.Presence do
       membership_id: membership.id,
       membership_slug: membership.slug,
       display_name: membership.display_name,
-      user_id: user.id,
-      hue: user.hue
+      user_id: user.id
     }
   end
 end

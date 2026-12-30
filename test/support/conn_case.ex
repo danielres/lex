@@ -16,6 +16,7 @@ defmodule LexWeb.ConnCase do
   """
 
   use ExUnit.CaseTemplate
+  import Lex.TestEnv
 
   using do
     quote do
@@ -27,6 +28,7 @@ defmodule LexWeb.ConnCase do
       # Import conveniences for testing with connections
       import Plug.Conn
       import Phoenix.ConnTest
+      import Lex.TestEnv
       import LexWeb.ConnCase
     end
   end
@@ -34,6 +36,11 @@ defmodule LexWeb.ConnCase do
   setup tags do
     Lex.DataCase.setup_sandbox(tags)
     {:ok, conn: Phoenix.ConnTest.build_conn()}
+  end
+
+  def enable_google_auth do
+    set_test_env("GOOGLE_CLIENT_ID", "client")
+    set_test_env("GOOGLE_CLIENT_SECRET", "secret")
   end
 
   def authenticate(%{conn: conn}) do
@@ -54,6 +61,8 @@ defmodule LexWeb.ConnCase do
 
   defdelegate create_scope(name \\ "Test Space", current_user \\ Lex.DataCase.create_user()),
     to: Lex.DataCase
+
+  defdelegate grant_access(scope, user), to: Lex.DataCase
 
   defdelegate create_user(display_name \\ "Test User"), to: Lex.DataCase
 end

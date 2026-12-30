@@ -14,5 +14,6 @@ defmodule Lex.Accounts do
     resource Lex.Accounts.Space
     resource Lex.Accounts.Token
     resource Lex.Accounts.User
+    resource Lex.Accounts.ExternalIdentity
   end
 end

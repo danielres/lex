@@ -101,7 +101,6 @@ defmodule LexWeb.Live.PageEditor do
       data-testid="page-editor"
       data-save-event={This.Editing.save_event()}
       data-collaborator-display-name={@scope.membership.display_name}
-      data-collaborator-hue={@scope.user.hue}
       data-document-id={@page.id}
       data-toolbar-target-id={toolbar_id(@page)}
       data-editable={@editable? |> to_string()}

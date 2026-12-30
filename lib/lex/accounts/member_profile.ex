@@ -11,7 +11,6 @@ defmodule Lex.Accounts.MemberProfile do
       Membership
       |> Ash.Query.filter(status == :active and id in ^ids)
       |> Ash.Query.select([:display_name, :slug])
-      |> Ash.Query.load(:hue)
       |> Ash.read!(scope: scope)
       |> Map.new(&{&1.id, &1})
 

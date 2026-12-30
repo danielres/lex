@@ -12,7 +12,7 @@ defmodule Lex.Updates do
   @sources [
     {Page.Version, %{create: :created, rename: :renamed}},
     {Topic.Version, %{create: :created, rename: :renamed}},
-    {Membership.Version, %{invite: :invited, accept: :joined}}
+    {Membership.Version, %{join: :joined}}
   ]
 
   def recent(scope, now \\ DateTime.utc_now()) do
@@ -41,7 +41,7 @@ defmodule Lex.Updates do
     |> Ash.Query.filter(version_inserted_at >= ^cutoff and version_action_name in ^names)
     |> Ash.Query.sort(version_inserted_at: :desc, id: :desc)
     |> Ash.Query.limit(@candidate_limit)
-    |> Ash.Query.load(version_source_load(resource))
+    |> Ash.Query.load(:version_source)
     |> Ash.read!(scope: scope)
     |> Enum.flat_map(fn
       %{version_source: nil} ->
@@ -70,9 +70,6 @@ defmodule Lex.Updates do
         end
     end)
   end
-
-  defp version_source_load(Membership.Version), do: [version_source: :invited_name]
-  defp version_source_load(_resource), do: [:version_source]
 
   defp read_revisions(scope, cutoff) do
     revisions =

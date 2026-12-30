@@ -13,8 +13,8 @@ defmodule LexWeb.CollaborationSocketTest do
     actor_scope = %Lex.Scope{user: current_user}
     space = Space.create!(%{name: "Test Space"}, scope: actor_scope)
     scope = %{actor_scope | space: space}
-    {:ok, membership} = scope |> Membership.get()
-    {:ok, membership} = scope |> Membership.accept(membership, "Test Member")
+    assert {:ok, nil} = Membership.get(scope)
+    {:ok, membership} = scope |> Membership.join("Test Member")
     conn = log_in_user(conn, current_user)
 
     assert {:ok, socket} =
@@ -32,9 +32,8 @@ defmodule LexWeb.CollaborationSocketTest do
   test "connects active members without editing privileges as read-only", %{conn: conn} do
     owner_scope = create_scope()
     member = create_user("Reader")
-    {:ok, membership} = owner_scope |> Membership.invite(member.id)
-    member_scope = %{owner_scope | membership: membership, user: member}
-    {:ok, membership} = member_scope |> Membership.accept(membership, "Reader")
+    member_scope = owner_scope |> grant_access(member)
+    {:ok, membership} = member_scope |> Membership.join("Reader")
     {:ok, membership} = owner_scope |> Membership.set_privileges(membership, [])
     conn = conn |> log_in_user(member)
 

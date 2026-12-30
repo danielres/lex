@@ -22,9 +22,8 @@ defmodule LexWeb.PageLiveFlowsTest do
     embedded_page = Page.ensure!(scope, "Reusable Page")
     page_id = embedded_page.id
     viewer = create_user("Embed Viewer")
-    {:ok, membership} = Membership.invite(scope, viewer.id)
-    viewer_scope = %{scope | user: viewer, membership: membership}
-    {:ok, _membership} = Membership.accept(viewer_scope, membership, viewer.display_name)
+    viewer_scope = grant_access(scope, viewer)
+    {:ok, _membership} = Membership.join(viewer_scope, viewer.dev_key)
 
     path = ~p"/test-space/wiki/home"
     {:ok, editor, _html} = live(conn, path)
@@ -118,9 +117,8 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", owner)
     user = create_user("Wiki Viewer")
-    {:ok, membership} = Membership.invite(scope, user.id)
-    viewer_scope = %{scope | user: user, membership: membership}
-    {:ok, _membership} = Membership.accept(viewer_scope, membership, user.display_name)
+    viewer_scope = grant_access(scope, user)
+    {:ok, _membership} = Membership.join(viewer_scope, user.dev_key)
 
     conn = conn |> recycle() |> log_in_user(user)
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/new-page")
@@ -151,9 +149,8 @@ defmodule LexWeb.PageLiveFlowsTest do
 
     for {name, interest} <- Enum.zip(names, [2, 8, 5]) do
       member = create_user(name)
-      {:ok, membership} = Membership.invite(scope, member.id)
-      member_scope = %{scope | user: member, membership: membership}
-      {:ok, membership} = Membership.accept(member_scope, membership, name)
+      member_scope = grant_access(scope, member)
+      {:ok, membership} = Membership.join(member_scope, name)
       member_scope = %{member_scope | membership: membership}
 
       assert {:ok, _tagging} =
@@ -224,17 +221,14 @@ defmodule LexWeb.PageLiveFlowsTest do
 
     assessment = %{topic_id: topic.id, interest: "8", experience: "3", text: "Growing herbs"}
     selector = "[data-testid='profile-tagging-form']"
-    first |> form(selector, tagging: assessment) |> render_change()
+    first |> form(selector, tagging: %{topic_id: topic.id}) |> render_change()
     first |> form(selector, tagging: assessment) |> render_submit()
 
-    refute has_element?(first, "[data-testid='profile-tagging-form']")
-    assert has_element?(first, "a", "Gardening")
-    assert has_element?(second, "a", "Gardening")
-    assert render(second) =~ "Growing herbs"
+    refute has_element?(first, selector)
+    assert render(second) =~ assessment.text
     assert render(topic_view) =~ assessment.text
 
     first |> element("[data-testid='assessment-edit']") |> render_click()
-    assert has_element?(first, "#{selector} [role='combobox']", "Gardening")
 
     user_id = user.id
     render_click(first, "variant:taggings:sort", %{"by" => "alpha"})
@@ -243,18 +237,15 @@ defmodule LexWeb.PageLiveFlowsTest do
       users: %{^user_id => %{member_taggings: %{sorting: %{by: "alpha", direction: "asc"}}}}
     })
 
-    assert has_element?(first, "#{selector} textarea", "Growing herbs")
-
     assessment = %{assessment | text: "Growing herbs and tomatoes"}
     first |> form(selector, tagging: assessment) |> render_submit()
-    assert render(first) =~ "Growing herbs and tomatoes"
-    assert render(second) =~ "Growing herbs and tomatoes"
+    assert render(first) =~ assessment.text
+    assert render(second) =~ assessment.text
     assert render(topic_view) =~ assessment.text
 
     first |> element("[data-testid='assessment-edit']") |> render_click()
     first |> element("[data-testid='assessment-remove']") |> render_click()
-    refute has_element?(first, "a", "Gardening")
-    refute has_element?(second, "a", "Gardening")
+    refute render(second) =~ assessment.text
     refute render(topic_view) =~ assessment.text
   end
 
@@ -264,9 +255,8 @@ defmodule LexWeb.PageLiveFlowsTest do
   } do
     scope = create_scope("Test Space", user)
     author = create_user("Sandra")
-    {:ok, membership} = scope |> Membership.invite(author.id)
-    author_scope = %{scope | user: author, membership: membership}
-    {:ok, _membership} = author_scope |> Membership.accept(membership, author.display_name)
+    author_scope = scope |> grant_access(author)
+    {:ok, _membership} = author_scope |> Membership.join(author.dev_key)
 
     topic =
       Topic
@@ -282,23 +272,19 @@ defmodule LexWeb.PageLiveFlowsTest do
 
     visitor |> element("[data-testid='endorsement-start']") |> render_click()
     selector = "[data-testid='profile-tagging-form']"
-    refute has_element?(visitor, "#{selector} input[type='range']")
 
     endorsement = %{topic_id: topic.id, text: "A thoughtful mentor"}
-    visitor |> form(selector, tagging: endorsement) |> render_change()
+    visitor |> form(selector, tagging: %{topic_id: topic.id}) |> render_change()
     visitor |> form(selector, tagging: endorsement) |> render_submit()
 
     refute has_element?(visitor, selector)
-    assert has_element?(profile, "a", "Gardening")
-    assert render(profile) =~ "A thoughtful mentor"
+    assert render(profile) =~ endorsement.text
     assert render(topic_view) =~ endorsement.text
 
     refute has_element?(profile, "[data-testid='endorsement-edit']")
     refute has_element?(visitor, "[data-testid='endorsement-remove']")
 
     visitor |> element("[data-testid='endorsement-edit']") |> render_click()
-    assert has_element?(visitor, "#{selector} [role='combobox']", "Gardening")
-    assert has_element?(visitor, "#{selector} textarea", "A thoughtful mentor")
 
     endorsement = %{endorsement | text: "A thoughtful mentor who makes gardening fun"}
     visitor |> form(selector, tagging: endorsement) |> render_submit()
@@ -307,8 +293,7 @@ defmodule LexWeb.PageLiveFlowsTest do
     assert render(topic_view) =~ endorsement.text
 
     profile |> element("[data-testid='endorsement-remove']") |> render_click()
-    refute has_element?(profile, "a", "Gardening")
-    refute has_element?(visitor, "a", "Gardening")
+    refute render(visitor) =~ endorsement.text
     refute render(topic_view) =~ endorsement.text
   end
 

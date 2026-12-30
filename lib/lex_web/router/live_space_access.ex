@@ -23,6 +23,7 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
     socket =
       if connected?(socket) do
+        :ok = Lex.Access.Changes.subscribe(scope)
         :ok = scope |> Membership.subscribe()
         socket |> attach_hook(:space_access, :handle_info, &revalidate_space_access/2)
       else
@@ -39,10 +40,19 @@ defmodule LexWeb.Router.LiveSpaceAccess do
 
   def on_mount(:default, _params, _session, socket), do: {:cont, socket}
 
+  defp revalidate_space_access({Lex.Access.Changes, space_ids}, socket) do
+    if socket.assigns.scope.space.id in space_ids, do: revalidate(socket), else: {:halt, socket}
+  end
+
   defp revalidate_space_access(
          %Notification{resource: Membership, data: %{user_id: user_id, space_id: space_id}},
          %{assigns: %{scope: %{user: %{id: user_id}, space: %{id: space_id}}}} = socket
-       ) do
+       ),
+       do: revalidate(socket)
+
+  defp revalidate_space_access(_message, socket), do: {:cont, socket}
+
+  defp revalidate(socket) do
     {socket, destination} = refresh_membership(socket)
 
     socket =
@@ -54,38 +64,22 @@ defmodule LexWeb.Router.LiveSpaceAccess do
     {:halt, socket}
   end
 
-  defp revalidate_space_access(_message, socket), do: {:cont, socket}
-
   defp refresh_membership(socket) do
     scope = socket.assigns.scope
 
-    scope
-    |> Membership.get()
-    |> case do
-      {:ok, %Membership{} = membership} ->
+    case Lex.Access.entry(scope) do
+      {:ok, membership} ->
         scope = %{scope | membership: membership}
-        live_action = socket.assigns.live_action
+        destination = membership_destination(scope, membership, socket.assigns.live_action)
+        {assign(socket, scope: scope), destination}
 
-        destination = scope |> membership_destination(membership, live_action)
-        socket = socket |> assign(scope: scope)
-
-        {socket, destination}
-
-      {:ok, nil} ->
-        {socket, Path.spaces()}
-
-      {:error, _error} ->
+      _denied ->
         {socket, Path.spaces()}
     end
   end
 
-  defp membership_destination(scope, membership, live_action) do
-    case {membership.status, live_action} do
-      {:active, :join} -> Path.to(scope.space)
-      {:active, _live_action} -> nil
-      {:invited, :join} -> nil
-      {:invited, _live_action} -> Path.onboarding(scope)
-      {_status, _live_action} -> Path.spaces()
-    end
-  end
+  defp membership_destination(_scope, nil, :join), do: nil
+  defp membership_destination(scope, nil, _action), do: Path.onboarding(scope)
+  defp membership_destination(scope, %Membership{}, :join), do: Path.to(scope.space)
+  defp membership_destination(_scope, %Membership{}, _action), do: nil
 end

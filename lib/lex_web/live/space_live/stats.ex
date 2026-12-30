@@ -17,7 +17,7 @@ defmodule LexWeb.SpaceLive.Stats do
           :pages_count,
           :topics_count,
           :items_count,
-          owner_membership: :hue
+          :owner_membership
         ],
         scope: scope
       )

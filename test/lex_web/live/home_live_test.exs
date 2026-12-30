@@ -3,9 +3,32 @@ defmodule LexWeb.HomeLiveTest do
 
   import Phoenix.LiveViewTest
 
+  alias Lex.Access
+  alias Lex.Accounts.Identities
   alias Lex.Accounts.Space
 
   setup :authenticate
+
+  test "linked users can discover a missed Telegram membership from Home", %{
+    conn: conn,
+    current_user: user
+  } do
+    set_test_env("TELEGRAM_BOT_TOKEN", "123456:example")
+    owner = create_scope("Garden", create_user("Owner"))
+    {:ok, _} = Identities.resolve(:telegram, %{"sub" => 123}, user, 1)
+
+    source = Lex.DataCase.telegram_group("Garden", [owner])
+
+    {:ok, view, _} = live(conn, ~p"/")
+    view |> element("[data-testid=refresh-access]") |> render_click()
+    assert has_element?(view, "[data-testid=refresh-access][disabled]")
+    assert [job] = Ash.read!(Access.Verification, authorize?: false)
+    assert job.source_id == source.id
+    identity = Access.Telegram.Sync.identity(user.id)
+    assert job.external_identity_id == identity.id
+    :ok = Access.Telegram.Sync.observe(source, identity, {1, 1}, :member)
+    assert has_element?(view, "[data-testid=space]", "Garden")
+  end
 
   test "lists existing spaces and creates a space", %{
     conn: conn,
@@ -16,6 +39,7 @@ defmodule LexWeb.HomeLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/")
 
+    refute has_element?(view, "[data-testid=refresh-access]")
     refute has_element?(view, "[data-testid='space-creation-form']")
 
     assert has_element?(
@@ -27,7 +51,7 @@ defmodule LexWeb.HomeLiveTest do
     assert has_element?(
              view,
              "[data-testid='space'][href='/#{existing_space.slug}']",
-             "Invitation"
+             "Choose a display name"
            )
 
     view
@@ -66,11 +90,11 @@ defmodule LexWeb.HomeLiveTest do
 
     assert_redirect(view, ~p"/new-space/join")
 
-    user = Ash.load!(scope.user, [memberships: :space], scope: scope)
-
     assert [
-             %{space: %{name: "Existing Space"}, status: :invited},
-             %{space: %{name: "New Space"}, status: :invited}
-           ] = user.memberships
+             %{space: %{name: "Existing Space"}, onboarding?: true},
+             %{space: %{name: "New Space"}, onboarding?: true}
+           ] = Lex.Access.Account.available_spaces(scope)
+
+    assert Ash.load!(scope.user, :memberships, scope: scope).memberships == []
   end
 end

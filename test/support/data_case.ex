@@ -41,17 +41,61 @@ defmodule Lex.DataCase do
   end
 
   def create_user(display_name \\ "Test User") do
-    Ash.Seed.seed!(Lex.Accounts.User, %{display_name: display_name, hue: 200})
+    Ash.Seed.seed!(Lex.Accounts.User, %{dev_key: display_name})
+  end
+
+  def telegram_group(title, scopes) do
+    source =
+      Ash.create!(
+        Lex.Access.Source,
+        %{
+          provider: :telegram,
+          subject: title,
+          title: title,
+          bot_role: :administrator,
+          claimed_at: DateTime.utc_now()
+        },
+        authorize?: false
+      )
+
+    for scope <- scopes do
+      Ash.create!(
+        Lex.Access.SpaceSource,
+        %{source_id: source.id, space_id: scope.space.id, connected_by_user_id: scope.user.id},
+        authorize?: false
+      )
+    end
+
+    source
+  end
+
+  def grant_access(scope, user) do
+    :ok =
+      Lex.Access.Changes.apply_changes(fn ->
+        Ash.create!(
+          Lex.Access.Grant,
+          %{
+            user_id: user.id,
+            space_id: scope.space.id,
+            granted_at: DateTime.utc_now(),
+            granted_by_user_id: scope.user.id
+          },
+          authorize?: false
+        )
+
+        [{user.id, scope.space.id}]
+      end)
+
+    %{scope | user: user, membership: nil}
   end
 
   def create_scope(name \\ "Test Space", current_user \\ create_user()) do
     scope = %Lex.Scope{user: current_user}
     space = Lex.Accounts.Space.create!(%{name: name}, scope: scope)
     scope = %{scope | space: space}
-    {:ok, membership} = scope |> Lex.Accounts.Membership.get()
 
     {:ok, membership} =
-      scope |> Lex.Accounts.Membership.accept(membership, current_user.display_name)
+      scope |> Lex.Accounts.Membership.join(current_user.dev_key)
 
     %{scope | membership: membership}
   end

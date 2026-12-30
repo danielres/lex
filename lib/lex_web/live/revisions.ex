@@ -320,13 +320,10 @@ defmodule LexWeb.Live.Revisions do
   @impl true
   def render(assigns) do
     ~H"""
-    <% user = @scope.user %>
-
     <div
       :if={@revisions.selected}
       class="lexical-editor"
       data-collaborator-display-name={@scope.membership.display_name}
-      data-collaborator-hue={user.hue}
       data-save-page-event={assigns[:"data-save-page-event"]}
       data-lexical-state={Jason.encode!(@revisions.selected.lexical_state)}
       data-load-page-content-event={assigns[:"data-load-page-content-event"]}

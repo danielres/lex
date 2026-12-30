@@ -27,9 +27,8 @@ defmodule LexWeb.PresencesLiveTest do
 
   test "lists current-space memberships once with profile links", %{conn: conn, scope: scope} do
     member = create_user("Account Name")
-    {:ok, membership} = Membership.invite(scope, member.id)
-    member_scope = %{scope | user: member, membership: membership}
-    {:ok, membership} = Membership.accept(member_scope, membership, "Space Name")
+    member_scope = grant_access(scope, member)
+    {:ok, membership} = Membership.join(member_scope, "Space Name")
     create_scope("Other Space", member)
 
     for path <- ["/test-space", "/test-space", "/other-space"] do
@@ -71,8 +70,7 @@ defmodule LexWeb.PresencesLiveTest do
     end
 
     activate_membership(allowed, scope.user)
-    {:ok, invitation} = Membership.invite(pending, scope.user.id)
-    invited = %{pending | user: scope.user, membership: invitation}
+    invited = grant_access(pending, scope.user)
 
     {:ok, view, _html} = live(conn, ~p"/test-space")
     assert has_element?(view, "[data-testid=other-space-presence][href='/allowed-space']")
@@ -87,7 +85,7 @@ defmodule LexWeb.PresencesLiveTest do
     refute has_element?(view, "[data-testid=other-space-presence][href='/private-space']")
     refute has_element?(view, "[data-testid=presence-profile]")
 
-    {:ok, active} = Membership.accept(invited, invitation, "Viewer")
+    {:ok, active} = Membership.join(invited, "Viewer")
 
     assert_eventually(fn ->
       has_element?(view, "[data-testid=other-space-presence][href='/pending-space']")
@@ -145,9 +143,8 @@ defmodule LexWeb.PresencesLiveTest do
   end
 
   defp activate_membership(space_scope, user) do
-    {:ok, membership} = Membership.invite(space_scope, user.id)
-    member_scope = %{space_scope | user: user, membership: membership}
-    {:ok, _membership} = Membership.accept(member_scope, membership, "Viewer")
+    member_scope = grant_access(space_scope, user)
+    {:ok, _membership} = Membership.join(member_scope, "Viewer")
   end
 
   defp assert_eventually(condition, attempts \\ 20)

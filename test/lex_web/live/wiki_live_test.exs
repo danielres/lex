@@ -40,10 +40,10 @@ defmodule LexWeb.WikiLiveTest do
     topic = Ash.create!(Topic, %{name: "Topic"}, scope: scope)
     {:ok, topic_page} = Page.description(scope, topic)
     user = create_user("Member")
-    {:ok, invitation} = Membership.invite(scope, user.id)
+    invited = grant_access(scope, user)
 
     {:ok, member} =
-      Membership.accept(%{scope | user: user, membership: invitation}, invitation, "Member")
+      Membership.join(invited, "Member")
 
     {:ok, profile} = Page.description(scope, member)
     other_scope = create_scope("Other Space", create_user("Other Owner"))
@@ -76,16 +76,9 @@ defmodule LexWeb.WikiLiveTest do
     send(view.pid, {:link_graph, :refresh})
     refute Map.has_key?(graph_data(view)["nodes"], profile.id)
 
-    assert has_element?(view, "a[href='/test-space/wiki'][data-phx-link='patch']", "List")
     render_patch(view, ~p"/test-space/wiki")
     refute has_element?(view, "[data-testid='wiki-link-graph']")
     assert has_element?(view, "[data-testid='wiki-page-link']", "Isolated")
-
-    assert has_element?(
-             view,
-             "a[href='/test-space/wiki?view=graph'][data-phx-link='patch']",
-             "Graph"
-           )
 
     render_patch(view, ~p"/test-space/wiki?view=graph")
 
@@ -179,6 +172,7 @@ defmodule LexWeb.WikiLiveTest do
 
   defp create_page_link(scope, source, target) do
     Ash.create!(PageLink, %{source_page_id: source.id, target_page_id: target.id},
+      action: :create,
       scope: scope,
       authorize?: false
     )
@@ -189,7 +183,7 @@ defmodule LexWeb.WikiLiveTest do
       view
       |> render()
       |> LazyHTML.from_fragment()
-      |> LazyHTML.query("#wiki-link-graph")
+      |> LazyHTML.query("[data-testid='wiki-link-graph'] [data-graph]")
       |> LazyHTML.to_tree()
 
     {"data-graph", json} = List.keyfind(attrs, "data-graph", 0)

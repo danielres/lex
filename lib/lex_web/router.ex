@@ -5,6 +5,9 @@ defmodule LexWeb.Router do
   alias LexWeb.Router
 
   import AshAuthentication.Plug.Helpers
+  import LexWeb.Auth.ReturnTo, only: [remember_destination: 2]
+
+  post "/webhooks/telegram", LexWeb.TelegramWebhookController, :create
 
   pipeline :browser do
     plug :accepts, ["html"]
@@ -14,6 +17,10 @@ defmodule LexWeb.Router do
     plug :protect_from_forgery
     plug :put_secure_browser_headers
     plug :load_from_session
+  end
+
+  pipeline :remember_login_destination do
+    plug :remember_destination
   end
 
   pipeline :api do
@@ -27,8 +34,16 @@ defmodule LexWeb.Router do
 
     if Application.compile_env(:ash_authentication_dev_users, :enabled, false) do
       live "/dev/auth/sign-in", DevAuthLive
-      auth_routes DevAuthController, Lex.Accounts.User, path: "/dev/auth"
+      post "/dev/auth/sign-in", DevAuthController, :login
     end
+
+    ash_authentication_live_session :login do
+      live "/sign-in", SignInLive
+    end
+
+    post "/login/:provider", ProviderController, :start
+    get "/login/google/callback", ProviderController, :google
+    post "/login/telegram/callback", ProviderController, :telegram
 
     post "/rpc/run", AshTypescriptRpcController, :run
     post "/rpc/validate", AshTypescriptRpcController, :validate
@@ -36,6 +51,10 @@ defmodule LexWeb.Router do
 
     sign_out_route AuthController, "/sign-out",
       overrides: [LexWeb.AuthOverrides, AshAuthentication.Phoenix.Overrides.Default]
+  end
+
+  scope "/", LexWeb do
+    pipe_through [:browser, :remember_login_destination]
 
     ash_authentication_live_session :app,
       on_mount: [
@@ -43,12 +62,14 @@ defmodule LexWeb.Router do
         {Router.LiveSpaceAccess, :default}
       ] do
       live "/", HomeLive
+      live "/account", AccountLive
 
       scope "/:space_slug" do
         live "/join", OnboardingLive, :join
         live "/", SpaceLive
         live "/help", HelpLive
         live "/admin", AdminLive
+        live "/admin/privileges", AdminLive.PrivilegesLive
         live "/members", MembersLive
         live "/topics", TopicsLive
         live "/wiki", WikiLive

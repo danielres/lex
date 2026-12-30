@@ -5,7 +5,7 @@ defmodule LexWeb.AdminLive.Memberships do
   require Logger
 
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
   alias Lex.Accounts.Privilege
   alias LexWeb.Components.Avatar
   alias LexWeb.Components.Dropdown
@@ -57,18 +57,19 @@ defmodule LexWeb.AdminLive.Memberships do
     {:noreply, socket}
   end
 
-  def handle_event("reinvite", %{"membership_id" => membership_id}, socket) do
+  def handle_event("enable", %{"membership_id" => membership_id}, socket) do
     scope = socket.assigns.scope
 
     result =
       with {:ok, membership} <- scope |> Membership.get(membership_id) do
-        scope |> Membership.reinvite(membership)
+        scope |> Membership.enable(membership)
       end
 
-    socket = socket |> apply_membership_update(result, "Could not reinvite member")
+    socket = socket |> apply_membership_update(result, "Could not enable member")
     {:noreply, socket}
   end
 
+  attr :origins, :map, default: %{}
   attr :memberships, :list, required: true
   attr :scope, :map, required: true
 
@@ -94,6 +95,12 @@ defmodule LexWeb.AdminLive.Memberships do
         data-testid="membership"
       >
         <.membership membership={membership} scope={@scope} />
+        <p
+          :for={origin <- Map.get(@origins, membership.user_id, [])}
+          class="mt-1 text-sm text-base-content/65"
+        >
+          {origin_label(origin)}
+        </p>
       </article>
     </div>
     """
@@ -108,17 +115,20 @@ defmodule LexWeb.AdminLive.Memberships do
     self? = membership.user_id == scope.user.id
     protected? = owner? or self?
 
-    show_actions? =
-      not protected? and membership.status != :invited and can?(scope, :manage_members)
+    show_actions? = not protected? and can?(scope, :manage_members)
 
-    privileges = if self?, do: Access.effective_privileges(scope), else: membership.privileges
+    privileges =
+      if self?, do: Permissions.effective_privileges(scope), else: membership.privileges
 
     assigns =
       assigns
       |> assign(:owner?, owner?)
       |> assign(:show_actions?, show_actions?)
       |> assign(:privileges, privileges)
-      |> assign(:privileges_editable?, not protected? and can?(scope, :manage_privileges))
+      |> assign(
+        :privileges_editable?,
+        membership.status == :active and not protected? and can?(scope, :manage_privileges)
+      )
 
     ~H"""
     <div class={[
@@ -200,9 +210,7 @@ defmodule LexWeb.AdminLive.Memberships do
             "rounded-box",
             "grid gap-2"
           ]}>
-            <%!-- <Dropdown.wrapper> --%>
             <.membership_actions membership={@membership} />
-            <%!-- </Dropdown.wrapper> --%>
           </div>
         </:content>
       </Dropdown.render>
@@ -212,11 +220,12 @@ defmodule LexWeb.AdminLive.Memberships do
     """
   end
 
+  defp origin_label({:telegram, title}), do: "Telegram · #{title}"
+  defp origin_label({:direct, name}), do: "Access granted by #{name || "former member"}"
+
   defp status_label(_status, true), do: {"Owner", "btn-info pointer-events-none"}
   defp status_label(:active, false), do: {"Active", "btn-success"}
-  defp status_label(:declined, false), do: {"Declined", ""}
   defp status_label(:disabled, false), do: {"Disabled", ""}
-  defp status_label(:invited, false), do: {"Pending", "btn-warning"}
 
   attr :membership, Membership, required: true
 
@@ -233,14 +242,14 @@ defmodule LexWeb.AdminLive.Memberships do
       Disable
     </button>
     <button
-      :if={@membership.status in [:declined, :disabled]}
+      :if={@membership.status == :disabled}
       class="btn btn-sm btn-success rounded-full"
-      data-testid="reinvite-member"
-      phx-click={delegate_event("reinvite")}
+      data-testid="enable-member"
+      phx-click={delegate_event("enable")}
       phx-value-membership_id={@membership.id}
       type="button"
     >
-      Reinvite
+      Enable
     </button>
     """
   end
@@ -288,15 +297,5 @@ defmodule LexWeb.AdminLive.Memberships do
     socket |> Toast.put_toast(:error, message)
   end
 
-  defp sort_key(%Membership{status: :active} = member), do: {0, name_sort_key(member)}
-
-  defp sort_key(%Membership{status: :invited, inserted_at: at}),
-    do: {1, DateTime.to_unix(at, :microsecond)}
-
-  defp sort_key(%Membership{status: :declined} = member), do: {2, name_sort_key(member)}
-  defp sort_key(%Membership{status: :disabled} = member), do: {3, name_sort_key(member)}
-
-  defp name_sort_key(%Membership{display_name: name, inserted_at: at}) do
-    {is_nil(name), name, DateTime.to_unix(at, :microsecond)}
-  end
+  defp sort_key(member), do: {member.status == :disabled, member.display_name}
 end

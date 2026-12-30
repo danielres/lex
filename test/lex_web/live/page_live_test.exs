@@ -378,16 +378,15 @@ defmodule LexWeb.PageLiveTest do
     source = Page.ensure!(scope, "Source")
     {:ok, view, _html} = live(conn, ~p"/test-space/wiki/target")
     toggle = "[data-testid='backlinks-toggle']"
-    assert has_element?(view, toggle <> "[disabled]")
+    refute has_element?(view, toggle)
 
     assert :ok = save_backlinks(scope, source, [target])
-    refute has_element?(view, toggle <> "[disabled]")
     refute has_element?(view, "[data-testid='page-backlinks']")
     view |> element(toggle) |> render_click()
     assert has_element?(view, "[data-testid='page-backlinks']", "Source")
 
     assert :ok = save_backlinks(scope, source, [])
-    assert has_element?(view, toggle <> "[disabled]")
+    refute has_element?(view, toggle)
     refute has_element?(view, "[data-testid='page-backlinks']")
   end
 
@@ -948,7 +947,7 @@ defmodule LexWeb.PageLiveTest do
 
     assert has_element?(
              view,
-             "#revision-preview-#{revision.id}[data-collaborator-display-name][data-collaborator-hue]"
+             "#revision-preview-#{revision.id}[data-collaborator-display-name]"
            )
   end
 
@@ -1064,9 +1063,8 @@ defmodule LexWeb.PageLiveTest do
   end
 
   defp add_member(scope, user, display_name) do
-    {:ok, membership} = scope |> Membership.invite(user.id)
-    member_scope = %{scope | membership: membership, user: user}
-    {:ok, membership} = member_scope |> Membership.accept(membership, display_name)
+    member_scope = scope |> grant_access(user)
+    {:ok, membership} = member_scope |> Membership.join(display_name)
 
     %{member_scope | membership: membership}
   end

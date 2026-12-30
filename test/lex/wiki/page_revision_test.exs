@@ -51,9 +51,8 @@ defmodule Lex.Wiki.PageRevisionTest do
   test "records the saving user and distinct contributors", %{scope: scope} do
     page = scope |> Page.ensure!("Home")
     user = create_user("Contributor")
-    {:ok, invitation} = scope |> Membership.invite(user.id)
-    contributor_scope = %{scope | user: user, membership: invitation}
-    {:ok, contributor} = contributor_scope |> Membership.accept(invitation, "Contributor")
+    contributor_scope = scope |> grant_access(user)
+    {:ok, contributor} = contributor_scope |> Membership.join("Contributor")
 
     assert :ok =
              scope

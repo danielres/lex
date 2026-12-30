@@ -80,9 +80,8 @@ defmodule LexWeb.HomePageLiveTest do
   } do
     scope = create_scope("Test Space", current_user)
     user = create_user("Reader")
-    {:ok, membership} = scope |> Membership.invite(user.id)
-    user_scope = %{scope | membership: membership, user: user}
-    {:ok, membership} = user_scope |> Membership.accept(membership, "Reader")
+    user_scope = scope |> grant_access(user)
+    {:ok, membership} = user_scope |> Membership.join("Reader")
     {:ok, membership} = scope |> Membership.set_privileges(membership, [])
     user_scope = %{user_scope | membership: membership}
     conn = conn |> recycle() |> log_in_user(user)

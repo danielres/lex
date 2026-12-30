@@ -2,8 +2,7 @@ defmodule LexWeb.MembersLive.Memberships do
   use LexWeb, :live_view
   use LiveDelegate, path: [:memberships]
 
-  require Logger
-
+  alias Ash.Notifier.Notification
   alias Lex.Accounts.Membership
   alias LexWeb.Components.Avatar
   alias LexWeb.Router.Path
@@ -12,7 +11,15 @@ defmodule LexWeb.MembersLive.Memberships do
     socket |> reload()
   end
 
-  def reload(socket) do
+  @impl true
+  def handle_info(%Notification{resource: Membership, action: %{name: action}}, socket)
+      when action in [:join, :disable, :enable] do
+    {:noreply, reload(socket)}
+  end
+
+  def handle_info(_message, socket), do: {:noreply, socket}
+
+  defp reload(socket) do
     scope = socket.assigns.scope
 
     entries =
@@ -73,7 +80,9 @@ defmodule LexWeb.MembersLive.Memberships do
         <Avatar.render for={@membership} size="lg" />
         <div>
           <div class="text-sm">{@membership |> Membership.label()}</div>
-          <div class="text-xs">{@membership.inserted_at |> Utils.Time.relative()}</div>
+          <div :if={@membership.joined_at} class="text-xs">
+            Joined {Utils.Time.relative(@membership.joined_at)}
+          </div>
         </div>
       </div>
 

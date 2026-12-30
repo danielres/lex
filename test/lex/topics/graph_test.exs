@@ -2,7 +2,6 @@ defmodule Lex.Topics.GraphTest do
   use Lex.DataCase
 
   alias Lex.Accounts.Membership
-  alias Lex.Scope
   alias Lex.Topics.Graph
   alias Lex.Topics.Topic
 
@@ -111,18 +110,12 @@ defmodule Lex.Topics.GraphTest do
 
   defp invite_member(scope, display_name) do
     user = create_user(display_name)
-    {:ok, membership} = scope |> Membership.invite(user.id)
-
-    %Scope{
-      membership: membership,
-      space: scope.space,
-      user: user
-    }
+    grant_access(scope, user)
   end
 
   defp activate_member(scope) do
     {:ok, membership} =
-      scope |> Membership.accept(scope.membership, scope.user.display_name)
+      scope |> Membership.join(scope.user.dev_key)
 
     %{scope | membership: membership}
   end

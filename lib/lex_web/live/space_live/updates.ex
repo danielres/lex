@@ -140,5 +140,4 @@ defmodule LexWeb.SpaceLive.Updates do
   defp verb(:created), do: "created"
   defp verb(:updated), do: "updated"
   defp verb(:restored), do: "restored a version of"
-  defp verb(:invited), do: "invited"
 end

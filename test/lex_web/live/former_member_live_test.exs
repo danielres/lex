@@ -49,10 +49,7 @@ defmodule LexWeb.FormerMemberLiveTest do
     refute viewer_html =~ "Former Display Name"
     refute viewer_html =~ "A retained endorsement"
 
-    {:ok, reinvited} = Membership.reinvite(scope, former)
-    assert {:ok, %{id: id}} = FormerMember.find_by_number(scope, 1)
-    assert id == former.id
-    {:ok, active} = Membership.accept(former_scope, reinvited, nil)
+    {:ok, active} = Membership.enable(scope, former)
     assert active.slug == former.slug
 
     {:ok, expired_view, expired_html} = live(viewer_conn, path)
@@ -78,18 +75,15 @@ defmodule LexWeb.FormerMemberLiveTest do
     assert {:ok, %{id: ^first_id}} = FormerMember.find_by_number(scope, 1)
     assert {:ok, %{id: ^second_id}} = FormerMember.find_by_number(scope, 2)
 
-    {:ok, reinvited} = Membership.reinvite(scope, disabled_first)
-    {:ok, _} = Membership.accept(first, reinvited, nil)
-
+    {:ok, _} = Membership.enable(scope, disabled_first)
     assert {:ok, %{id: ^second_id}} = FormerMember.find_by_number(scope, 1)
     assert {:ok, nil} = FormerMember.find_by_number(scope, 2)
   end
 
   defp add_member(scope, account_name, display_name) do
     user = create_user(account_name)
-    {:ok, invitation} = Membership.invite(scope, user.id)
-    member_scope = %{scope | user: user, membership: invitation}
-    {:ok, membership} = Membership.accept(member_scope, invitation, display_name)
+    member_scope = grant_access(scope, user)
+    {:ok, membership} = Membership.join(member_scope, display_name)
     %{member_scope | membership: membership}
   end
 end

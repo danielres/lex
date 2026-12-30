@@ -4,18 +4,27 @@ defmodule Lex.Accounts.User do
     domain: Lex.Accounts,
     data_layer: AshPostgres.DataLayer,
     authorizers: [Ash.Policy.Authorizer],
-    extensions: [AshAuthentication, AshAuthenticationDevUsers.Strategy]
+    extensions: [
+      AshAuthentication,
+      AshAuthenticationDevUsers.Strategy,
+      AshAuthenticationTelegram.Strategy
+    ]
 
   authentication do
     strategies do
+      telegram do
+        bot_token("TELEGRAM_BOT_TOKEN")
+        resolver(Lex.Accounts.Identities)
+      end
+
       dev_users do
-        identity(:unique_display_name)
+        identity(:unique_dev_key)
 
         users(
-          tom: %{display_name: "Tom", hue: 25},
-          sandra: %{display_name: "Sandra", hue: 115},
-          john: %{display_name: "John", hue: 205},
-          alice: %{display_name: "Alice", hue: 295}
+          tom: %{dev_key: "Tom"},
+          sandra: %{dev_key: "Sandra"},
+          john: %{dev_key: "John"},
+          alice: %{dev_key: "Alice"}
         )
       end
     end
@@ -43,6 +52,10 @@ defmodule Lex.Accounts.User do
   actions do
     defaults [:read]
 
+    create :register do
+      accept []
+    end
+
     read :get_by_subject do
       description "Get a user by the subject claim in a JWT"
       argument :subject, :string, allow_nil?: false
@@ -57,23 +70,14 @@ defmodule Lex.Accounts.User do
     end
 
     policy action_type(:read) do
-      authorize_if actor_present()
+      authorize_if expr(id == ^actor(:id))
     end
   end
 
   attributes do
     uuid_primary_key :id
 
-    attribute :display_name, :string do
-      allow_nil? false
-      public? true
-    end
-
-    attribute :hue, :integer do
-      allow_nil? false
-      constraints min: 0, max: 359
-      public? true
-    end
+    attribute :dev_key, :string
   end
 
   relationships do
@@ -84,6 +88,6 @@ defmodule Lex.Accounts.User do
   end
 
   identities do
-    identity :unique_display_name, [:display_name]
+    identity :unique_dev_key, [:dev_key]
   end
 end

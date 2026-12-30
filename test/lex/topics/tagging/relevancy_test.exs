@@ -189,9 +189,8 @@ defmodule Lex.Topics.Tagging.RelevancyTest do
 
   defp join_space(owner) do
     user = create_user("Member")
-    {:ok, invitation} = Membership.invite(owner, user.id)
-    scope = %{owner | user: user, membership: invitation}
-    {:ok, membership} = Membership.accept(scope, invitation, user.display_name)
+    scope = grant_access(owner, user)
+    {:ok, membership} = Membership.join(scope, user.dev_key)
     %{scope | membership: membership}
   end
 end

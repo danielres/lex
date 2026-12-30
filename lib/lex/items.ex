@@ -3,7 +3,7 @@ defmodule Lex.Items do
 
   require Ash.Query
 
-  alias Lex.Accounts.Membership.Access
+  alias Lex.Accounts.Membership.Permissions
   alias Lex.Items.Automations
   alias Lex.Items.Item
   alias Lex.Items.Schema
@@ -76,7 +76,7 @@ defmodule Lex.Items do
 
   def change_rules(scope, type_key, field, url) do
     with {:ok, true} <-
-           Access.check_privilege(scope.user, scope.space.id, :author_shared_content),
+           Permissions.check_privilege(scope.user, scope.space.id, :author_shared_content),
          {:ok, %{} = type} <- schema(type_key, scope: scope) do
       Enum.filter(type["automations"], fn rule ->
         rule["on_change"] == field and Automations.supports?(rule["action"], url)

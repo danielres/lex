@@ -1,12 +1,10 @@
 defmodule Lex.Updates.History do
-  defmodule InvitationVisibility do
+  defmodule MembershipJoin do
     use Ash.Policy.FilterCheck
 
-    def describe(_options), do: "the update is public to the space or the viewer owns the space"
+    def describe(_options), do: "only completed joins are visible in membership history"
 
-    def filter(_actor, _context, _options) do
-      expr(version_action_name != :invite or version_source.space.owner_id == ^actor(:id))
-    end
+    def filter(_actor, _context, _options), do: expr(version_action_name == :join)
   end
 
   def version do
@@ -40,7 +38,7 @@ defmodule Lex.Updates.History do
 
       policies do
         policy action_type(:read) do
-          authorize_if(Lex.Updates.History.InvitationVisibility)
+          authorize_if(Lex.Updates.History.MembershipJoin)
         end
       end
     end

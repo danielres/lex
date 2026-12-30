@@ -26,7 +26,7 @@ defmodule LexWeb.DevAuthLiveTest do
     assert redirected_to(conn) == ~p"/"
     assert is_binary(get_session(conn, "user_token"))
 
-    assert [%User{display_name: "Tom", hue: 25}] = Ash.read!(User, authorize?: false)
+    assert [%User{dev_key: "Tom"}] = Ash.read!(User, authorize?: false)
   end
 
   test "reuses the selected user", %{conn: conn} do
@@ -35,7 +35,7 @@ defmodule LexWeb.DevAuthLiveTest do
     conn = conn |> recycle() |> post(path, %{"user" => "alice"})
 
     assert redirected_to(conn) == ~p"/"
-    assert [%User{display_name: "Alice", hue: 295}] = Ash.read!(User, authorize?: false)
+    assert [%User{dev_key: "Alice"}] = Ash.read!(User, authorize?: false)
   end
 
   test "switches the authenticated user", %{conn: conn} do
@@ -44,7 +44,7 @@ defmodule LexWeb.DevAuthLiveTest do
     conn = conn |> recycle() |> post(path, %{"user" => "sandra"})
     session = get_session(conn)
 
-    assert {:ok, %User{display_name: "Sandra", hue: 115}} =
+    assert {:ok, %User{dev_key: "Sandra"}} =
              AshAuthentication.Plug.Helpers.authenticate_resource_from_session(
                User,
                session,
@@ -57,13 +57,14 @@ defmodule LexWeb.DevAuthLiveTest do
     conn = post(conn, "/dev/auth/sign-in", %{"user" => "mallory"})
 
     assert redirected_to(conn) == "/dev/auth/sign-in"
+
     assert Ash.read!(User, authorize?: false) == []
   end
 
   test "requires authentication for application LiveViews", %{conn: conn} do
     conn = get(conn, ~p"/")
 
-    assert redirected_to(conn) == "/dev/auth/sign-in"
+    assert redirected_to(conn) == "/sign-in"
   end
 
   test "signs out before the app redirects to the dev-user picker", %{conn: conn} do
@@ -79,6 +80,6 @@ defmodule LexWeb.DevAuthLiveTest do
 
     conn = conn |> recycle() |> get(~p"/")
 
-    assert redirected_to(conn) == "/dev/auth/sign-in"
+    assert redirected_to(conn) == "/sign-in"
   end
 end

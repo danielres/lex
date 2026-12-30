@@ -3,13 +3,14 @@ defmodule LexWeb.AdminLive do
   use LiveDelegate
 
   alias __MODULE__, as: This
-  alias LexWeb.Components.Shortcut
+  alias Lex.Accounts.Membership
   alias Lex.Scope
+  alias LexWeb.Live.WhitelistedEmails
   alias LexWeb.Router.Path
   alias LexWeb.UI
 
-  delegate(:invites, This.Invites, info: false)
-  delegate(:memberships, This.Memberships, info: false)
+  delegate(:whitelisted_emails, WhitelistedEmails, info: :all)
+  delegate(:telegram_groups, This.TelegramGroups, info: :all)
   delegate(:ui, UI)
 
   @impl true
@@ -18,7 +19,9 @@ defmodule LexWeb.AdminLive do
 
     socket =
       if scope |> Scope.space_owner?() do
-        socket |> delegate_mount(params, session)
+        socket
+        |> delegate_mount(params, session)
+        |> mount_whitelist()
       else
         socket |> redirect(to: Path.members(scope))
       end
@@ -26,38 +29,33 @@ defmodule LexWeb.AdminLive do
     {:ok, socket}
   end
 
+  defp mount_whitelist(socket) do
+    if socket.assigns.whitelisted_emails.enabled? do
+      if connected?(socket), do: Membership.subscribe_profiles(socket.assigns.scope)
+      WhitelistedEmails.open(socket)
+    else
+      socket
+    end
+  end
+
   @impl true
   def render(assigns) do
     ~H"""
-    <Layouts.app
-      active="admin"
-      flash={@flash}
-      scope={@scope}
-      socket={@socket}
-      ui={@ui}
-    >
-      <:page_head>
-        <Layouts.page_head
-          collapse?={@invites.open?}
-          dialog?={@invites.open?}
-        >
-          <:crumb><span class="opacity-80">Admin</span></:crumb>
-          <:title>Members</:title>
-
-          <:dialog :if={@invites.open?}>
-            <This.Invites.render invites={@invites} />
-          </:dialog>
-
-          <:actions>
-            <Shortcut.render key="a">
-              <This.Invites.button_toggle invites={@invites} scope={@scope} />
-            </Shortcut.render>
-          </:actions>
-        </Layouts.page_head>
-      </:page_head>
-
-      <This.Memberships.render memberships={@memberships} scope={@scope} />
-    </Layouts.app>
+    <This.Layout.page active={:access} flash={@flash} scope={@scope} socket={@socket} ui={@ui}>
+      <section
+        :if={@telegram_groups.enabled?}
+        data-testid="telegram-groups"
+        class="mb-5 rounded border border-base-300 p-4"
+      >
+        <This.TelegramGroups.render
+          telegram_groups={@telegram_groups}
+          discovery={@telegram_group_discovery}
+        />
+      </section>
+      <section :if={@whitelisted_emails.open?} class="rounded border border-base-300 p-4">
+        <WhitelistedEmails.render whitelisted_emails={@whitelisted_emails} />
+      </section>
+    </This.Layout.page>
     """
   end
 end

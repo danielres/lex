@@ -1,11 +1,12 @@
 defmodule Lex.Accounts.Space do
   alias Lex.Accounts.Membership
-  alias Lex.Accounts.Space.Changes.CreateOwnerMembership
   alias Lex.Accounts.Space.Changes.SetSlug
   alias Lex.Accounts.User
   alias Lex.Items.Item
   alias Lex.Topics.Topic
   alias Lex.Wiki.Page
+  alias LexWeb.Router.ReservedSlugs
+  alias Utils.Slugify
 
   use Ash.Resource,
     otp_app: :lex,
@@ -24,23 +25,28 @@ defmodule Lex.Accounts.Space do
   end
 
   actions do
-    defaults [
-      :read,
-      :destroy,
-      update: :*
-    ]
+    defaults [:read, :destroy]
+
+    update :update do
+      primary? true
+      accept :*
+      require_atomic? false
+    end
 
     create :create do
       accept [:name, :description]
 
       change relate_actor(:owner)
       change SetSlug
-      change CreateOwnerMembership
     end
 
     read :list do
       prepare build(sort: :name)
     end
+  end
+
+  validations do
+    validate &validate_reserved_slug/2, on: [:create, :update]
   end
 
   attributes do
@@ -67,6 +73,9 @@ defmodule Lex.Accounts.Space do
     belongs_to :owner, User do
       allow_nil? false
     end
+
+    has_many :direct_grants, Lex.Access.Grant, destination_attribute: :space_id
+    has_many :source_links, Lex.Access.SpaceSource, destination_attribute: :space_id
 
     has_one :owner_membership, Membership do
       destination_attribute :space_id
@@ -116,5 +125,21 @@ defmodule Lex.Accounts.Space do
       eager_check?: true,
       field_names: [:name],
       message: "Not available"
+  end
+
+  defp validate_reserved_slug(changeset, _context) do
+    name = changeset.attributes[:name]
+    slug = changeset.attributes[:slug]
+
+    cond do
+      is_binary(name) and ReservedSlugs.reserved?(Slugify.generate(name)) ->
+        {:error, field: :name, message: "This space name is reserved"}
+
+      is_binary(slug) and ReservedSlugs.reserved?(String.downcase(slug)) ->
+        {:error, field: :slug, message: "This space slug is reserved"}
+
+      true ->
+        :ok
+    end
   end
 end

@@ -38,7 +38,7 @@ defmodule Lex.Wiki.Page.Save do
       Page,
       fn ->
         with {:ok, %Lex.Scope{} = scope} <-
-               Membership.Access.fetch_scope(scope.user, space_id),
+               Membership.Permissions.fetch_scope(scope.user, space_id),
              {:ok, %Page{} = current_page} <-
                Page.get(page.id,
                  scope: scope,

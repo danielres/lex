@@ -168,6 +168,21 @@ html, body {
   @apply opacity-80 hover:opacity-100 transition cursor-pointer;
 }
 
+@property --refresh-elapsed {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 0%;
+}
+
+@keyframes refresh-cooldown {
+  to { --refresh-elapsed: 100%; }
+}
+
+.refresh-pie {
+  background-image: conic-gradient(transparent var(--refresh-elapsed), currentColor 0);
+  animation: refresh-cooldown var(--refresh-cooldown) linear forwards;
+}
+
 .bg-card {
   @apply bg-base-100/30;
 }

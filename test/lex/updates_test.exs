@@ -44,27 +44,25 @@ defmodule Lex.UpdatesTest do
              Enum.filter(entries, &(&1.target.id == page.id))
   end
 
-  test "invitations remain owner-only after acceptance, while joins are visible" do
+  test "access grants stay private while joins are visible" do
     scope = create_scope()
     viewer = create_user("Viewer")
-    {:ok, invitation} = Membership.invite(scope, viewer.id)
-    viewer_scope = %{scope | user: viewer, membership: invitation}
-    {:ok, viewer_membership} = Membership.accept(viewer_scope, invitation, "Viewer")
+    viewer_scope = grant_access(scope, viewer)
+    {:ok, viewer_membership} = Membership.join(viewer_scope, "Viewer")
     viewer_scope = %{viewer_scope | membership: viewer_membership}
 
     invitee = create_user("Invitee")
-    {:ok, invitation} = Membership.invite(scope, invitee.id)
-    invitee_scope = %{scope | user: invitee, membership: invitation}
+    invitee_scope = grant_access(scope, invitee)
 
-    matching_entries = fn current_scope ->
-      current_scope |> Updates.recent() |> Enum.filter(&(&1.target.id == invitation.id))
+    before_join = Updates.recent(viewer_scope)
+    assert {:ok, member} = Membership.join(invitee_scope, "Invitee")
+
+    for viewer <- [scope, viewer_scope] do
+      entries = Enum.filter(Updates.recent(viewer), &(&1.target.id == member.id))
+      assert [%{kind: :joined}] = entries
     end
 
-    assert [%{kind: :invited}] = matching_entries.(scope)
-    assert [] = matching_entries.(viewer_scope)
-    assert {:ok, _} = Membership.accept(invitee_scope, invitation, "Invitee")
-    assert [%{kind: :joined}, %{kind: :invited}] = matching_entries.(scope)
-    assert [%{kind: :joined}] = matching_entries.(viewer_scope)
+    refute Enum.any?(before_join, &(&1.target.id == member.id))
   end
 
   test "the feed is scoped to the current space and deleted topics leave it" do

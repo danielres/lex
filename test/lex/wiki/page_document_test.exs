@@ -113,9 +113,8 @@ defmodule Lex.Wiki.PageDocumentTest do
   test "checks the current privileges when saving with a stale editor scope", %{scope: owner} do
     page = owner |> Page.ensure!("Home")
     user = create_user("Editor")
-    {:ok, invited} = owner |> Membership.invite(user.id)
-    editor = %{owner | user: user, membership: invited}
-    {:ok, membership} = editor |> Membership.accept(invited, "Editor")
+    editor = owner |> grant_access(user)
+    {:ok, membership} = editor |> Membership.join("Editor")
     {:ok, membership} = owner |> Membership.set_privileges(membership, [:author_shared_content])
     editor = %{editor | membership: membership}
     assert {:ok, _membership} = owner |> Membership.set_privileges(membership, [])

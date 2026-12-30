@@ -1,7 +1,6 @@
 defmodule Lex.Accounts.Membership do
   require Ash.Query
 
-  alias Lex.Accounts.Membership.Access
   alias Lex.Accounts.Membership.Changes.SetIdentity
   alias Lex.Accounts.Membership.Checks.ActiveMember
   alias Lex.Accounts.Membership.Checks.CanSetPrivileges
@@ -40,7 +39,7 @@ defmodule Lex.Accounts.Membership do
     store_action_name? true
     apply_can_read_policy? true
     create_version_on_destroy? false
-    on_actions [:accept]
+    on_actions [:join]
     attributes_as_attributes [:space_id]
     ignore_attributes [:inserted_at, :updated_at, :privileges, :version]
     mixin {Lex.Updates.History, :membership_version, []}
@@ -50,54 +49,57 @@ defmodule Lex.Accounts.Membership do
     define :get_active_by_slug, action: :active, get_by: [:slug]
   end
 
+  @default_privileges [:edit_own_member_page]
+
   actions do
     defaults [:read]
 
     read :current_user do
       multitenancy :bypass
 
-      filter expr(status in [:active, :invited])
+      filter expr(status == :active)
+
+      prepare fn query, %{actor: actor} ->
+        ids = Lex.Access.eligible_space_ids(actor && actor.id)
+        Ash.Query.filter(query, space_id in ^ids)
+      end
+
       prepare build(sort: :inserted_at)
     end
 
     read :active do
       filter expr(status == :active)
-      prepare build(load: :user, sort: [:display_name, :inserted_at])
+      prepare build(sort: [:display_name, :inserted_at])
     end
 
     read :own do
       filter expr(user_id == ^actor(:id))
     end
 
-    create :invite do
-      accept [:user_id]
-    end
-
-    update :accept do
-      require_atomic? false
+    create :join do
+      accept []
       touches_resources [Page]
+      argument :display_name, :string, allow_nil?: false
 
-      argument :display_name, :string
-
-      validate attribute_equals(:status, :invited)
+      change relate_actor(:user)
       change SetIdentity
-      change set_attribute(:status, :active)
+      change set_attribute(:joined_at, &DateTime.utc_now/0)
+
+      change fn changeset, context ->
+        Ash.Changeset.before_action(changeset, fn cs ->
+          if context.actor && Lex.Access.eligible?(context.actor.id, context.tenant),
+            do: cs,
+            else: Ash.Changeset.add_error(cs, "Access expired")
+        end)
+      end
+
       change {Page.Changes.CreateDescription, foreign_key: :membership_id}
     end
 
-    update :decline do
+    update :enable do
       require_atomic? false
-
-      validate attribute_equals(:status, :invited)
-      validate OwnerMustRemainMember
-      change set_attribute(:status, :declined)
-    end
-
-    update :reinvite do
-      require_atomic? false
-
-      validate attribute_in(:status, [:declined, :disabled])
-      change set_attribute(:status, :invited)
+      validate attribute_equals(:status, :disabled)
+      change set_attribute(:status, :active)
     end
 
     update :disable do
@@ -133,20 +135,11 @@ defmodule Lex.Accounts.Membership do
     policy action(:read) do
       forbid_unless actor_present()
       authorize_if ActiveMember
-      authorize_if expr(user_id == ^actor(:id) and status != :invited)
+      authorize_if expr(user_id == ^actor(:id))
     end
 
     policy action(:read) do
-      authorize_if expr(status != :invited or space.owner_id == ^actor(:id))
-    end
-
-    policy action(:read) do
-      authorize_if expr(status != :declined or user_id == ^actor(:id))
-      authorize_if {HasPrivilege, privilege: :manage_members}
-    end
-
-    policy action(:read) do
-      authorize_if expr(status != :disabled or user_id == ^actor(:id))
+      authorize_if expr(status == :active or user_id == ^actor(:id))
       authorize_if {HasPrivilege, privilege: :manage_members}
       authorize_if {HasPrivilege, privilege: :manage_privileges}
       authorize_if {HasPrivilege, privilege: :view_disabled_memberships}
@@ -156,11 +149,11 @@ defmodule Lex.Accounts.Membership do
       authorize_if ActiveMember
     end
 
-    policy action([:accept, :decline]) do
-      authorize_if expr(user_id == ^actor(:id))
+    policy action(:join) do
+      authorize_if actor_present()
     end
 
-    policy action([:disable, :invite, :reinvite]) do
+    policy action([:disable, :enable]) do
       authorize_if {HasPrivilege, privilege: :manage_members}
     end
 
@@ -175,9 +168,12 @@ defmodule Lex.Accounts.Membership do
     prefix "membership"
 
     publish_all :update, [:space_id, :user_id]
-    publish :accept, ["access", :user_id]
+    publish :enable, ["profiles", :space_id]
+    publish :enable, ["access", :user_id]
+    publish :join, [:space_id, :user_id]
+    publish :join, ["access", :user_id]
     publish :disable, ["access", :user_id]
-    publish :accept, ["profiles", :space_id]
+    publish :join, ["profiles", :space_id]
     publish :disable, ["profiles", :space_id]
   end
 
@@ -194,6 +190,8 @@ defmodule Lex.Accounts.Membership do
     uuid_v7_primary_key :id
     timestamps()
 
+    attribute :joined_at, :utc_datetime_usec, public?: true
+
     attribute :version, :integer do
       allow_nil? false
       default 1
@@ -201,8 +199,8 @@ defmodule Lex.Accounts.Membership do
 
     attribute :status, :atom do
       allow_nil? false
-      constraints one_of: [:invited, :active, :declined, :disabled]
-      default :invited
+      constraints one_of: [:active, :disabled]
+      default :active
       public? true
     end
 
@@ -218,7 +216,7 @@ defmodule Lex.Accounts.Membership do
 
     attribute :privileges, {:array, Privilege} do
       allow_nil? false
-      default [:edit_own_member_page]
+      default @default_privileges
       public? true
     end
   end
@@ -230,13 +228,8 @@ defmodule Lex.Accounts.Membership do
 
     belongs_to :user, Lex.Accounts.User do
       allow_nil? false
-      attribute_public? true
+      attribute_public? false
     end
-  end
-
-  calculations do
-    calculate :hue, :integer, expr(user.hue)
-    calculate :invited_name, :string, expr(if(status == :invited, do: user.display_name))
   end
 
   identities do
@@ -246,12 +239,6 @@ defmodule Lex.Accounts.Membership do
       eager_check?: true,
       field_names: [:display_name],
       message: "Not available"
-  end
-
-  def invite(scope, user_id) do
-    __MODULE__
-    |> Ash.Changeset.for_create(:invite, %{user_id: user_id}, scope: scope)
-    |> Ash.create()
   end
 
   def subscribe(%Lex.Scope{user: %User{id: user_id}} = scope) do
@@ -270,16 +257,8 @@ defmodule Lex.Accounts.Membership do
     Phoenix.PubSub.subscribe(Lex.PubSub, "membership:profiles:#{space_id}")
   end
 
-  def accept(scope, membership, display_name) do
-    membership
-    |> Ash.Changeset.for_update(:accept, %{display_name: display_name}, scope: scope)
-    |> Ash.update()
-  end
-
-  def decline(scope, membership) do
-    membership
-    |> Ash.Changeset.for_update(:decline, %{}, scope: scope)
-    |> Ash.update()
+  def join(scope, display_name) do
+    Ash.create(__MODULE__, %{display_name: display_name}, action: :join, scope: scope)
   end
 
   def disable(scope, membership) do
@@ -288,9 +267,9 @@ defmodule Lex.Accounts.Membership do
     |> Ash.update()
   end
 
-  def reinvite(scope, membership) do
+  def enable(scope, membership) do
     membership
-    |> Ash.Changeset.for_update(:reinvite, %{}, scope: scope)
+    |> Ash.Changeset.for_update(:enable, %{}, scope: scope)
     |> Ash.update()
   end
 
@@ -301,6 +280,14 @@ defmodule Lex.Accounts.Membership do
   end
 
   def get(%Lex.Scope{space: %Space{}} = scope) do
+    case Lex.Access.check_eligibility(scope.user.id, scope.space.id) do
+      {:ok, true} -> own(scope)
+      {:ok, false} -> {:ok, nil}
+      {:error, _reason} = error -> error
+    end
+  end
+
+  def own(scope) do
     __MODULE__
     |> Ash.Query.for_read(:own, %{}, scope: scope)
     |> Ash.read_one(scope: scope)
@@ -318,46 +305,19 @@ defmodule Lex.Accounts.Membership do
   end
 
   def list(%Lex.Scope{space: %Space{}} = scope) do
-    list_query() |> Ash.read(scope: scope)
+    __MODULE__ |> Ash.read(scope: scope)
   end
 
   def list!(%Lex.Scope{space: %Space{}} = scope) do
-    list_query() |> Ash.read!(scope: scope)
+    __MODULE__ |> Ash.read!(scope: scope)
   end
 
   def list_active!(%Lex.Scope{space: %Space{}} = scope) do
     __MODULE__
     |> Ash.Query.filter(status == :active)
-    |> Ash.Query.load(:hue)
     |> Ash.read!(scope: scope)
   end
 
   def label(%{__struct__: __MODULE__, display_name: name}) when is_binary(name), do: name
-  def label(%{__struct__: __MODULE__, invited_name: name}) when is_binary(name), do: name
-  def label(%{__struct__: __MODULE__, user: %User{display_name: name}}), do: name
   def label(%{__struct__: __MODULE__}), do: "Member"
-
-  defp list_query do
-    Ash.Query.load(__MODULE__, [:hue, :invited_name])
-  end
-
-  def list_invitable_users!(%Lex.Scope{space: %Space{id: space_id}, user: %User{} = user} = scope) do
-    case user |> Access.check_privilege(space_id, :manage_members) do
-      {:ok, true} -> :ok
-      {:ok, false} -> raise Ash.Error.Forbidden
-      {:error, error} -> raise error
-    end
-
-    # Exclude existing memberships regardless of their visibility to the inviter.
-    membership_user_ids =
-      __MODULE__
-      |> Ash.Query.select([:user_id])
-      |> Ash.read!(tenant: space_id, authorize?: false)
-      |> Enum.map(& &1.user_id)
-
-    User
-    |> Ash.Query.filter(id not in ^membership_user_ids)
-    |> Ash.Query.sort(:display_name)
-    |> Ash.read!(scope: scope)
-  end
 end

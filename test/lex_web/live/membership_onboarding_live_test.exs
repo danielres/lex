@@ -8,7 +8,7 @@ defmodule LexWeb.OnboardingLiveTest do
 
   setup :authenticate
 
-  test "redirects an invited owner to onboarding and activates the membership", %{
+  test "creates the owner membership on join", %{
     conn: conn,
     current_user: current_user
   } do
@@ -24,12 +24,10 @@ defmodule LexWeb.OnboardingLiveTest do
 
     {:ok, view, _html} = live(conn, ~p"/test-space/join")
 
-    assert has_element?(
+    refute has_element?(
              view,
-             "[data-testid='membership-onboarding-form'] input[value='#{current_user.display_name}']"
+             "[data-testid='membership-onboarding-form'] input[value='#{current_user.dev_key}']"
            )
-
-    refute has_element?(view, "[data-testid='decline-membership']")
 
     view
     |> form("[data-testid='membership-onboarding-form']",
@@ -53,26 +51,5 @@ defmodule LexWeb.OnboardingLiveTest do
              live(conn, ~p"/test-space/join")
 
     assert scope.membership.status == :active
-  end
-
-  test "lets an invited member decline", %{conn: conn} do
-    owner = create_user("Owner")
-    owner_scope = create_scope("Test Space", owner)
-    invited_user = create_user("Invited User")
-    {:ok, invitation} = owner_scope |> Membership.invite(invited_user.id)
-    conn = conn |> log_in_user(invited_user)
-
-    {:ok, view, _html} = live(conn, ~p"/test-space/join")
-
-    view
-    |> element("[data-testid='decline-membership']")
-    |> render_click()
-
-    assert_redirect(view, ~p"/")
-
-    invited_scope = %Lex.Scope{space: owner_scope.space, user: invited_user}
-    assert {:ok, membership} = invited_scope |> Membership.get()
-    assert membership.id == invitation.id
-    assert membership.status == :declined
   end
 end

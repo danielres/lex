@@ -7,9 +7,9 @@ import {
 
 const collaboratorFromElement = (element) => {
   const displayName = element.dataset.collaboratorDisplayName
-  const hue = Number(element.dataset.collaboratorHue)
+  const hue = Math.floor(Math.random() * 360)
 
-  if (!displayName || !Number.isInteger(hue) || hue < 0 || hue > 359) {
+  if (!displayName) {
     throw new Error('Invalid collaborator data')
   }
 

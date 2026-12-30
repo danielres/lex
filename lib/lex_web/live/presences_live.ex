@@ -2,6 +2,7 @@ defmodule LexWeb.PresencesLive do
   use LexWeb, :live_view
 
   alias Ash.Notifier.Notification
+  alias Lex.Access.Changes
   alias Lex.Accounts.Membership
   alias Lex.Accounts.Presence
   alias LexWeb.Components.Avatar
@@ -22,6 +23,7 @@ defmodule LexWeb.PresencesLive do
 
     socket =
       if connected?(socket) do
+        :ok = Changes.subscribe(scope)
         :ok = Membership.subscribe_access(scope)
         :ok = Group.monitor(:lex, room)
         :ok = Group.join(:lex, room, presence)
@@ -34,6 +36,8 @@ defmodule LexWeb.PresencesLive do
   end
 
   @impl true
+  def handle_info({Changes, _space_ids}, socket), do: {:noreply, refresh_access(socket)}
+
   def handle_info({:group, events, _info}, socket) do
     %{room: current_room, other_rooms: other_rooms} = socket.assigns
 

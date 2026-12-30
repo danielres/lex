@@ -15,7 +15,11 @@ defmodule Lex.Application do
       {DNSCluster, query: Application.get_env(:lex, :dns_cluster_query) || :ignore},
       {Phoenix.PubSub, name: Lex.PubSub},
       Lex.RateLimiter,
+      {Task.Supervisor, name: Lex.Access.Telegram.TaskSupervisor},
+      {Lex.Access.Telegram.Worker, :verify},
+      {Lex.Access.Telegram.Worker, :expire},
       Lex.Collaboration.Contributors,
+      {Lex.Collaboration.CursorColors, []},
       {Registry, keys: :unique, name: Lex.Collaboration.Registry},
       {DynamicSupervisor, name: Lex.Collaboration.DocumentSupervisor, strategy: :one_for_one},
       # Start to serve requests, typically the last entry

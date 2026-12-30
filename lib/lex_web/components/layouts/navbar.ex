@@ -52,7 +52,7 @@ defmodule LexWeb.Layouts.Navbar do
             </h3>
 
             <div class="grid gap-1">
-              <% list_item_class = "btn btn-sm justify-between btn-ghost hover:btn-info" %>
+              <% list_item_class = "btn btn-sm flex justify-between btn-ghost hover:btn-info" %>
 
               <Shortcut.render key="9" direction="left">
                 <.link
@@ -65,6 +65,12 @@ defmodule LexWeb.Layouts.Navbar do
 
               <.button_sign_out class={list_item_class} />
             </div>
+
+            <hr class={["border-base-content/20", "my-2"]} />
+
+            <.link navigate={Path.account()} class={list_item_class}>
+              Account <.icon name="hero-identification-micro" />
+            </.link>
 
             <hr class={["border-base-content/20", "my-2"]} />
 

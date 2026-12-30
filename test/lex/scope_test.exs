@@ -6,8 +6,7 @@ defmodule Lex.ScopeTest do
   test "provides the authenticated user as the actor without requiring a tenant" do
     current_user = %User{
       id: Ecto.UUID.generate(),
-      display_name: "Tom",
-      hue: 25
+      dev_key: "Tom"
     }
 
     scope = %Lex.Scope{user: current_user}
@@ -20,8 +19,7 @@ defmodule Lex.ScopeTest do
   test "provides the current space as the tenant" do
     current_user = %User{
       id: Ecto.UUID.generate(),
-      display_name: "Sandra",
-      hue: 115
+      dev_key: "Sandra"
     }
 
     membership = %{id: Ecto.UUID.generate()}

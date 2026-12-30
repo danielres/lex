@@ -104,7 +104,7 @@ defmodule Lex.Accounts.FormerMember do
     with true <- Scope.space_owner?(scope),
          {:ok, %Membership{status: status, slug: slug} = membership}
          when status != :active and is_binary(slug) <- scope |> Membership.get(id) do
-      membership |> Ash.load!(:hue, scope: scope)
+      membership
     else
       _ -> nil
     end

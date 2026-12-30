@@ -1,5 +1,16 @@
 # Lex
 
+## Architecture
+
+1. [Authentication and space access](auth.md) follows sign-in, identity linking,
+   onboarding and access changes through the code.
+2. [Scaling Lex](scaling.md) covers Telegram throughput, database locks,
+   deployment assumptions and what to measure next.
+
+## Local development
+
+See [Telegram setup](telegram.md) for sign-in, group access and local tunnels.
+
 To start your Phoenix server:
 
 * Run `mix setup` to install and setup dependencies

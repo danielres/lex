@@ -7,6 +7,10 @@
 # General application configuration
 import Config
 
+config :phoenix,
+       :filter_parameters,
+       ~w(password token secret code state telegram hash auth_date chat_member email)
+
 config :ash_authentication_dev_users, enabled: false
 
 config :ash_typescript,
@@ -87,6 +91,7 @@ config :lex,
   ash_domains: [
     Lex.Wiki,
     Lex.Accounts,
+    Lex.Access,
     Lex.Topics,
     Lex.Items
   ],
